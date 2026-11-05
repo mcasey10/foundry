@@ -1,0 +1,11 @@
+node_modules/
+/dist/
+/site/
+react/package/
+react/src/tokens.css
+react/storybook-static/*
+!react/storybook-static/index.json
+react/a11y-report.json
+mcp/data/
+mcp/dist/
+plugin/dist/

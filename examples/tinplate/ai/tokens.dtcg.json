@@ -1,0 +1,657 @@
+{
+  "$description": "Tinplate's tokens. Default modes: theme Light.",
+  "$extensions": {
+    "com.example.tinplate": {
+      "version": "0.1.0",
+      "modes": {
+        "theme": [
+          "Light",
+          "Dark"
+        ]
+      },
+      "defaultModes": {
+        "theme": "Light"
+      },
+      "css": "Each token is a CSS custom property named --tin-<group>-<name>."
+    }
+  },
+  "theme": {
+    "$description": "Colors, in Light and Dark.",
+    "page": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9843,
+          0.9804,
+          0.9686
+        ],
+        "hex": "#FBFAF7"
+      },
+      "$description": "The page background.",
+      "$extensions": {
+        "com.example.tinplate": {
+          "figmaName": "page",
+          "collection": "Theme",
+          "cssVar": "--tin-color-page",
+          "modes": {
+            "Light": {
+              "$value": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.9843,
+                  0.9804,
+                  0.9686
+                ],
+                "hex": "#FBFAF7"
+              },
+              "resolved": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.9843,
+                  0.9804,
+                  0.9686
+                ],
+                "hex": "#FBFAF7"
+              }
+            },
+            "Dark": {
+              "$value": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.1098,
+                  0.1137,
+                  0.1216
+                ],
+                "hex": "#1C1D1F"
+              },
+              "resolved": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.1098,
+                  0.1137,
+                  0.1216
+                ],
+                "hex": "#1C1D1F"
+              }
+            }
+          }
+        }
+      }
+    },
+    "ink": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.149,
+          0.1529,
+          0.1686
+        ],
+        "hex": "#26272B"
+      },
+      "$description": "Body text.",
+      "$extensions": {
+        "com.example.tinplate": {
+          "figmaName": "ink",
+          "collection": "Theme",
+          "cssVar": "--tin-color-ink",
+          "modes": {
+            "Light": {
+              "$value": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.149,
+                  0.1529,
+                  0.1686
+                ],
+                "hex": "#26272B"
+              },
+              "resolved": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.149,
+                  0.1529,
+                  0.1686
+                ],
+                "hex": "#26272B"
+              }
+            },
+            "Dark": {
+              "$value": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.9255,
+                  0.9216,
+                  0.902
+                ],
+                "hex": "#ECEBE6"
+              },
+              "resolved": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.9255,
+                  0.9216,
+                  0.902
+                ],
+                "hex": "#ECEBE6"
+              }
+            }
+          }
+        }
+      }
+    },
+    "ink-muted": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.3608,
+          0.3686,
+          0.4
+        ],
+        "hex": "#5C5E66"
+      },
+      "$description": "Secondary text.",
+      "$extensions": {
+        "com.example.tinplate": {
+          "figmaName": "ink-muted",
+          "collection": "Theme",
+          "cssVar": "--tin-color-ink-muted",
+          "modes": {
+            "Light": {
+              "$value": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.3608,
+                  0.3686,
+                  0.4
+                ],
+                "hex": "#5C5E66"
+              },
+              "resolved": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.3608,
+                  0.3686,
+                  0.4
+                ],
+                "hex": "#5C5E66"
+              }
+            },
+            "Dark": {
+              "$value": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.6627,
+                  0.6667,
+                  0.6902
+                ],
+                "hex": "#A9AAB0"
+              },
+              "resolved": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.6627,
+                  0.6667,
+                  0.6902
+                ],
+                "hex": "#A9AAB0"
+              }
+            }
+          }
+        }
+      }
+    },
+    "brand": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.1843,
+          0.3647,
+          0.5412
+        ],
+        "hex": "#2F5D8A"
+      },
+      "$description": "The fill of a primary button.",
+      "$extensions": {
+        "com.example.tinplate": {
+          "figmaName": "brand",
+          "collection": "Theme",
+          "cssVar": "--tin-color-brand",
+          "modes": {
+            "Light": {
+              "$value": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.1843,
+                  0.3647,
+                  0.5412
+                ],
+                "hex": "#2F5D8A"
+              },
+              "resolved": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.1843,
+                  0.3647,
+                  0.5412
+                ],
+                "hex": "#2F5D8A"
+              }
+            },
+            "Dark": {
+              "$value": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.6118,
+                  0.7647,
+                  0.9098
+                ],
+                "hex": "#9CC3E8"
+              },
+              "resolved": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.6118,
+                  0.7647,
+                  0.9098
+                ],
+                "hex": "#9CC3E8"
+              }
+            }
+          }
+        }
+      }
+    },
+    "on-brand": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1,
+          1,
+          1
+        ],
+        "hex": "#FFFFFF"
+      },
+      "$description": "Text on a brand fill.",
+      "$extensions": {
+        "com.example.tinplate": {
+          "figmaName": "on-brand",
+          "collection": "Theme",
+          "cssVar": "--tin-color-on-brand",
+          "modes": {
+            "Light": {
+              "$value": {
+                "colorSpace": "srgb",
+                "components": [
+                  1,
+                  1,
+                  1
+                ],
+                "hex": "#FFFFFF"
+              },
+              "resolved": {
+                "colorSpace": "srgb",
+                "components": [
+                  1,
+                  1,
+                  1
+                ],
+                "hex": "#FFFFFF"
+              }
+            },
+            "Dark": {
+              "$value": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.0784,
+                  0.1294,
+                  0.1804
+                ],
+                "hex": "#14212E"
+              },
+              "resolved": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.0784,
+                  0.1294,
+                  0.1804
+                ],
+                "hex": "#14212E"
+              }
+            }
+          }
+        }
+      }
+    },
+    "good": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.1804,
+          0.4196,
+          0.2471
+        ],
+        "hex": "#2E6B3F"
+      },
+      "$description": "The fill of a good badge.",
+      "$extensions": {
+        "com.example.tinplate": {
+          "figmaName": "good",
+          "collection": "Theme",
+          "cssVar": "--tin-color-good",
+          "modes": {
+            "Light": {
+              "$value": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.1804,
+                  0.4196,
+                  0.2471
+                ],
+                "hex": "#2E6B3F"
+              },
+              "resolved": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.1804,
+                  0.4196,
+                  0.2471
+                ],
+                "hex": "#2E6B3F"
+              }
+            },
+            "Dark": {
+              "$value": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.6235,
+                  0.8471,
+                  0.6824
+                ],
+                "hex": "#9FD8AE"
+              },
+              "resolved": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.6235,
+                  0.8471,
+                  0.6824
+                ],
+                "hex": "#9FD8AE"
+              }
+            }
+          }
+        }
+      }
+    },
+    "bad": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.6039,
+          0.1843,
+          0.1843
+        ],
+        "hex": "#9A2F2F"
+      },
+      "$description": "The fill of a bad badge.",
+      "$extensions": {
+        "com.example.tinplate": {
+          "figmaName": "bad",
+          "collection": "Theme",
+          "cssVar": "--tin-color-bad",
+          "modes": {
+            "Light": {
+              "$value": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.6039,
+                  0.1843,
+                  0.1843
+                ],
+                "hex": "#9A2F2F"
+              },
+              "resolved": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.6039,
+                  0.1843,
+                  0.1843
+                ],
+                "hex": "#9A2F2F"
+              }
+            },
+            "Dark": {
+              "$value": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.9412,
+                  0.6588,
+                  0.6588
+                ],
+                "hex": "#F0A8A8"
+              },
+              "resolved": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.9412,
+                  0.6588,
+                  0.6588
+                ],
+                "hex": "#F0A8A8"
+              }
+            }
+          }
+        }
+      }
+    },
+    "on-tone": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1,
+          1,
+          1
+        ],
+        "hex": "#FFFFFF"
+      },
+      "$description": "Text on a badge fill.",
+      "$extensions": {
+        "com.example.tinplate": {
+          "figmaName": "on-tone",
+          "collection": "Theme",
+          "cssVar": "--tin-color-on-tone",
+          "modes": {
+            "Light": {
+              "$value": {
+                "colorSpace": "srgb",
+                "components": [
+                  1,
+                  1,
+                  1
+                ],
+                "hex": "#FFFFFF"
+              },
+              "resolved": {
+                "colorSpace": "srgb",
+                "components": [
+                  1,
+                  1,
+                  1
+                ],
+                "hex": "#FFFFFF"
+              }
+            },
+            "Dark": {
+              "$value": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.1098,
+                  0.1137,
+                  0.1216
+                ],
+                "hex": "#1C1D1F"
+              },
+              "resolved": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.1098,
+                  0.1137,
+                  0.1216
+                ],
+                "hex": "#1C1D1F"
+              }
+            }
+          }
+        }
+      }
+    },
+    "outline": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.3608,
+          0.3686,
+          0.4
+        ],
+        "hex": "#5C5E66"
+      },
+      "$description": "The border of a secondary button and the focus ring.",
+      "$extensions": {
+        "com.example.tinplate": {
+          "figmaName": "outline",
+          "collection": "Theme",
+          "cssVar": "--tin-color-outline",
+          "modes": {
+            "Light": {
+              "$value": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.3608,
+                  0.3686,
+                  0.4
+                ],
+                "hex": "#5C5E66"
+              },
+              "resolved": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.3608,
+                  0.3686,
+                  0.4
+                ],
+                "hex": "#5C5E66"
+              }
+            },
+            "Dark": {
+              "$value": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.6627,
+                  0.6667,
+                  0.6902
+                ],
+                "hex": "#A9AAB0"
+              },
+              "resolved": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.6627,
+                  0.6667,
+                  0.6902
+                ],
+                "hex": "#A9AAB0"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "space": {
+    "$description": "Gaps, padding and the corner radius, in pixels.",
+    "small": {
+      "$type": "dimension",
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      },
+      "$description": "The gap inside a control.",
+      "$extensions": {
+        "com.example.tinplate": {
+          "figmaName": "small",
+          "collection": "Space",
+          "cssVar": "--tin-space-small"
+        }
+      }
+    },
+    "large": {
+      "$type": "dimension",
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      },
+      "$description": "The padding of a control.",
+      "$extensions": {
+        "com.example.tinplate": {
+          "figmaName": "large",
+          "collection": "Space",
+          "cssVar": "--tin-space-large"
+        }
+      }
+    },
+    "round": {
+      "$type": "dimension",
+      "$value": {
+        "value": 6,
+        "unit": "px"
+      },
+      "$description": "The corner radius of a control.",
+      "$extensions": {
+        "com.example.tinplate": {
+          "figmaName": "round",
+          "collection": "Space",
+          "cssVar": "--tin-space-round"
+        }
+      }
+    },
+    "line": {
+      "$type": "dimension",
+      "$value": {
+        "value": 1,
+        "unit": "px"
+      },
+      "$description": "The width of a border.",
+      "$extensions": {
+        "com.example.tinplate": {
+          "figmaName": "line",
+          "collection": "Space",
+          "cssVar": "--tin-space-line"
+        }
+      }
+    },
+    "ring": {
+      "$type": "dimension",
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      },
+      "$description": "The width and offset of the focus ring.",
+      "$extensions": {
+        "com.example.tinplate": {
+          "figmaName": "ring",
+          "collection": "Space",
+          "cssVar": "--tin-space-ring"
+        }
+      }
+    }
+  }
+}

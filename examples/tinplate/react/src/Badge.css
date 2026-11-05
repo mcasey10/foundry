@@ -1,0 +1,3 @@
+.tin-badge { padding: 0 var(--tin-space-small); border-radius: var(--tin-space-round); color: var(--tin-color-on-tone); }
+.tin-badge--good { background: var(--tin-color-good); }
+.tin-badge--bad { background: var(--tin-color-bad); }

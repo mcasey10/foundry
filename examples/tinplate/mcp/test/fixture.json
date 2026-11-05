@@ -1,0 +1,40 @@
+{
+  "$comment": "Tinplate's assertions about its MCP server, run by Foundry's fixture runner.",
+  "server": {
+    "name": "tinplate",
+    "releaseFile": "tinplate-mcp.js",
+    "versionLabel": "Tinplate MCP server",
+    "instructions": ["two components and a dozen tokens", "Pair every badge fill with its word"],
+    "descriptionMinLength": 80
+  },
+  "bundle": {
+    "nodeModules": ["process"],
+    "packages": ["@modelcontextprotocol/sdk", "ajv", "ajv-formats", "fast-deep-equal", "fast-uri", "json-schema-traverse", "zod", "zod-to-json-schema"]
+  },
+  "counts": { "components": 2, "icons": 0, "sections": 1, "patterns": 1 },
+  "categories": ["Button", "Badge", "Icon"],
+  "collections": ["theme", "space"],
+  "package": {
+    "name": "tinplate-react",
+    "install": { "function": "packageUrl" },
+    "styles": ["import \"tinplate-react/styles.css\";"]
+  },
+  "protocolCalls": [
+    { "tool": "get_component", "args": { "name": "badge" }, "checks": [{ "path": "react.component", "equals": "Badge" }] }
+  ],
+  "calls": [
+    { "tool": "get_component", "forms": ["Button", "button"], "arg": "name", "checks": [{ "path": "react.props", "some": { "name": "onPress" } }] },
+    { "tool": "get_token", "args": { "name": "--tin-color-brand" }, "checks": [{ "path": "name", "present": true }] },
+    { "tool": "get_component", "args": { "name": "Chip" }, "error": true, "checks": [{ "path": "error", "match": "No component" }] }
+  ],
+  "loops": {
+    "everyComponentForm": true,
+    "everySectionForm": true,
+    "everyPatternForm": true,
+    "everyCollectionHasTokens": true,
+    "searchCallsWork": ["button", "badge", "space"]
+  },
+  "stdio": [
+    { "tool": "get_pattern", "args": { "name": "Confirm a change" }, "checks": [{ "path": "steps", "length": 2 }] }
+  ]
+}

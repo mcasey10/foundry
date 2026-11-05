@@ -1,0 +1,48 @@
+{
+  "description": "Tinplate's guidance and patterns.",
+  "sections": [
+    {
+      "id": "labels",
+      "name": "Labels",
+      "summary": "Every control says what it does in words.",
+      "rules": [
+        {
+          "term": "Verbs",
+          "text": "Start a button's label with a verb."
+        },
+        {
+          "term": "Tone",
+          "text": "A badge's text names its tone; the fill only repeats it."
+        }
+      ],
+      "doDont": [
+        {
+          "title": "Name the action",
+          "do": "Save draft",
+          "dont": "OK"
+        }
+      ]
+    }
+  ],
+  "patterns": [
+    {
+      "id": "confirm-a-change",
+      "name": "Confirm a change",
+      "summary": "A primary button that commits, beside a secondary one that backs out.",
+      "useWhen": "A change can't be undone",
+      "dontUseWhen": "The change is small and can be undone",
+      "steps": [
+        {
+          "number": 1,
+          "label": "Commit",
+          "note": "The primary button, labelled with the change."
+        },
+        {
+          "number": 2,
+          "label": "Back out",
+          "note": "The secondary button, labelled Cancel."
+        }
+      ]
+    }
+  ]
+}

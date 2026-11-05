@@ -1,0 +1,4 @@
+{"type":"user","sessionId":"made-up-0001","cwd":"/work/tinplate-app","timestamp":"2026-11-05T10:00:00Z","message":{"role":"user","content":"Build a confirm row with Tinplate."}}
+{"type":"assistant","timestamp":"2026-11-05T10:00:05Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"mcp__tinplate__get_component","input":{"name":"Button"}}]}}
+{"type":"user","timestamp":"2026-11-05T10:00:06Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"{\"name\":\"Button\"}"}]}}
+{"type":"assistant","timestamp":"2026-11-05T10:00:09Z","message":{"role":"assistant","content":[{"type":"text","text":"Done: a primary and a secondary Button."}]}}

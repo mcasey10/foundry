@@ -1,0 +1,100 @@
+{
+  "name": "Tinplate",
+  "description": "Tinplate 0.1.0, for AI tools.",
+  "summary": "Tinplate is a tiny made-up design system: two components and a dozen tokens.",
+  "version": "0.1.0",
+  "released": "2026-11-05",
+  "links": {
+    "website": "https://tinplate.example.com/",
+    "repository": "https://code.example.com/tinplate",
+    "export": "https://tinplate.example.com/ai/"
+  },
+  "files": [
+    {
+      "file": "components.json",
+      "url": "https://tinplate.example.com/ai/components.json",
+      "contains": "2 components."
+    },
+    {
+      "file": "tokens.dtcg.json",
+      "url": "https://tinplate.example.com/ai/tokens.dtcg.json",
+      "contains": "Every token."
+    },
+    {
+      "file": "guidelines.json",
+      "url": "https://tinplate.example.com/ai/guidelines.json",
+      "contains": "1 section and 1 pattern."
+    }
+  ],
+  "package": {
+    "name": "tinplate-react",
+    "install": "npm install https://code.example.com/tinplate/releases/0.1.0/tinplate-react-0.1.0.tgz",
+    "note": "Not on a registry: install the tarball.",
+    "styles": [
+      "import \"tinplate-react/styles.css\";"
+    ],
+    "components": "Button and Badge.",
+    "types": "Included.",
+    "stylesNote": "Import tinplate-react/styles.css once.",
+    "colorMode": "Follows the system; set data-mode on the root to choose.",
+    "density": "One density."
+  },
+  "mcpServer": {
+    "name": "tinplate",
+    "note": "Read-only, over these files.",
+    "tools": [
+      "list_components",
+      "get_component",
+      "get_tokens",
+      "get_token",
+      "list_guidelines",
+      "get_guideline",
+      "get_pattern",
+      "search"
+    ]
+  },
+  "howToUse": [
+    "Use only Button and Badge.",
+    "Style only with the tokens."
+  ],
+  "llmsTxt": {
+    "intro": "Two components, a dozen tokens.",
+    "guidance": [
+      "Use only Tinplate's components and tokens.",
+      "Pair every badge fill with its word."
+    ],
+    "sections": [
+      {
+        "title": "Files",
+        "links": [
+          {
+            "title": "index.json",
+            "url": "https://tinplate.example.com/ai/index.json",
+            "note": "Part of the export."
+          },
+          {
+            "title": "components.json",
+            "url": "https://tinplate.example.com/ai/components.json",
+            "note": "Part of the export."
+          },
+          {
+            "title": "tokens.dtcg.json",
+            "url": "https://tinplate.example.com/ai/tokens.dtcg.json",
+            "note": "Part of the export."
+          },
+          {
+            "title": "guidelines.json",
+            "url": "https://tinplate.example.com/ai/guidelines.json",
+            "note": "Part of the export."
+          }
+        ]
+      },
+      {
+        "title": "MCP server",
+        "text": [
+          "Tools: list_components, get_component, get_token, get_tokens, list_guidelines, get_guideline, get_pattern, search."
+        ]
+      }
+    ]
+  }
+}

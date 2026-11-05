@@ -1,0 +1,215 @@
+{
+  "description": "Tinplate's components: guidance, Figma properties and React props.",
+  "components": [
+    {
+      "id": "button",
+      "name": "Button",
+      "description": "Starts an action.",
+      "details": "Primary for the one action that moves the task on; secondary for the rest.",
+      "useWhen": "The user starts an action",
+      "dontUseWhen": "The user goes to another page (use a link)",
+      "related": [
+        {
+          "type": "guideline",
+          "name": "Labels",
+          "file": "guidelines.json",
+          "id": "labels"
+        },
+        {
+          "type": "pattern",
+          "name": "Confirm a change",
+          "file": "guidelines.json",
+          "id": "confirm-a-change"
+        }
+      ],
+      "figma": {
+        "name": "Button",
+        "file": "https://figma.example.com/community/file/0000/tinplate",
+        "variants": 10,
+        "variantProperties": [
+          {
+            "name": "Kind",
+            "values": [
+              "primary",
+              "secondary"
+            ]
+          },
+          {
+            "name": "State",
+            "values": [
+              "default",
+              "hover",
+              "pressed",
+              "focus",
+              "disabled"
+            ]
+          }
+        ],
+        "componentProperties": []
+      },
+      "react": {
+        "component": "Button",
+        "package": "tinplate-react",
+        "import": "import { Button } from \"tinplate-react\";",
+        "source": "react/src/Button.tsx",
+        "props": [
+          {
+            "name": "kind",
+            "figmaProperty": "Kind",
+            "kind": "variant",
+            "values": [
+              "primary",
+              "secondary"
+            ]
+          },
+          {
+            "name": "disabled",
+            "figmaProperty": "State",
+            "kind": "state",
+            "stateValues": [
+              "disabled"
+            ]
+          },
+          {
+            "name": "onPress",
+            "figmaProperty": null,
+            "kind": "code-only",
+            "note": "Reported when the button is clicked or activated from the keyboard."
+          },
+          {
+            "name": "label",
+            "figmaProperty": null,
+            "kind": "code-only",
+            "note": "The words on the button."
+          }
+        ],
+        "states": [
+          {
+            "figma": "default",
+            "code": [
+              "no prop: the resting state"
+            ]
+          },
+          {
+            "figma": "hover",
+            "code": [
+              ":hover"
+            ]
+          },
+          {
+            "figma": "pressed",
+            "code": [
+              ":active"
+            ]
+          },
+          {
+            "figma": "focus",
+            "code": [
+              ":focus-visible"
+            ]
+          },
+          {
+            "figma": "disabled",
+            "code": [
+              "prop disabled"
+            ]
+          }
+        ],
+        "figmaOnly": []
+      },
+      "storybook": "https://tinplate.example.com/storybook/?path=/docs/components-button--docs"
+    },
+    {
+      "id": "badge",
+      "name": "Badge",
+      "description": "Marks an item as good or bad.",
+      "details": "A short word on a fill; the word carries the meaning, the fill repeats it.",
+      "useWhen": "An item's condition needs to stand out in a list",
+      "dontUseWhen": "The condition needs an explanation (use a sentence)",
+      "related": [
+        {
+          "type": "guideline",
+          "name": "Labels",
+          "file": "guidelines.json",
+          "id": "labels"
+        }
+      ],
+      "figma": {
+        "name": "Badge",
+        "file": "https://figma.example.com/community/file/0000/tinplate",
+        "variants": 1,
+        "variantProperties": [],
+        "componentProperties": [
+          {
+            "name": "Text",
+            "type": "text",
+            "default": "New"
+          }
+        ]
+      },
+      "react": {
+        "component": "Badge",
+        "package": "tinplate-react",
+        "import": "import { Badge } from \"tinplate-react\";",
+        "source": "react/src/Badge.tsx",
+        "props": [
+          {
+            "name": "text",
+            "figmaProperty": "Text",
+            "kind": "text",
+            "default": "New"
+          },
+          {
+            "name": "tone",
+            "figmaProperty": null,
+            "kind": "code-only",
+            "note": "good or bad. Figma shows each tone as a fill override; the text says which it is."
+          }
+        ],
+        "states": [],
+        "figmaOnly": []
+      },
+      "storybook": "https://tinplate.example.com/storybook/?path=/docs/components-badge--docs"
+    }
+  ],
+  "icons": {
+    "id": "icon",
+    "name": "Icon/*",
+    "names": [],
+    "description": "The <name> icon.",
+    "details": "Tinplate has no icons yet.",
+    "useWhen": "Never: Tinplate has no icons",
+    "dontUseWhen": "Always",
+    "related": [
+      {
+        "type": "link",
+        "name": "Tinplate",
+        "url": "https://tinplate.example.com/"
+      }
+    ],
+    "figma": {
+      "name": "Icon/<name>",
+      "file": "https://figma.example.com/community/file/0000/tinplate",
+      "variants": 1,
+      "variantProperties": [],
+      "componentProperties": []
+    },
+    "react": {
+      "component": "Icon",
+      "package": "tinplate-react",
+      "import": "import { Icon } from \"tinplate-react\";",
+      "source": "react/src/Icon.tsx",
+      "props": [
+        {
+          "name": "name",
+          "figmaProperty": null,
+          "kind": "icon-name",
+          "values": [],
+          "note": "Tinplate has no icons."
+        }
+      ],
+      "states": [],
+      "figmaOnly": []
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Tinplate",
+  "id": "tinplate-local",
+  "api": "1.0.0",
+  "main": "dist/code.js",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": { "allowedDomains": ["none"], "reasoning": "Builds everything from the bundled tokens." },
+  "menu": [{ "name": "Build library", "command": "library" }]
+}

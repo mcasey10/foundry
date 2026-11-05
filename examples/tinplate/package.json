@@ -1,0 +1,7 @@
+{
+  "name": "tinplate",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tinplate: a tiny made-up design system, built with Foundry.",
+  "type": "module"
+}

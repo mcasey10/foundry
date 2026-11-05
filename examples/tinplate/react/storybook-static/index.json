@@ -1,0 +1,8 @@
+{
+  "$comment": "A stand-in for a built Storybook's index, for check:docs only. Tinplate has no Storybook.",
+  "v": 5,
+  "entries": {
+    "components-button--docs": { "id": "components-button--docs", "type": "docs", "title": "Components/Button", "name": "Docs" },
+    "components-badge--docs": { "id": "components-badge--docs", "type": "docs", "title": "Components/Badge", "name": "Docs" }
+  }
+}
