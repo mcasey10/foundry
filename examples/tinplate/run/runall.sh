@@ -1,24 +1,108 @@
 #!/usr/bin/env bash
-# runall.sh <log folder>: runs every Foundry command that applies to Tinplate, in order, from a clean start, with this
-# repository's own Foundry (two folders up). It runs in place: it first deletes every generated output (the committed
-# export in ai/, the diagram SVGs, the README's generated block, and everything .gitignore lists), then regenerates
-# them. One line per command in <log folder>/results.tsv (id, exit code, the command's last line of output); full
-# output in <log folder>/logs/<id>.txt. The log folder should be outside the repository.
+# runall.sh [--package <scratch folder>] <log folder>: runs every Foundry command that applies to Tinplate, in order,
+# from a clean start. One line per command in <log folder>/results.tsv (id, exit code, the command's last line of
+# output); full output in <log folder>/logs/<id>.txt. Both folders should be outside the repository.
 #
-# Before the first run: `npm ci` at the repository's root, in react/ and in plugin/.
+# Two modes:
+#   in place (no --package)  Tinplate as it is here, with this repository's own Foundry (two folders up). It first
+#                            deletes every generated output (the committed export in ai/, the diagram SVGs, the README's
+#                            generated block, and everything .gitignore lists), then regenerates them.
+#                            Before the first run: `npm ci` at the repository's root, in react/ and in plugin/.
+#   --package <scratch>      Foundry installed as a package, the way a design system installs it: packs this
+#                            repository's working tree (npm pack), copies Tinplate's tracked files into <scratch> (new or
+#                            empty, outside the repository), points them at @mcasey10/foundry, installs it from the pack
+#                            with its dependencies pinned to Foundry's own package-lock.json, runs `npm ci` in react/ and
+#                            plugin/, makes the copy a Git repository with one commit, and runs the same commands there.
+#                            Nothing in the repository changes; the pack is named only in the scratch copy.
 # Optional environment:
 #   BANNED_TERMS, RESTRICTED_TERMS  list files for check:terms and check:decks (one term per line); without
 #                                   either, check:terms is skipped
 #   ALLOWED_FOLDERS, USER_NAME      for check:paths; without both, it is skipped
 #   CHROME_PATH                     the Chrome that check:a11y, check:interactions and check:site open
-#   CHROME=0                        skip those three; CHROME=only runs just them (after a full run)
-# Once the repository has a commit, the run ends by checking that Tinplate's committed files are unchanged: every
-# output regenerates byte for byte.
+#   CHROME=0                        skip those three; CHROME=only runs just them (after a full run, same mode)
+# Once the Tinplate being run has a commit, the run ends by checking that every file of it Git tracks is byte-identical
+# to before the run: every output regenerates byte for byte.
 set -u
+SCRATCH=
+if [ "${1:-}" = "--package" ]; then SCRATCH=${2:?runall.sh: --package needs a scratch folder}; shift 2; fi
 LOGS=$(mkdir -p "$1/logs" && cd "$1" && pwd); CHROME=${CHROME:-1}
 cd "$(dirname "$0")/.." || exit 1
-F="node ../../bin/foundry.mjs"
-for need in ../../node_modules react/node_modules plugin/node_modules; do
+REPO=$(cd ../.. && pwd)
+
+if [ -z "$SCRATCH" ]; then
+  F="node ../../bin/foundry.mjs"; EXCHANGE=../../mcp/exchange.mjs; NEED="../../node_modules react/node_modules plugin/node_modules"
+else
+  F="node node_modules/@mcasey10/foundry/bin/foundry.mjs"; EXCHANGE=node_modules/@mcasey10/foundry/mcp/exchange.mjs
+  NEED="node_modules react/node_modules plugin/node_modules"
+  mkdir -p "$SCRATCH" && SCRATCH=$(cd "$SCRATCH" && pwd) || exit 1
+  case "$SCRATCH/" in "$REPO/"*) echo "runall.sh: the scratch folder must be outside the repository." >&2; exit 1 ;; esac
+  if [ "$CHROME" != "only" ]; then
+    [ -z "$(ls -A "$SCRATCH")" ] || { echo "runall.sh: the scratch folder must be new or empty." >&2; exit 1; }
+    (
+      set -e
+      echo "== pack this repository's working tree"
+      mkdir "$SCRATCH/.foundry"
+      (cd "$REPO" && npm pack --pack-destination "$SCRATCH/.foundry")
+      PACK=$(cd "$SCRATCH/.foundry" && ls *.tgz)
+      echo "== copy Tinplate's tracked files"
+      git ls-files -z -- . | while IFS= read -r -d '' f; do mkdir -p "$SCRATCH/$(dirname "$f")"; cp "$f" "$SCRATCH/$f"; done
+      cd "$SCRATCH"
+      printf '/.foundry/\n' >> .gitignore
+      echo "== point Tinplate at @mcasey10/foundry"
+      node -e '
+        const fs = require("fs");
+        const P = "@mcasey10/foundry/";
+        // Every place Tinplate reaches Foundry by a relative path, with how often it occurs.
+        const EDITS = [
+          ["foundry.config.json", "\"../../config/schema.json\"", `"node_modules/${P}config/schema.json"`, 1],
+          ["react/package.json", "node ../../../bin/foundry.mjs ", "foundry ", 1],
+          ["content/ai.ts", "\"../../../", `"${P}`, 1],
+          ["content/docs-sync.ts", "\"../../../", `"${P}`, 1],
+          ["content/mcp.ts", "\"../../../", `"${P}`, 1],
+          ["content/site/pages.ts", "\"../../../../", `"${P}`, 3],
+          ["content/site/tokens.ts", "\"../../../../", `"${P}`, 1],
+          ["plugin/src/main.ts", "\"../../../../", `"${P}`, 2],
+        ];
+        let n = 0;
+        for (const [file, from, to, count] of EDITS) {
+          const s = fs.readFileSync(file, "utf8"), found = s.split(from).length - 1;
+          if (found !== count) throw new Error(`${file}: ${found} of ${from}, expected ${count}`);
+          fs.writeFileSync(file, s.split(from).join(to)); n += count;
+        }
+        console.log(`${n} references rewritten in ${EDITS.length} files`);'
+      echo "== install the pack, pinned to Foundry's lockfile"
+      npm install --save-dev --no-audit --no-fund "file:.foundry/$PACK"
+      node -e '
+        const fs = require("fs"), { isDeepStrictEqual } = require("util");
+        const foundry = JSON.parse(fs.readFileSync(process.argv[1], "utf8")).packages;
+        const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8")), here = lock.packages;
+        let n = 0;
+        for (const [key, entry] of Object.entries(foundry)) {
+          if (!key) continue;
+          if (!(key in here)) throw new Error(`package-lock.json has no ${key}`);
+          const pinned = { ...entry };
+          if (here[key].dev) pinned.dev = true; // everything under a devDependency is dev here
+          if (!isDeepStrictEqual(here[key], pinned)) { here[key] = pinned; n++; }
+        }
+        const extra = Object.keys(here).filter((key) => key && !(key in foundry) && key !== "node_modules/@mcasey10/foundry");
+        if (extra.length) throw new Error(`package-lock.json has entries Foundry'"'"'s lockfile has not: ${extra.join(", ")}`);
+        fs.writeFileSync("package-lock.json", JSON.stringify(lock, null, 2) + "\n");
+        console.log(`${n} entries pinned to Foundry'"'"'s lockfile`);' "$REPO/package-lock.json"
+      rm -rf node_modules
+      npm ci --no-audit --no-fund
+      (cd react && npm ci --no-audit --no-fund)
+      (cd plugin && npm ci --no-audit --no-fund)
+      echo "== one commit"
+      git init -q -b main
+      git add -A
+      git -c user.name=runall.sh -c user.email=runall@example.com commit -q -m "Tinplate, with Foundry installed as a package"
+      git log --oneline
+    ) > "$LOGS/logs/package-setup.txt" 2>&1 || { echo "runall.sh: the package setup failed; see $LOGS/logs/package-setup.txt" >&2; exit 1; }
+  fi
+  cd "$SCRATCH" || exit 1
+fi
+
+for need in $NEED; do
   [ -d "$need" ] || { echo "runall.sh: $need is missing. Run npm ci at the repository's root, in react/ and in plugin/." >&2; exit 1; }
 done
 git rev-parse --is-inside-work-tree > /dev/null 2>&1 || { echo "runall.sh: not inside a Git working tree (check:urls, check:terms and check:paths list files with git)." >&2; exit 1; }
@@ -33,6 +117,8 @@ skip() { printf '%s\t-\tskipped: %s\n' "$1" "$2" >> "$LOGS/results.tsv"; }
 
 if [ "$CHROME" != "only" ]; then
   : > "$LOGS/results.tsv"
+  # Every tracked file as it is before the run, for the last check.
+  git ls-files -z -- . | xargs -0 sha256sum > "$LOGS/tracked-before.sha"
   # A clean start: no generated output, and the README's generated block empty.
   rm -rf ai/*.json docs/diagrams/*.svg dist site react/package react/src/tokens.css react/a11y-report.json mcp/data mcp/dist plugin/dist
   node -e '
@@ -57,7 +143,7 @@ if [ "$CHROME" != "only" ]; then
   step mcp:typecheck $F mcp:typecheck
   step mcp:test $F mcp:test
   step mcp:show $F mcp:show
-  step mcp-calls node ../../mcp/exchange.mjs '{"client":{"name":"tinplate-check","version":"0.0.1"},"describe":["get_component"],"calls":[{"name":"list_components","arguments":{}},{"name":"get_component","arguments":{"name":"Button"}},{"name":"get_token","arguments":{"name":"space/ring"}},{"name":"get_tokens","arguments":{"collection":"theme","mode":"Dark"}},{"name":"search","arguments":{"query":"badge"}},{"name":"get_pattern","arguments":{"name":"Confirm a change"}}]}'
+  step mcp-calls node "$EXCHANGE" '{"client":{"name":"tinplate-check","version":"0.0.1"},"describe":["get_component"],"calls":[{"name":"list_components","arguments":{}},{"name":"get_component","arguments":{"name":"Button"}},{"name":"get_token","arguments":{"name":"space/ring"}},{"name":"get_tokens","arguments":{"collection":"theme","mode":"Dark"}},{"name":"search","arguments":{"query":"badge"}},{"name":"get_pattern","arguments":{"name":"Confirm a change"}}]}'
   step check:release-date $F check:release-date
   step check:urls $F check:urls
   step check:decks $F check:decks "${BANNED[@]}"
@@ -100,6 +186,6 @@ if [ "$CHROME" != "0" ]; then
   step check:site $F check:site
 fi
 if [ "$CHROME" != "only" ] && git rev-parse --verify -q HEAD > /dev/null; then
-  step committed-unchanged bash -c 'changed=$(git status --porcelain -- .); if [ -n "$changed" ]; then echo "$changed"; echo "Tinplate committed files changed by the run."; exit 1; fi; echo "Every committed file of Tinplate is unchanged after the run."'
+  step committed-unchanged bash -c 'if ! sha256sum --quiet -c "$1"; then echo "Tinplate files Git tracks were changed by the run."; exit 1; fi; echo "Every file of Tinplate that Git tracks is unchanged after the run."' _ "$LOGS/tracked-before.sha"
 fi
 awk -F'\t' '{printf "%-26s %s  %s\n", $1, $2, $3}' "$LOGS/results.tsv"

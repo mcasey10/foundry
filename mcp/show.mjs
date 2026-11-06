@@ -7,10 +7,10 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig } from "../config/load.mjs";
-import { withDesignSystemTsconfig } from "./aliases.mjs";
+import { aliasEnv, aliasesFor } from "./aliases.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const tsx = createRequire(import.meta.url).resolve("tsx/cli");
-const status = withDesignSystemTsconfig(loadConfig(), [], (tsconfig) =>
-  spawnSync(process.execPath, [tsx, join(here, "test/show.ts"), ...process.argv.slice(2)], { stdio: "inherit", env: { ...process.env, TSX_TSCONFIG_PATH: tsconfig } }).status ?? 1);
+const status =
+  spawnSync(process.execPath, [tsx, join(here, "test/show.ts"), ...process.argv.slice(2)], { stdio: "inherit", env: aliasEnv(aliasesFor(loadConfig())) }).status ?? 1;
 process.exit(status);

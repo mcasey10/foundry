@@ -56,3 +56,17 @@ All notable changes to Foundry are recorded here. The format follows
   (`release.replay`), `demo:kit` (`release.demoKit`), `check:a11y`, `check:interactions` and `check:docs`
   (`targets.react.storybook`). `check:site` asks for the built Storybook's index only when the site has a Storybook
   (`site.storybook`).
+
+### Fixed
+
+- Foundry works when it's installed as a package, under the design system's `node_modules/`, as well as at a
+  repository's root (found after `v0.1.0-pre`):
+  - `mcp:build` lists only real dependencies as packages in `dist/build.json`: Foundry's own files are no longer
+    counted as a package when they sit under `node_modules/`, and a package is the last `node_modules/` folder in a
+    path, wherever npm put it.
+  - `typecheck` and `mcp:typecheck` find `@types/node` where it actually resolves from, in Foundry's own
+    `node_modules/` or the installer's, when npm hoists it; and they read Foundry's own `.mjs` files for types under
+    `node_modules/` too, where TypeScript reads no JavaScript by default (`lib/tsconfig-options.mjs`).
+  - `mcp:test` and `mcp:show` resolve the server's aliases (`@foundry-mcp/*`) with a Node resolve hook
+    (`mcp/alias-hooks.mjs`), since tsx doesn't apply tsconfig paths to files under `node_modules/`.
+    `mcp/test/synthetic/tsconfig.json` is gone: Quill's aliases are set in `mcp/test/run.mjs`.

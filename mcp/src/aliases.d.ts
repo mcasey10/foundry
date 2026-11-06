@@ -1,5 +1,6 @@
 // The three modules the server imports from the design system, by alias. The build (build.mjs) resolves them with
-// esbuild aliases, the design system's type-check and tests with tsconfig paths; these declarations are their shapes
+// esbuild aliases, the design system's type-check with tsconfig paths, the tests with a resolve hook; these
+// declarations are their shapes
 // for Foundry's own type-check, where no design system is attached.
 
 declare module "@foundry-mcp/profile" {

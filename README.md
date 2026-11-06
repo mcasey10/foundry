@@ -121,8 +121,9 @@ names, and term lists come from an argument or an environment variable.
 ## The MCP server
 
 `mcp/src/` is a read-only server over the export: eight tools (`tool-names.ts`), no network, no file reads at run
-time. It imports three things from the design system by alias, which `mcp:build` resolves with esbuild and the design
-system's type-check and tests resolve with tsconfig paths: `@foundry-mcp/profile` (the profile, `mcp.profile`),
+time. It imports three things from the design system by alias, which `mcp:build` resolves with esbuild, the design
+system's type-check with tsconfig paths, and the tests and `mcp:show` with a Node resolve hook (`mcp/alias-hooks.mjs`,
+which works when Foundry is installed under `node_modules/`): `@foundry-mcp/profile` (the profile, `mcp.profile`),
 `@foundry-mcp/data/*` (the export copy) and `@foundry-mcp/config` (its `foundry.config.json`).
 
 ## The Figma plugin

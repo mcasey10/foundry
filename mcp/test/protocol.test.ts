@@ -1,6 +1,6 @@
 // Foundry's framework tests for the MCP server, on Quill, a made-up design system kept in synthetic/ (two components,
 // one icon, two collections, one section, one pattern), so they never depend on a real design system. The aliases
-// point at synthetic/ (synthetic/tsconfig.json; `foundry mcp:test` sets it). Through the protocol and by direct call:
+// point at synthetic/ (`foundry mcp:test` sets them). Through the protocol and by direct call:
 // the eight tools and how they present themselves; every tool answers; every accepted form of a name; errors a
 // client can act on; search's suggested calls.
 

@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ConfigError, FORMATS, SCHEMA_FILE, loadConfig } from "../config/load.mjs";
+import { TSCONFIG_OPTIONS } from "../lib/tsconfig-options.mjs";
 
 const foundry = join(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -103,7 +104,7 @@ function typecheck() {
   const dir = mkdtempSync(join(tmpdir(), "foundry-typecheck-"));
   try {
     const project = join(dir, "tsconfig.json");
-    writeFileSync(project, JSON.stringify({ extends: join(foundry, "tsconfig.json"), compilerOptions: { typeRoots: [join(foundry, "node_modules", "@types")] }, files: modules, include: [] }));
+    writeFileSync(project, JSON.stringify({ extends: join(foundry, "tsconfig.json"), compilerOptions: TSCONFIG_OPTIONS, files: modules, include: [] }));
     const status = run(project);
     if (status === 0) console.log(`${loaded.config.designSystem.name}'s content modules type-check against Foundry's formats (${modules.map(shown).join(", ")}) — 0 problem(s).`);
     return status;

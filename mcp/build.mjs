@@ -14,15 +14,16 @@
 
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig } from "../config/load.mjs";
 
 const { root, file: configFile, config } = loadConfig();
 /** The server package's folder (mcp.folder): its package.json, data/ and dist/. */
 const here = resolve(root, config.mcp.folder);
-/** The server's sources. */
-const src = resolve(dirname(fileURLToPath(import.meta.url)), "src");
+/** Foundry's own folder, and the server's sources in it. */
+const foundry = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const src = resolve(foundry, "mcp", "src");
 export const FILES = config.ai.files;
 
 /** The SHA-256 of the export's files, in FILES order: what `--version` prints and the tests compare. */
@@ -67,11 +68,16 @@ if (process.argv.includes("--data-only")) {
     banner: { js: 'import { createRequire as __createRequire } from "node:module";\nconst require = __createRequire(import.meta.url);' },
   });
   // What went into the bundle, from esbuild itself: the Node modules it imports at run time, and the packages
-  // whose code it contains. The tests read this to confirm the server has no network code.
+  // whose code it contains. The tests read this to confirm the server has no network code. A package is the last
+  // node_modules/<name>/ in an input's path, after Foundry's own folder is taken off it: Foundry's own sources are not
+  // a package, even when Foundry is installed under node_modules/, and its dependencies count wherever npm put them.
   const output = Object.values(result.metafile.outputs)[0];
   const packages = new Set();
   for (const input of Object.keys(result.metafile.inputs)) {
-    const match = /node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(input.split("\\").join("/"));
+    const file = resolve(input); // esbuild gives inputs relative to the working folder
+    const inFoundry = relative(foundry, file);
+    const path = (inFoundry.startsWith("..") || isAbsolute(inFoundry) ? file : inFoundry).split("\\").join("/");
+    const match = [...path.matchAll(/(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)\//g)].at(-1);
     if (match) packages.add(match[1]);
   }
   const report = { nodeModules: output.imports.filter((i) => i.external).map((i) => i.path.replace(/^node:/, "")).sort(), packages: [...packages].sort() };
