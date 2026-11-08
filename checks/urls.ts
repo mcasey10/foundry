@@ -10,6 +10,10 @@
 //     the site's root path.
 // Its own addresses: the website (addresses.website), the repository (addresses.repository) and its raw files
 // (addresses.raw), and any Figma file or Community page on the Community page's host.
+// Each of the five is optional: an address the config doesn't name isn't looked for, and the summary says which. The
+// view-only file's id is the path segment after /design/, /file/ or /proto/ in its address; the raw files' address must
+// be under the repository's path when both are named; the repository's address may end in a slash.
+// The files come from `git ls-files`, so the design system must be a Git working tree (nothing needs committing).
 //
 // Usage: foundry check:urls
 
@@ -23,48 +27,81 @@ import type { FoundryConfig } from "../config/types";
 const loaded = loadConfig();
 const root: string = loaded.root;
 const config = loaded.config as FoundryConfig;
-const A = config.addresses as Required<NonNullable<FoundryConfig["addresses"]>>;
+const A = config.addresses;
+if (!A) {
+  console.error("foundry.config.json has no addresses: there is no addresses module to check against.");
+  process.exit(1);
+}
 const module_: Record<string, unknown> = await import(pathToFileURL(resolve(root, A.module)).href);
 /** An address constant of the module, by the name the config gives. */
 const address = (name: string) => {
   const value = module_[name];
-  if (typeof value !== "string") throw new Error(`${A.module} has no address named ${name}`);
+  if (typeof value !== "string") {
+    console.error(`check:urls: ${A.module} has no address named ${name}, which foundry.config.json's addresses names.`);
+    process.exit(1);
+  }
   return value;
 };
-const WEBSITE_URL = address(A.website);
-const REPOSITORY_URL = address(A.repository);
-const RAW_URL = address(A.raw);
-const FIGMA_COMMUNITY_URL = address(A.community);
-const FIGMA_FILE_URL = address(A.viewOnly);
+/** The address of one kind, or null when the config names none. */
+const named = (name: string | undefined) => (name ? address(name) : null);
+const WEBSITE_URL = named(A.website);
+/** The repository's address, without a closing slash. */
+const REPOSITORY_URL = named(A.repository)?.replace(/\/$/, "") ?? null;
+const RAW_URL = named(A.raw);
+const FIGMA_COMMUNITY_URL = named(A.community);
+const FIGMA_FILE_URL = named(A.viewOnly);
+/** The kinds of address the config names none of: not looked for. */
+const unnamed = (["website", "repository", "raw", "community", "viewOnly"] as const).filter((kind) => !A[kind]);
 
-const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8" })
+let listed: string;
+try {
+  listed = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+} catch {
+  console.error(`check:urls: ${root} isn't a Git working tree. The check lists the design system's files with git ls-files: run git init there (nothing needs committing).`);
+  process.exit(1);
+}
+const files = listed
   .split("\n")
   .filter((f) => f && !/package-lock\.json$|\.(png|svg|jpg|woff2?|tgz|ico)$/i.test(f));
 
 const SITE_FILE = A.module;
 const PLUGIN_ADDRESSES = A.pluginModule;
 const THIS_FILE = relative(root, fileURLToPath(import.meta.url)).split("\\").join("/");
-const MAINTAINER_DOCS = new Set([...A.maintainerDocs, SITE_FILE]);
-const FIGMA_FILE_ID = FIGMA_FILE_URL.split("/design/")[1].split("/")[0];
+const MAINTAINER_DOCS = new Set([...(A.maintainerDocs ?? []), SITE_FILE]);
+/** The view-only file's id: the path segment after /design/, /file/ or /proto/ in its address. */
+const FIGMA_FILE_ID = FIGMA_FILE_URL ? (/\/(?:design|file|proto)\/([^/?#]+)/.exec(new URL(FIGMA_FILE_URL).pathname)?.[1] ?? null) : null;
+if (FIGMA_FILE_URL && !FIGMA_FILE_ID) {
+  console.error(`check:urls: ${A.viewOnly} (${FIGMA_FILE_URL}) has no file id: a Figma file's address has /design/<id>, /file/<id> or /proto/<id> in its path.`);
+  process.exit(1);
+}
 
 /** The start of each of its own addresses, without the scheme or a closing slash. */
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 const bare = (url: string) => url.replace(/^https:\/\//, "").replace(/\/$/, "");
-const repositoryPath = new URL(REPOSITORY_URL).pathname;
-if (!new URL(RAW_URL).pathname.startsWith(`${repositoryPath}/`)) throw new Error(`${A.raw} isn't under the repository's path (${repositoryPath})`);
-const OWN = [bare(WEBSITE_URL), bare(REPOSITORY_URL), `${new URL(RAW_URL).host}${repositoryPath}`].map(escape);
-const FIGMA = `${escape(new URL(FIGMA_COMMUNITY_URL).host)}\\/(?:design|file|community\\/file)\\/[A-Za-z0-9]+`;
+const repositoryPath = REPOSITORY_URL ? new URL(REPOSITORY_URL).pathname : null;
+if (RAW_URL && repositoryPath && !new URL(RAW_URL).pathname.startsWith(`${repositoryPath}/`)) {
+  console.error(`check:urls: ${A.raw} (${RAW_URL}) isn't under the repository's path, ${repositoryPath} (${A.repository}): the raw files' address is the repository's.`);
+  process.exit(1);
+}
+const OWN = [
+  ...(WEBSITE_URL ? [bare(WEBSITE_URL)] : []),
+  ...(REPOSITORY_URL ? [bare(REPOSITORY_URL)] : []),
+  ...(RAW_URL ? [repositoryPath ? `${new URL(RAW_URL).host}${repositoryPath}` : bare(RAW_URL)] : []),
+].map(escape);
+/** Figma addresses on the Community page's host (or the view-only file's, when only that is named). */
+const figmaHost = FIGMA_COMMUNITY_URL ?? FIGMA_FILE_URL;
+const FIGMA = figmaHost ? [`${escape(new URL(figmaHost).host)}\\/(?:design|file|community\\/file)\\/[A-Za-z0-9]+`] : [];
 /** Every address of its own: the website, the repository and its raw files, and the Figma file and page. */
-const OWN_ADDRESS = new RegExp(`https:\\/\\/(?:${[...OWN, FIGMA].join("|")})[^\\s"'\`)<>\\]]*`, "g");
+const OWN_ADDRESS = OWN.length + FIGMA.length ? new RegExp(`https:\\/\\/(?:${[...OWN, ...FIGMA].join("|")})[^\\s"'\`)<>\\]]*`, "g") : null;
 /** The addresses a document may link: each named in the addresses module, as a whole address or the start of one. */
-const PAGES = A.pages.map(address);
+const PAGES = (A.pages ?? []).map(address);
 const allowed = (url: string, file: string) => {
   const clean = url.replace(/[.,;:]+$/, "");
-  if (clean.startsWith(FIGMA_FILE_URL) || clean.includes(FIGMA_FILE_ID)) return MAINTAINER_DOCS.has(file);
-  if (clean.startsWith(FIGMA_COMMUNITY_URL)) return true;
-  if (clean.startsWith(RAW_URL) || clean.startsWith(REPOSITORY_URL)) return true;
+  if (FIGMA_FILE_URL && FIGMA_FILE_ID && (clean.startsWith(FIGMA_FILE_URL) || clean.includes(FIGMA_FILE_ID))) return MAINTAINER_DOCS.has(file);
+  if (FIGMA_COMMUNITY_URL && clean.startsWith(FIGMA_COMMUNITY_URL)) return true;
+  if ((RAW_URL && clean.startsWith(RAW_URL)) || (REPOSITORY_URL && clean.startsWith(REPOSITORY_URL))) return true;
   // The website: its home page (with or without an anchor), or one of its pages.
-  if (clean === WEBSITE_URL || clean.startsWith(`${WEBSITE_URL}#`)) return true;
+  if (WEBSITE_URL && (clean === WEBSITE_URL || clean.startsWith(`${WEBSITE_URL}#`))) return true;
   return PAGES.some((page) => clean.startsWith(page));
 };
 
@@ -79,24 +116,26 @@ for (const file of files) {
     continue;
   }
   const code = /\.(ts|tsx|mjs|js)$/.test(file);
-  for (const match of text.matchAll(OWN_ADDRESS)) {
+  const matches = OWN_ADDRESS ? [...text.matchAll(OWN_ADDRESS)] : [];
+  for (const match of matches) {
     checked++;
     const url = match[0];
     const line = text.slice(0, match.index).split("\n").length;
     if (code) problems.push(`${file}:${line}: writes ${url} itself; import it from ${SITE_FILE}`);
     else if (!allowed(url, file)) {
       problems.push(
-        url.includes(FIGMA_FILE_ID)
-          ? `${file}:${line}: links the view-only Figma file; link the Figma Community page (${A.community})`
+        FIGMA_FILE_ID && url.includes(FIGMA_FILE_ID)
+          ? `${file}:${line}: links the view-only Figma file; link the Figma Community page${A.community ? ` (${A.community})` : ""}`
           : `${file}:${line}: ${url} isn't an address named in ${SITE_FILE}`
       );
     }
   }
-  if (!code && text.includes(FIGMA_FILE_ID) && !MAINTAINER_DOCS.has(file) && ![...text.matchAll(OWN_ADDRESS)].some((m) => m[0].includes(FIGMA_FILE_ID))) {
+  if (FIGMA_FILE_ID && !code && text.includes(FIGMA_FILE_ID) && !MAINTAINER_DOCS.has(file) && !matches.some((m) => m[0].includes(FIGMA_FILE_ID))) {
     problems.push(`${file}: names the view-only Figma file; link the Figma Community page`);
   }
 }
 
 for (const problem of problems) console.error(`  ✗ ${problem}`);
-console.log(`${checked} ${config.designSystem.name} addresses checked in ${files.length} files against ${SITE_FILE} — ${problems.length} problem(s).`);
+const notLookedFor = unnamed.length ? ` (not looked for, as the config names none: ${unnamed.map((kind) => `addresses.${kind}`).join(", ")})` : "";
+console.log(`${checked} ${config.designSystem.name} addresses checked in ${files.length} files against ${SITE_FILE}${notLookedFor} — ${problems.length} problem(s).`);
 process.exit(problems.length ? 1 : 0);

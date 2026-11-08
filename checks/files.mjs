@@ -30,11 +30,25 @@ function walk(root, folder, skip) {
 }
 
 /**
- * The files to read: { files: [{ file, text }], site } (`site`: whether the built site was read). Paths are relative
- * to the design system's root, with forward slashes.
+ * The design system's files, as `git ls-files` lists them (tracked, and new files git doesn't ignore). Outside a Git
+ * working tree, the command (named for the message) stops with one line.
  */
-export function textFiles(root, config) {
-  const tracked = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8" })
+export function gitFiles(root, command) {
+  try {
+    return execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  } catch {
+    console.error(`${command}: ${root} isn't a Git working tree. The check lists the design system's files with git ls-files: run git init there (nothing needs committing).`);
+    process.exit(1);
+  }
+}
+
+/**
+ * The files to read: { files: [{ file, text }], site } (`site`: whether the built site was read). Paths are relative
+ * to the design system's root, with forward slashes. `command` names the check in the message when there's no Git
+ * working tree.
+ */
+export function textFiles(root, config, command) {
+  const tracked = gitFiles(root, command)
     .split("\n")
     .filter((file) => file && !BINARY.test(file));
   const out = config.site?.out;
@@ -82,4 +96,7 @@ export function readList(file) {
 
 /** How to pass a list, for a message: "--banned <file>", or the environment variable. */
 export const howToPass = (source, what = "file") =>
-  [source?.argument && `${source.argument} <${what}>`, source?.environment].filter(Boolean).join(" or ") || "(the config names no argument)";
+  [source?.argument && `${source.argument} <${what}>`, source?.environment].filter(Boolean).join(" or ") || "the config names no argument or environment variable";
+
+/** A list's source with its default argument ("--banned"), which the config's own argument replaces. */
+export const withDefault = (source, argument) => ({ argument, ...source });

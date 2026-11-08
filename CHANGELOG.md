@@ -42,6 +42,15 @@ All notable changes to Foundry are recorded here. The format follows
   config the plugin reads at run time (pages, examples, pinned modes, aliases). The documentation and guidelines
   formats gain their helpers (`format/docs.ts`, `format/guidelines.ts`) and type parameters for a design system's
   section and pattern names.
+- Type declarations (`.d.mts`) beside the `.mjs` modules TypeScript code imports (`ai/llms.mjs`, `config/load.mjs`,
+  `site/shell.mjs`, `targets/react/target.mjs`, `tokens/load.mjs`, `tokens/names.mjs`), written by TypeScript from the
+  modules (`lib/declarations.mjs`, `npm run declarations`). A design system's strict type-check no longer needs
+  `maxNodeModuleJsDepth` to read them under `node_modules/`. `typecheck` fails if one is out of date
+  (0.1.0-pre.2).
+- `release.replay.content`: a module whose default export (`format/replay.ts`) gives the replay record's `about` and the
+  prompt it links; each falls back to `release.replay`'s field of the same name, so either place gives the same record.
+  `demo:extract` writes them from there, and `check:demo-session` now checks the record has them (it runs through tsx,
+  to read the module) (0.1.0-pre.2).
 
 ### Changed
 
@@ -56,6 +65,34 @@ All notable changes to Foundry are recorded here. The format follows
   (`release.replay`), `demo:kit` (`release.demoKit`), `check:a11y`, `check:interactions` and `check:docs`
   (`targets.react.storybook`). `check:site` asks for the built Storybook's index only when the site has a Storybook
   (`site.storybook`).
+- Fewer of Sterling's assumptions in the checks and the package (0.1.0-pre.2):
+  - `typecheck` checks each content module's default export against its format, whether or not the module declares
+    its type (an untyped module used to pass whatever it held).
+  - The MCP server's package block (`index.json`'s `package`) is the design system's own: the server and the profile's
+    instructions need only its `name`. The fixture's `package.install` is optional, and is either the line itself or
+    an address function with an optional `prefix` (`"npm install "` unless it says otherwise).
+  - `check:urls`: each of the five kinds of address is optional (one the config doesn't name isn't looked for, and the
+    summary says so), so are `addresses.pages` and `maintainerDocs`; the repository's address may end in a slash; the
+    view-only file's id is the path segment after `/design/`, `/file/` or `/proto/`; a missing address constant, a
+    view-only address with no file id, or raw files outside the repository's path stop it with one line.
+  - `check:urls`, `check:terms` and `check:paths` say in one line that the design system isn't a Git working tree,
+    instead of stopping with Git's own error.
+  - `check:terms` and `check:paths` take `--banned`, `--restricted`, `--allowed-folders` and `--user-name` when the
+    config names no argument for a list.
+  - The package's web fonts (`package.fonts`) are optional: without them it has no `fonts.css`, no `fonts/` and no
+    `"./fonts.css"` export.
+  - The AI export takes the package name from the target's own `package.json` when the target names no package, and
+    the release date from `CHANGELOG.md` with the placeholder `RELEASE-DATE` when `release` names neither; a missing
+    changelog or package name stops it with one line. `check:release-date` reads the same placeholder default.
+  - `check:site` reads the built Storybook at `site.storybook.path` and the AI export from the site's copy of `ai.out`
+    (else `ai.out` itself), instead of the fixed `storybook/` and `ai/`.
+  - `check:excerpts` prints one line when no page has excerpts.
+
+### Deprecated
+
+- `checks.terms.paths.allowedIn` is no longer read: `check:paths`' own rules already allowed every path those files
+  held. The schema still accepts it so a config that has it loads, and `check:config` notes it; remove it from the
+  config (0.1.0-pre.2).
 
 ### Fixed
 

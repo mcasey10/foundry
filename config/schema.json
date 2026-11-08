@@ -261,7 +261,7 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "allowedIn": { "$ref": "#/$defs/paths" },
+                "allowedIn": { "$ref": "#/$defs/paths", "deprecated": true, "description": "No longer read (since 0.1.0-pre.2): accepted so a config that has it still loads. Remove it." },
                 "notChecked": { "$ref": "#/$defs/paths" },
                 "allowedFolders": { "$ref": "#/$defs/listSource" },
                 "userName": { "$ref": "#/$defs/listSource" }
@@ -330,10 +330,11 @@
         },
         "replay": {
           "type": "object",
-          "required": ["record", "prompt", "label", "about"],
+          "required": ["record", "label"],
           "additionalProperties": false,
           "properties": {
             "record": { "$ref": "#/$defs/path" },
+            "content": { "$ref": "#/$defs/path", "description": "A module whose default export gives the record's words (format/replay.ts: about, prompt); each falls back to the field of the same name here." },
             "prompt": { "$ref": "#/$defs/path" },
             "label": { "$ref": "#/$defs/text" },
             "about": { "$ref": "#/$defs/text" }
@@ -418,7 +419,7 @@
         "contract": { "$ref": "#/$defs/path" },
         "package": {
           "type": "object",
-          "required": ["name", "description", "readme", "license", "types", "out", "vite", "declarations", "styles", "builtCss", "fonts"],
+          "required": ["name", "description", "readme", "license", "types", "out", "vite", "declarations", "styles", "builtCss"],
           "additionalProperties": false,
           "properties": {
             "name": { "$ref": "#/$defs/text" },

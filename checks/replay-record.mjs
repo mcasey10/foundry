@@ -3,7 +3,10 @@
 // shape the page expects. Fails on:
 //   • a local path, a user folder, a local server address, or an email address;
 //   • a web address that isn't one of the design system's (the addresses in the AI export's index.json links);
-//   • an event that isn't a note, a tool call, or an MCP call with its tool, arguments, and answer.
+//   • an event that isn't a note, a tool call, or an MCP call with its tool, arguments, and answer;
+//   • an "about" or a whole-request link that isn't the replay's words (release.replay.content, else release.replay's
+//     about and prompt: release/replay.ts), which the extractor wrote into it.
+// Runs through tsx, since the words' module is TypeScript.
 // Banned terms are kept out by the extractor (release/demo-extract.ts), which reads them from outside the
 // repository, and by the grep before every commit.
 //
@@ -12,6 +15,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadConfig } from "../config/load.mjs";
+import { replayWords } from "../release/replay.ts";
 
 const { root, config } = loadConfig();
 if (!config.release?.replay) {
@@ -22,6 +26,7 @@ const RECORD = config.release.replay.record;
 const text = readFileSync(resolve(root, RECORD), "utf8");
 const session = JSON.parse(text);
 const links = Object.values(JSON.parse(readFileSync(resolve(root, config.ai.out, "index.json"), "utf8")).links);
+const words = await replayWords(root, config);
 const problems = [];
 
 const LOCAL = [
@@ -37,6 +42,9 @@ for (const [url] of text.matchAll(/https?:\/\/[^\s"'`)\\]+/g)) {
 }
 
 for (const key of ["about", "answersLabel", "session", "request", "report", "events"]) if (!(key in session)) problems.push(`has no "${key}"`);
+const wordsFrom = config.release.replay.content ?? "release.replay";
+if ("about" in session && session.about !== words.about) problems.push(`has an "about" that isn't the one in ${wordsFrom}`);
+if (session.request && session.request.full !== words.prompt) problems.push(`links ${session.request.full} as the whole request, not ${words.prompt} (${wordsFrom})`);
 let mcp = 0;
 for (const [index, event] of (session.events ?? []).entries()) {
   const where = `event ${index + 1}`;

@@ -13,7 +13,8 @@
   },
   "scripts": {
     "typecheck": "node bin/foundry.mjs typecheck",
-    "check:config": "node bin/foundry.mjs check:config"
+    "check:config": "node bin/foundry.mjs check:config",
+    "declarations": "node lib/declarations.mjs --write"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.1",

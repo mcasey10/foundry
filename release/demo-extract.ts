@@ -2,7 +2,8 @@
 // record the website's replay page (/demo/) shows, from a demo session's transcript. Never commit the transcript
 // itself: this keeps only what shows how the session worked, and nothing that identifies the machine it ran on.
 //
-// Kept: the request (its opening, with a link to the whole, release.replay.prompt), each call to the design system's
+// Kept: the request (its opening, with a link to the whole: the prompt, from release.replay.content or
+// release.replay.prompt; the record's about comes from the same place), each call to the design system's
 // MCP server (mcp.serverName) in order (tool, arguments, the answer shortened by the AI page's rules, its full size,
 // and when), the session's short notes, what its other tool calls were for (in its own words, never the command),
 // and the start of its final report. Only the session's first turn, up to that report.
@@ -23,6 +24,7 @@ import { dirname, resolve } from "node:path";
 import { loadConfig } from "../config/load.mjs";
 import type { FoundryConfig } from "../config/types";
 import { shortJson, type Shape } from "../site/excerpts";
+import { replayWords } from "./replay";
 
 const loaded = loadConfig();
 const root: string = loaded.root;
@@ -32,6 +34,8 @@ if (!config.release?.replay) {
   process.exit(1);
 }
 const REPLAY = config.release.replay;
+/** The record's about and the prompt it links: from release.replay.content, else release.replay's fields. */
+const WORDS = await replayWords(root, config);
 /** The design system's MCP tools, as a Claude Code transcript names them: mcp__<server name>__<tool>. */
 const PREFIX = `mcp__${config.mcp!.serverName}__`;
 const args = process.argv.slice(2);
@@ -175,7 +179,7 @@ const reportOpening = reportText
   .join(" ");
 
 const session = {
-  about: REPLAY.about,
+  about: WORDS.about,
   answersLabel,
   session: {
     date: new Date(start).toISOString().slice(0, 10),
@@ -184,7 +188,7 @@ const session = {
     mode: "auto",
     durationSeconds: Math.round((end - start) / 1000),
   },
-  request: { opening: requestOpening, full: REPLAY.prompt },
+  request: { opening: requestOpening, full: WORDS.prompt },
   report: edited(reportOpening),
   events,
 };

@@ -58,17 +58,14 @@ export interface Pattern {
 export type TokenNode = { [key: string]: any };
 
 export const META = metaJson as { version: string; exportVersion: string; released: string; hash: string };
-/** How an application gets and uses the React components: the package, its styles, color mode, and density. */
+/**
+ * How an application gets and uses the React components: the package's name, then the design system's own block
+ * (its AI content's `index().package`: Sterling's has install, note, styles, components, types, color mode and density).
+ * The server passes it on as it is.
+ */
 export interface PackageInfo {
   name: string;
-  install: string;
-  note: string;
-  styles: string[];
-  stylesNote: string;
-  components: string;
-  types: string;
-  colorMode: string;
-  density: string;
+  [field: string]: unknown;
 }
 export const INDEX = indexJson as {
   name: string; summary: string; version: string; released: string; howToUse: string[]; package: PackageInfo; llmsTxt: { guidance: string[] };

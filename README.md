@@ -23,7 +23,7 @@ holds it, so a command behaves the same from any folder of the design system.
 | Command | Does |
 |---|---|
 | `check:config` | Validates `foundry.config.json` against the schema; exits 1 on any problem |
-| `typecheck` | Type-checks Foundry's own code, then (inside a design system) the content modules its config names, against Foundry's formats |
+| `typecheck` | Type-checks Foundry's own code and checks that its declarations (below) are current, then (inside a design system) the content modules its config names: each module's default export against its format, whether or not the module declares its type |
 | `tokens:css [file]` | Writes the token CSS: `dist/tokens.css` under the design system's root, or the file given (from the working folder). Text styles (`tokens.typography`) are optional |
 | `contrast [--failures-only] [tokens.json]` | WCAG contrast of every pair in the token file's contrast rules, in every mode of the tested collection; exits 1 on a failure |
 | `contrast:failures` | The same, listing only failing pairs |
@@ -34,21 +34,21 @@ holds it, so a command behaves the same from any folder of the design system.
 | `check:ai` | The committed export is what the sources give; every component's entry is complete; llms.txt links every file and names every MCP tool |
 | `mcp:build [--data-only]` | Copies the export into the server package (`mcp.folder`/data) and bundles the MCP server into `mcp.folder`/dist/server.js with the profile (`mcp.profile`) inside; `--data-only` copies only |
 | `check:release-date` | The release placeholder (`release.placeholder`) is gone from every file and folder in `release.placeholderFiles` that exists |
-| `check:urls` | Every address is written once, in the addresses module (`addresses.module`): code imports it; documents link only the pages it names; the view-only Figma file appears only in the maintainer documents |
+| `check:urls` | Every address is written once, in the addresses module (`addresses.module`): code imports it; documents link only the pages it names; the view-only Figma file appears only in the maintainer documents. Each kind of address (`website`, `repository`, `raw`, `community`, `viewOnly`) is optional: one the config doesn't name isn't looked for, and the summary says so |
 | `check:decks [--banned <file>] [deck …]` | Every `.pptx` and `.pdf`, read in full: banned terms (when a list is given), local paths, author and company metadata, comment authors |
-| `check:terms [--banned <file>] [--restricted <file>]` | Banned terms nowhere, restricted terms only in `checks.terms.restricted.allowedIn`, in every text file and the built site. Lists by argument or environment variable (`checks.terms`); a term is never printed |
+| `check:terms [--banned <file>] [--restricted <file>]` | Banned terms nowhere, restricted terms only in `checks.terms.restricted.allowedIn`, in every text file and the built site. Lists by argument (`--banned` and `--restricted` unless `checks.terms` names others) or environment variable; a term is never printed |
 | `tokens:site` | Writes the token reference (`site.out`/tokens/), the token CSS beside it and the font files, with the words of `site.tokenSite` |
 | `site:pages` | Writes the design system's pages (`site.pages`) in the page shell, in order, and the files each page copies |
 | `site` | Builds the whole website: `tokens:site`, `mcp:build`, `site:pages`, the code target's Storybook (`site.storybook`), the copied folders, deck PDFs and llms.txt |
 | `site:serve [port]` | Serves the built site at http://localhost:6008 (or the port given) |
-| `check:site` | Opens every page in `site.check.pages` in headless Chrome: axe in every color mode, as loaded and as without JavaScript; step-throughs by keyboard; no sideways scroll at `site.check.phoneWidth`; every internal link and anchor; links into Storybook (when the site has one, `site.storybook`); og:image files; each page's menu |
-| `check:excerpts` | Runs the excerpt check of every page that has one (a page module's `excerpts`), without building the site |
+| `check:site` | Opens every page in `site.check.pages` in headless Chrome: axe in every color mode, as loaded and as without JavaScript; step-throughs by keyboard; no sideways scroll at `site.check.phoneWidth`; every internal link and anchor; links into Storybook (when the site has one, at `site.storybook.path`); og:image files (the site's address from the AI export: the site's copy of `ai.out`, else `ai.out`); each page's menu |
+| `check:excerpts` | Runs the excerpt check of every page that has one (a page module's `excerpts`), without building the site; says so when no page has one |
 | `docs:sync` | Writes the parts of documents that come from data: the design system's table (`docs.sync`) of blocks between markers, counts and addresses in sentences, and whole lines |
 | `check:docs-sync` | The same, failing if any part is out of date |
-| `check:paths [--allowed-folders <file>] [--user-name <name>] [--list]` | No local path in any text file or the built site: drive paths, shares, home and user folders (placeholders allowed), the user name when given; paths inside the allowed folders or a standard install folder are allowed (`checks.terms.paths`) |
-| `check:demo-session` | The replay record (`release.replay.record`) has no local path, user folder, local server or email address, links only addresses in the AI export's `index.json`, and has the shape the replay page expects |
+| `check:paths [--allowed-folders <file>] [--user-name <name>] [--list]` | No local path in any text file or the built site: drive paths, shares, home and user folders (placeholders allowed), the user name when given; paths inside the allowed folders or a standard install folder are allowed (`checks.terms.paths`: where the lists come from, with these arguments unless it names others) |
+| `check:demo-session` | The replay record (`release.replay.record`) has no local path, user folder, local server or email address, links only addresses in the AI export's `index.json`, has the shape the replay page expects, and has the replay's words: its `about` and the prompt it links, from `release.replay.content` (`format/replay.ts`) or else `release.replay`'s fields |
 | `demo:kit` | Builds the demo kit (`release.demoKit`): runs its `prepare` scripts, copies the template to `out` with the package tarball (named like `release.assets.package`), the MCP server, the data and the image; local folders to deny come from `localSettings`, never committed |
-| `demo:extract <transcript.jsonl> --banned <file> [--out <file>] [--answers <label>]` | Writes the replay record from a demo session's transcript: the request's opening, each call to the MCP server (`mcp.serverName`) with its answer shortened, the session's notes; no paths, no user messages. A banned term without a substitute stops it |
+| `demo:extract <transcript.jsonl> --banned <file> [--out <file>] [--answers <label>]` | Writes the replay record from a demo session's transcript: the request's opening, each call to the MCP server (`mcp.serverName`) with its answer shortened, the session's notes; no paths, no user messages. Its `about` and the prompt it links come from `release.replay.content`, else `release.replay`. A banned term without a substitute stops it |
 | `demo:transcript <transcript.jsonl> [--json]` | Prints a demo session's MCP calls and an isolation audit (files outside its folder, web and other MCP calls, shell commands that can reach the network, denied calls) |
 | `figma:fingerprint <file key> \| compare <before.json> <after.json>` | Prints the `use_figma` call whose read-only code fingerprints the library pages (`figma.pages`), variables and text styles; `compare` compares two fingerprints row by row |
 | `check:parity` | The React target's coded table (`targets.react.coded`) against the definitions and contract it names: each source file exists and types every variant axis with `VariantValue<"Name", "Axis">`; every State part maps (CSS, `disabled`, or a state input); every defined component is coded; no `state` prop; the contract's format rules |
@@ -58,10 +58,25 @@ holds it, so a command behaves the same from any folder of the design system.
 | `check:interactions` | Every story tagged `storybook.interactionsTag`, in headless Chrome: fails if its play function throws, the story errors, or it doesn't finish in 60 seconds |
 | `check:docs` | Every defined component, and the icons' page (`storybook.iconDocs`, when there is one), has the Storybook Docs page the documentation registry (`storybook.docs`) links to |
 | `check:plugin` | The Figma plugin's committed manifest (`checks.plugin.manifest`) has `figma.plugin`'s name, id and menu commands, in order; `figma.pages`, `redrawnPages`, `componentsPage`, `examples` and `pinModes` agree with each other and the token file; no name is in two collections that one collection aliases, and every alias resolves |
-| `package` | Builds the React target's package in `targets.react.package.out`: runs its `prepare` scripts, then its Vite and declaration configs with npx in the target's folder; joins the stylesheets; copies the fonts; writes `package.json` (name, words, types, peer and target dependencies from the config) and packs the tarball |
+| `package` | Builds the React target's package in `targets.react.package.out`: runs its `prepare` scripts, then its Vite and declaration configs with npx in the target's folder; joins the stylesheets; copies the fonts (when it has web fonts, `package.fonts`); writes `package.json` (name, words, types, peer and target dependencies from the config) and packs the tarball |
 
 A design system calls Foundry from its own scripts, which keep their names, for example
-`"check:tokens": "node foundry/bin/foundry.mjs check:tokens"`.
+`"check:tokens": "foundry check:tokens"`.
+
+`check:urls`, `check:terms` and `check:paths` list the design system's files with `git ls-files`, so the design system
+must be a Git working tree (nothing needs committing); outside one, each says so in one line. The AI export takes the
+package name from `targets.<target>.package.name`, else the target's own `package.json`, and the release date from
+`release.changelog` (`CHANGELOG.md` unless it names another), with `release.placeholder` (`RELEASE-DATE` unless it names
+another) until the date is set.
+
+## Type declarations
+
+The `.mjs` modules that TypeScript code imports (`ai/llms.mjs`, `config/load.mjs`, `site/shell.mjs`,
+`targets/react/target.mjs`, `tokens/load.mjs`, `tokens/names.mjs`) each have a declaration file beside them (`.d.mts`),
+written by TypeScript from the module itself (`lib/declarations.mjs`, `npm run declarations`), so it says exactly what
+TypeScript infers from the JavaScript. A design system's strict type-check reads them under `node_modules/` without
+`maxNodeModuleJsDepth`. `typecheck` fails if one is out of date; a module a `.ts` file starts importing joins the list in
+`lib/declarations.mjs`.
 
 ## Token names its renderers need
 
@@ -92,7 +107,7 @@ panel, raised, hover, disabled), text (primary, secondary, inverse, disabled), b
 the contract of events, inputs and slots (`contract.ts`), documentation entries (`docs.ts`, with the helpers that read
 them: Storybook Docs ids, target labels and frame names, the one-sentence rule), guidelines and patterns
 (`guidelines.ts`, with `sentence`), the AI export's content module (`ai.ts`), the MCP server's profile (`mcp.ts`), setup blocks
-(`setup.ts`) and the audience matrix (`audiences.ts`). The docs-sentence table's format is `docs/types.ts`. A design system's
+(`setup.ts`), the audience matrix (`audiences.ts`) and the replay record's words (`replay.ts`). The docs-sentence table's format is `docs/types.ts`. A design system's
 own tables may keep their own copies of these types (its package declarations then never import Foundry); Foundry reads
 them structurally.
 
@@ -113,7 +128,7 @@ finds, reads and validates the file. The main groups:
 | `site`, `docs`, `addresses` | The website, the generated parts of documents, and where every address is written (with the names of the constants the address check reads) |
 | `ai`, `mcp` | The export for AI tools and the MCP server |
 | `targets` | Each code target (React today): its folder, the index whose exports are its API, the coded table, the definitions and contract it follows; the package it builds (name, words, files, the target's Vite and declaration configs, stylesheets, fonts); its Storybook (the built folder, the color collection and browser size the checks use, the a11y rules and report, the interactions tag, the documentation registry); what `check:css` scans and skips; what `check:examples` allows |
-| `checks`, `diagrams`, `release` | Which checks run, where the term, folder and user-name lists come from and where a term or path is allowed, the plugin's manifest, diagram theming, release assets and placeholder, the demo kit and the replay record |
+| `checks`, `diagrams`, `release` | Which checks run, where the term, folder and user-name lists come from and where a restricted term is allowed, the plugin's manifest, diagram theming, release assets and placeholder, the demo kit and the replay record (with the module of its words, `release.replay.content`). `checks.terms.paths.allowedIn` is no longer read; the schema still accepts it so an older config loads, and `check:config` notes it |
 
 No addresses and no term lists go in the config: addresses stay in the design system's own modules, which the config
 names, and term lists come from an argument or an environment variable.

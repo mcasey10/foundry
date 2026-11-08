@@ -8,9 +8,10 @@
 //   • a path inside an allowed folder: the list stays outside the repository (it names folders on one computer), and
 //     comes from the argument foundry.config.json names, else its environment variable (checks.terms.paths
 //     .allowedFolders); one folder per line;
-//   • a user folder written as a placeholder: an ellipsis, "...", <you>, <name>, name, or you;
-//   • anything in a file the config allows to hold paths (checks.terms.paths.allowedIn); its matches are listed as
-//     accepted. Folders the config marks notChecked are skipped.
+//   • a user folder written as a placeholder: an ellipsis, "...", <you>, <name>, name, or you.
+// Folders the config marks notChecked are skipped. (checks.terms.paths.allowedIn, a list of files allowed to hold
+// paths, is no longer read: the rules above allow every path such a file held. The schema still accepts it, so a
+// config that has it loads; remove it.)
 // Any other user folder is reported whether or not a user name is given. The user name comes from the argument or
 // environment variable the config names (checks.terms.paths.userName); without one it isn't looked for, and the
 // summary says so. A path is never printed: a finding names the file, the line, and what was found.
@@ -18,15 +19,15 @@
 // Usage: foundry check:paths [--allowed-folders <file>] [--user-name <name>] [--list]
 //        (--list prints every match, allowed or not, with the reason)
 
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { loadConfig } from "../config/load.mjs";
-import { howToPass, lines, listFile, readList, textFiles } from "./files.mjs";
+import { howToPass, lines, listFile, readList, textFiles, withDefault } from "./files.mjs";
 
 const { root, config } = loadConfig();
 const args = process.argv.slice(2);
 const listAll = args.includes("--list");
-const P = config.checks?.terms?.paths ?? {};
+const configured = config.checks?.terms?.paths ?? {};
+/** Where the folder list and the user name come from: the config's sources, else --allowed-folders and --user-name. */
+const P = { ...configured, allowedFolders: withDefault(configured.allowedFolders, "--allowed-folders"), userName: withDefault(configured.userName, "--user-name") };
 
 const BS = "\\";
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
@@ -71,25 +72,20 @@ function allowedBecause(path, tail) {
 }
 
 const problems = [];
-for (const file of P.allowedIn ?? []) {
-  if (!existsSync(join(root, file))) problems.push(`checks.terms.paths.allowedIn names ${file}, which isn't there`);
-}
 const skipped = (file) => (P.notChecked ?? []).some((folder) => file.startsWith(folder));
-const { files, site } = textFiles(root, config);
+const { files, site } = textFiles(root, config, "check:paths");
 const reasons = {};
 const matches = [];
 let checked = 0;
 for (const { file, text } of files) {
   if (skipped(file)) continue;
   checked++;
-  const fileAllowed = (P.allowedIn ?? []).includes(file);
   lines(text).forEach((line, i) => {
     const where = `${file}:${i + 1}`;
     const found = [];
     for (const m of line.matchAll(DRIVE)) found.push(["a Windows path", allowedBecause(m[0], line.slice(m.index))]);
     for (const [pattern, what] of OTHER) if (pattern.test(line)) found.push([what, null]);
-    for (const [what, because] of found) {
-      const reason = because ?? (fileAllowed ? "in a file allowed to hold paths" : null);
+    for (const [what, reason] of found) {
       if (reason) reasons[reason] = (reasons[reason] ?? 0) + 1;
       else problems.push(`${where}: ${what}`);
       matches.push(`${where}: ${what}, ${reason ? `allowed (${reason})` : "NOT allowed"}`);

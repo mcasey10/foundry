@@ -7,6 +7,8 @@
 // pick the array item whose field has that value. Ops: equals (deep), match (regex), startsWith, endsWith,
 // includes (string or array), length, lengthAbove, lengthAtMost, absent, present, everyHas (fields), some (an item
 // with these fields), everyIncludes (every string includes it). On an error the checks read { error, suggestions }.
+// `package.install`, when given, is the install line itself, or { function, prefix? }: the addresses module's function
+// of that name, given the version, after the prefix ("npm install " unless it says otherwise).
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -123,9 +125,14 @@ test("the counts, categories, collections and package are the fixture's", async 
   const all: any = (listComponents() as { data: unknown }).data;
   assert.equal(all.package.name, F.package.name);
   assert.deepEqual(all.package.styles, F.package.styles);
-  // The install line names the release address by its function in the addresses module, so it is written once.
-  const addresses = await import(pathToFileURL(resolve(root, config.addresses!.module)).href);
-  assert.equal(all.package.install, `npm install ${addresses[F.package.install.function](INDEX.version)}`);
+  // The install line, when the fixture names one: the release address by its function in the addresses module (so it
+  // is written once), after `prefix` ("npm install " unless the fixture says otherwise); or the line itself.
+  const install = F.package.install;
+  if (typeof install === "string") assert.equal(all.package.install, install);
+  else if (install) {
+    const addresses = await import(pathToFileURL(resolve(root, config.addresses!.module)).href);
+    assert.equal(all.package.install, `${install.prefix ?? "npm install "}${addresses[install.function](INDEX.version)}`);
+  }
 });
 
 test("the fixture's calls through the protocol answer as it says", async () => {

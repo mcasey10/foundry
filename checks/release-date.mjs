@@ -13,8 +13,9 @@ import { join, relative } from "node:path";
 import { loadConfig } from "../config/load.mjs";
 
 const { root, config } = loadConfig();
-const PLACEHOLDER = config.release.placeholder;
-const files = config.release.placeholderFiles
+// RELEASE-DATE unless the config names another placeholder, as the AI export reads it; no files listed, none checked.
+const PLACEHOLDER = config.release?.placeholder ?? "RELEASE-DATE";
+const files = (config.release?.placeholderFiles ?? [])
   .flatMap((file) => (file.endsWith("/") ? (existsSync(join(root, file)) ? readdirSync(join(root, file)).map((name) => `${file}${name}`) : []) : [file]))
   .filter((file) => existsSync(join(root, file)));
 

@@ -34,14 +34,33 @@ export const CONTENT: AiContent = (await importFrom(config.ai!.content!)).defaul
 const { components: COMPONENTS, contract: CONTRACT, docFor, iconDoc: ICON_DOC, icons: ICONS, guidelines: GUIDELINES, patterns: PATTERNS, sentence, storybookDocsUrl } = CONTENT.sources;
 /** The code target that gets a block in components.json (ai.codeTargets; React in phase 1). */
 const TARGET = config.targets![config.ai!.codeTargets![0]];
+/** Stops the command with one line: something the export needs is missing. */
+function missing(message: string): never {
+  console.error(`The AI export can't be built: ${message}.`);
+  process.exit(1);
+}
 const CODED: Record<string, ReactComponent> = (await importFrom(TARGET.coded!)).CODED;
 
 /** Where the export is published. */
 export const AI_URL = CONTENT.urls.export;
 /** The key for the design system's own data in a token's $extensions (reverse-domain, as the format recommends). */
 export const EXTENSION = config.ai!.extensionKey!;
-/** The package the React components ship in. It isn't on a package registry. */
-export const PACKAGE = TARGET.package!.name;
+/** The name in the code target's own package.json, if it has one. */
+function targetPackageName(): string | undefined {
+  try {
+    return JSON.parse(read(`${TARGET.folder}/package.json`)).name;
+  } catch {
+    return undefined;
+  }
+}
+/**
+ * The package the React components ship in (it isn't on a package registry): the target's package.name, else the name
+ * in the target's own package.json.
+ */
+export const PACKAGE: string =
+  TARGET.package?.name ??
+  targetPackageName() ??
+  missing(`the code target names no package (package.name) and ${TARGET.folder}/package.json gives no name: the components' import lines need one`);
 export const FILES: readonly string[] = config.ai!.files;
 
 /** "Filters, grid, and bulk actions" → "filters-grid-and-bulk-actions": the id of a section, pattern, or component. */
@@ -212,12 +231,20 @@ function buildComponents() {
  * chosen the heading carries the placeholder (release.placeholder), copied as is; `npm run check:release-date`
  * fails while it is anywhere, so nothing is pushed with it.
  */
-/** Written in place of the release date until it is chosen. */
-export const RELEASE_DATE_PLACEHOLDER = config.release!.placeholder!;
+/** Written in place of the release date until it is chosen (release.placeholder; RELEASE-DATE when it names none). */
+export const RELEASE_DATE_PLACEHOLDER = config.release?.placeholder ?? "RELEASE-DATE";
+/** The changelog the release date comes from (release.changelog; CHANGELOG.md when it names none). */
+const CHANGELOG = config.release?.changelog ?? "CHANGELOG.md";
 
 function releaseDate(version: string): string {
-  const match = new RegExp(`^## \\[${version.replace(/\./g, "\\.")}\\] - (\\d{4}-\\d{2}-\\d{2}|${RELEASE_DATE_PLACEHOLDER})$`, "m").exec(read(config.release!.changelog!));
-  if (!match) throw new Error(`${config.release!.changelog} has no dated heading for version ${version}`);
+  let changelog = "";
+  try {
+    changelog = read(CHANGELOG);
+  } catch {
+    missing(`${CHANGELOG} isn't there, and the release date comes from its heading for the version (release.changelog names the file)`);
+  }
+  const match = new RegExp(`^## \\[${version.replace(/\./g, "\\.")}\\] - (\\d{4}-\\d{2}-\\d{2}|${RELEASE_DATE_PLACEHOLDER})$`, "m").exec(changelog);
+  if (!match) throw new Error(`${CHANGELOG} has no dated heading for version ${version}`);
   return match[1];
 }
 

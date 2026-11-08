@@ -111,6 +111,7 @@ export interface FoundryConfig {
        * lists, both stay outside the repository.
        */
       paths?: {
+        /** @deprecated No longer read (since 0.1.0-pre.2); the schema still accepts it so a config that has it loads. */
         allowedIn?: Path[];
         notChecked?: Path[];
         allowedFolders?: { argument?: string; environment?: string };
@@ -153,8 +154,12 @@ export interface FoundryConfig {
       tarballPlaceholder: string;
       readme: Path;
     };
-    /** The replay record: where it is written, the prompt it links, the default label for its answers, its `about`. */
-    replay?: { record: Path; prompt: Path; label: string; about: string };
+    /**
+     * The replay record: where it is written, the default label for its answers, and its words: the prompt it links
+     * and its `about`, from the `content` module (format/replay.ts) when the config names one, else from the fields
+     * here. Each word must come from one or the other.
+     */
+    replay?: { record: Path; label: string; content?: Path; prompt?: Path; about?: string };
   };
 }
 
@@ -195,8 +200,11 @@ export interface Target {
     styles: Path[];
     /** The CSS file Vite writes into dist/ (joined last into styles.css, then removed). */
     builtCss: string;
-    /** The font stylesheet (its woff2 files are copied from `from` into dist/fonts/) and the fonts' license. */
-    fonts: { css: Path; from: Path; license: Path };
+    /**
+     * The font stylesheet (its woff2 files are copied from `from` into dist/fonts/) and the fonts' license. Optional: a
+     * package on system fonts has no fonts.css and no fonts/ folder.
+     */
+    fonts?: { css: Path; from: Path; license: Path };
   };
   storybook?: {
     /** The built Storybook. */

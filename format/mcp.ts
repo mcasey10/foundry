@@ -24,11 +24,11 @@ export interface ToolWording {
   args?: Record<string, string>;
 }
 
-/** The parts of index.json the instructions use. */
+/** The parts of index.json the instructions use. The package block is the design system's own (its AI content's). */
 export interface McpIndex {
   summary: string;
   llmsTxt: { guidance: string[] };
-  package: { name: string; components: string; stylesNote: string; colorMode: string; density: string };
+  package: { name: string; [field: string]: unknown };
 }
 
 /** data/meta.json: the server's version, the export's version and release date, and the data's hash. */

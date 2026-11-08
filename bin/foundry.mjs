@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ConfigError, FORMATS, SCHEMA_FILE, loadConfig } from "../config/load.mjs";
+import { staleDeclarations } from "../lib/declarations.mjs";
 import { TSCONFIG_OPTIONS } from "../lib/tsconfig-options.mjs";
 
 const foundry = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -48,7 +49,7 @@ const COMMANDS = {
   "check:decks": { file: "checks/decks.mjs", about: "Every .pptx and .pdf: banned terms (with a list), local paths, author and company metadata" },
   "check:terms": { file: "checks/terms.mjs", about: "Banned and restricted terms in every text file and the built site (lists by argument or environment)" },
   "check:paths": { file: "checks/paths.mjs", about: "Local paths and user folders in every text file and the built site" },
-  "check:demo-session": { file: "checks/replay-record.mjs", about: "The replay record has no local path or unknown address, and the shape the replay page expects" },
+  "check:demo-session": { file: "checks/replay-record.mjs", tsx: true, about: "The replay record has no local path or unknown address, and the shape the replay page expects" },
   "demo:kit": { file: "release/demo-kit.mjs", about: "Build the demo kit (release.demoKit): the package, the MCP server, the data and the design in the template" },
   "demo:extract": { file: "release/demo-extract.ts", tsx: true, about: "Write the replay record from a demo session's transcript (--banned <file>; --out, --answers)" },
   "demo:transcript": { file: "release/demo-transcript.mjs", about: "Print a demo session's MCP calls and an isolation audit from its transcript (--json)" },
@@ -62,7 +63,7 @@ const COMMANDS = {
   package: { file: "targets/react/package.mjs", about: "Build and pack the React target's package (its Vite and tsc run in the target's folder)" },
   "check:plugin": { file: "plugin/check.mjs", about: "The Figma plugin's manifest matches figma.plugin; pages, examples, pinned modes and aliases agree with the config" },
   "check:config": { builtIn: checkConfig, about: "Validate foundry.config.json against Foundry's schema" },
-  typecheck: { builtIn: typecheck, config: false, about: "Type-check Foundry's own code, then the design system's content modules" },
+  typecheck: { builtIn: typecheck, config: false, about: "Type-check Foundry's own code and declarations, then the design system's content modules against their formats" },
 };
 
 function usage() {
@@ -79,19 +80,47 @@ function usage() {
 const shown = (path) => (relative(process.cwd(), path) || path).split("\\").join("/");
 
 function checkConfig({ file, config }) {
+  // Fields the schema still accepts but Foundry no longer reads: a note each, not a problem.
+  if (config.checks?.terms?.paths?.allowedIn) console.log("  note: checks.terms.paths.allowedIn is no longer read (since 0.1.0-pre.2); remove it.");
   console.log(`${shown(file)}: format ${config.format} (${config.designSystem.name}), valid against ${shown(SCHEMA_FILE)} — 0 problem(s).`);
   return 0;
 }
 
 /**
- * Foundry's own code; then, when run inside a design system, the content modules its config names (the AI export's
- * words, the MCP profile, the site's page list and token reference words, the docs-sentence table), with Foundry's compiler settings, so they match the formats Foundry reads.
+ * The content modules a config can name, each with the format its default export must have: [field, path in the
+ * config, Foundry's file that defines the format, the type].
+ */
+const CONTENT_MODULES = [
+  ["ai.content", (c) => c.ai?.content, "format/ai.ts", "AiContent"],
+  ["mcp.profile", (c) => c.mcp?.profile, "format/mcp.ts", "McpProfile"],
+  ["site.pages", (c) => c.site?.pages, "site/types.ts", "PageList"],
+  ["site.tokenSite", (c) => c.site?.tokenSite, "site/types.ts", "TokenSiteCopy"],
+  ["docs.sync", (c) => c.docs?.sync, "docs/types.ts", "DocsFile[]"],
+  ["release.replay.content", (c) => c.release?.replay?.content, "format/replay.ts", "ReplayContent"],
+];
+
+/** An import specifier for a TypeScript file, from a folder: relative when it can be, without the .ts extension. */
+function specifier(from, file) {
+  const rel = relative(from, file).split("\\").join("/").replace(/\.tsx?$/, "");
+  return /^[A-Za-z]:|^\//.test(rel) ? rel : rel.startsWith(".") ? rel : `./${rel}`;
+}
+
+/**
+ * Foundry's own code, and its declarations of the .mjs modules TypeScript imports (lib/declarations.mjs); then, when
+ * run inside a design system, the content modules its config names (the AI export's words, the MCP profile, the site's
+ * page list and token reference words, the docs-sentence table, the replay record's words), with Foundry's compiler
+ * settings: each module's default export is checked against its format, whether or not the module declares its type.
  */
 function typecheck() {
   const tsc = join(dirname(require.resolve("typescript/package.json")), "bin", "tsc");
   const run = (project) => spawnSync(process.execPath, [tsc, "--noEmit", "-p", project], { stdio: "inherit" }).status ?? 1;
   const own = run(join(foundry, "tsconfig.json"));
   if (own !== 0) return own;
+  const stale = staleDeclarations();
+  if (stale.length) {
+    for (const file of stale) console.error(`  ✗ ${file} is out of date with its module (run npm run declarations in Foundry)`);
+    return 1;
+  }
   console.log("Foundry type-checks — 0 problem(s).");
   let loaded = null;
   try {
@@ -99,12 +128,29 @@ function typecheck() {
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error;
   }
-  const modules = loaded ? [loaded.config.ai?.content, loaded.config.mcp?.profile, loaded.config.site?.pages, loaded.config.site?.tokenSite, loaded.config.docs?.sync].filter(Boolean).map((path) => resolve(loaded.root, path)) : [];
+  const named = loaded ? CONTENT_MODULES.map(([field, pathOf, format, type]) => ({ field, path: pathOf(loaded.config), format, type })).filter((m) => m.path) : [];
+  const modules = named.map((m) => resolve(loaded.root, m.path));
   if (!modules.length) return 0;
   const dir = mkdtempSync(join(tmpdir(), "foundry-typecheck-"));
   try {
     const project = join(dir, "tsconfig.json");
-    writeFileSync(project, JSON.stringify({ extends: join(foundry, "tsconfig.json"), compilerOptions: TSCONFIG_OPTIONS, files: modules, include: [] }));
+    // One file that assigns each module's default export to its format's type.
+    const check = join(dir, "formats.ts");
+    writeFileSync(
+      check,
+      named
+        .map(({ field, format, type }, i) => {
+          const typeName = type.replace(/\[\]$/, "");
+          return [
+            `// ${field}: ${shown(modules[i])} must default-export a ${type} (Foundry's ${format}).`,
+            `import type { ${typeName} as Format${i} } from "${specifier(dir, join(foundry, format))}";`,
+            `import module${i} from "${specifier(dir, modules[i])}";`,
+            `export const checked${i}: Format${i}${type.endsWith("[]") ? "[]" : ""} = module${i};`,
+          ].join("\n");
+        })
+        .join("\n") + "\n"
+    );
+    writeFileSync(project, JSON.stringify({ extends: join(foundry, "tsconfig.json"), compilerOptions: TSCONFIG_OPTIONS, files: [...modules, check], include: [] }));
     const status = run(project);
     if (status === 0) console.log(`${loaded.config.designSystem.name}'s content modules type-check against Foundry's formats (${modules.map(shown).join(", ")}) — 0 problem(s).`);
     return status;

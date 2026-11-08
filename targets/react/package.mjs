@@ -5,7 +5,8 @@
 //   dist/index.js        Every component, as one ES module (built by the target's Vite config, package.vite)
 //   dist/types/          Type declarations for every component and prop (the target's tsconfig, package.declarations)
 //   dist/styles.css      The stylesheets in package.styles, in order, then every component's CSS (package.builtCss)
-//   dist/fonts.css       The web fonts (package.fonts), with the font files and their license in dist/fonts/
+//   dist/fonts.css       The web fonts (package.fonts), with the font files and their license in dist/fonts/; a package
+//                        without package.fonts (on system fonts) has neither, and no "./fonts.css" export
 // The target's own scripts (package.prepare), Vite and tsc run in the target's folder, with npm and npx.
 //
 // Usage: foundry package
@@ -34,16 +35,18 @@ run("npx", ["tsc", "-p", fromFolder(PACKAGE.declarations)]);
 writeFileSync(resolve(dist, "styles.css"), [...PACKAGE.styles.map(read), readFileSync(resolve(dist, PACKAGE.builtCss), "utf8")].join("\n"));
 rmSync(resolve(dist, PACKAGE.builtCss));
 
-// The fonts, beside a stylesheet that points at them.
+// The fonts, beside a stylesheet that points at them (when the package has web fonts: package.fonts).
 const fonts = PACKAGE.fonts;
-mkdirSync(resolve(dist, "fonts"), { recursive: true });
-const fontsCss = read(fonts.css).replace(/url\("[^"]*\/([^"/]+\.woff2)"\)/g, (_, file) => {
-  copyFileSync(resolve(path(fonts.from), file), resolve(dist, "fonts", file));
-  return `url("./fonts/${file}")`;
-});
-if (/node_modules/.test(fontsCss)) throw new Error(`${basename(fonts.css)} still points into node_modules`);
-writeFileSync(resolve(dist, "fonts.css"), fontsCss);
-copyFileSync(path(fonts.license), resolve(dist, "fonts", basename(fonts.license)));
+if (fonts) {
+  mkdirSync(resolve(dist, "fonts"), { recursive: true });
+  const fontsCss = read(fonts.css).replace(/url\("[^"]*\/([^"/]+\.woff2)"\)/g, (_, file) => {
+    copyFileSync(resolve(path(fonts.from), file), resolve(dist, "fonts", file));
+    return `url("./fonts/${file}")`;
+  });
+  if (/node_modules/.test(fontsCss)) throw new Error(`${basename(fonts.css)} still points into node_modules`);
+  writeFileSync(resolve(dist, "fonts.css"), fontsCss);
+  copyFileSync(path(fonts.license), resolve(dist, "fonts", basename(fonts.license)));
+}
 
 // package.json, its fields in this order. The version, license and dependency ranges are the target's own.
 const source = JSON.parse(readFileSync(resolve(ui, "package.json"), "utf8"));
@@ -61,7 +64,7 @@ const pkg = {
   exports: {
     ".": { types: PACKAGE.types, import: "./dist/index.js" },
     "./styles.css": "./dist/styles.css",
-    "./fonts.css": "./dist/fonts.css",
+    ...(fonts ? { "./fonts.css": "./dist/fonts.css" } : {}),
   },
   sideEffects: ["*.css"],
   files: ["dist", "README.md", "LICENSE"],

@@ -10,8 +10,9 @@
 //   • an internal link or anchor goes nowhere: every link on every page is followed to its file, and an
 //     anchor (#…) to an element with that id;
 //   • a link or frame into Storybook names a story or docs page that the built Storybook doesn't have
-//     (storybook/index.json): renaming Examples › Pool loans would otherwise leave /example/ blank;
-//   • a page's link-preview picture (og:image) on this website isn't in site/;
+//     (its index.json, in site.storybook.path): renaming Examples › Pool loans would otherwise leave /example/ blank;
+//   • a page's link-preview picture (og:image) on this website isn't in site/ (the website's address comes from the
+//     AI export's index.json: the site's copy of it, the site.copy entry from ai.out, else ai.out itself);
 //   • a page's menu doesn't mark its own group and itself, and only those, or doesn't list its group's pages in
 //     order (site.nav: NAV in shell.mjs). A framed page (/example/) has a slim bar instead of the menu.
 // Storybook (site/storybook/) is checked story by story by check:a11y; here only links into it are followed (and
@@ -76,16 +77,23 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 
 // ------------------------------------------------------------ the pages, and every internal link on them
 
-/** The website's own pages: every index.html outside storybook/ and ai/. */
+/** The website's own pages: the ones site.check.pages lists (never Storybook's or the copied folders'). */
 const PAGES = [...config.site.check.pages, ...PENDING.filter((p) => existsSync(join(site, p, "index.html")))].filter((p) => existsSync(join(site, p, "index.html")));
 const problems = [];
 const pending = new Set();
+/** Where the site holds the built Storybook (site.storybook.path), with a closing slash: "storybook/". */
+const STORYBOOK = (config.site.storybook?.path ?? "storybook/").replace(/\/?$/, "/");
 /** Storybook's stories and docs pages, by id, as the built Storybook lists them. */
-const storybookIndex = join(site, "storybook", "index.json");
+const storybookIndex = join(site, STORYBOOK, "index.json");
 const storyIds = existsSync(storybookIndex) ? new Set(Object.keys(JSON.parse(readFileSync(storybookIndex, "utf8")).entries)) : null;
-if (!storyIds && config.site.storybook) problems.push("storybook/index.json is missing: the links into Storybook can't be checked");
-/** The address the site is published at, from the export (ai/index.json), to find og:image pictures in site/. */
-const websiteUrl = JSON.parse(readFileSync(join(site, "ai", "index.json"), "utf8")).links.website;
+if (!storyIds && config.site.storybook) problems.push(`${STORYBOOK}index.json is missing: the links into Storybook can't be checked`);
+/**
+ * The address the site is published at, from the AI export's index.json, to find og:image pictures in site/: the
+ * site's copy of the export (the site.copy entry from ai.out), else the export itself; none without an export.
+ */
+const exportCopy = (config.site.copy ?? []).find((c) => config.ai && c.from.replace(/\/$/, "") === config.ai.out.replace(/\/$/, ""));
+const exportIndex = exportCopy ? join(site, exportCopy.to, "index.json") : config.ai ? resolve(root, config.ai.out, "index.json") : null;
+const websiteUrl = exportIndex && existsSync(exportIndex) ? JSON.parse(readFileSync(exportIndex, "utf8")).links.website : null;
 let stories = 0;
 const idsOf = (html) => new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
 let links = 0;
@@ -110,14 +118,14 @@ for (const page of PAGES) {
       continue;
     }
     // Into Storybook: iframe.html?id=<id>, or the manager's ?path=/story/<id> or /docs/<id>.
-    if (path.startsWith("storybook/") && storyIds) {
+    if (path.startsWith(STORYBOOK) && storyIds) {
       const id = target.searchParams.get("id") ?? /^\/(?:story|docs)\/([^&]+)/.exec(target.searchParams.get("path") ?? "")?.[1];
       if (id) {
         stories++;
-        if (!storyIds.has(id)) problems.push(`/${page}: "${href}" names "${id}", which the built Storybook doesn't have (storybook/index.json)`);
+        if (!storyIds.has(id)) problems.push(`/${page}: "${href}" names "${id}", which the built Storybook doesn't have (${STORYBOOK}index.json)`);
       }
     }
-    if (target.hash && file.endsWith(".html") && !file.includes(`${join("site", "storybook")}`)) {
+    if (target.hash && file.endsWith(".html") && !file.startsWith(join(site, STORYBOOK))) {
       const id = decodeURIComponent(target.hash.slice(1));
       if (!idsOf(readFileSync(file, "utf8")).has(id)) problems.push(`/${page}: "${href}" has no element with id "${id}"`);
     }
@@ -151,8 +159,9 @@ for (const group of NAV) {
 for (const page of PAGES) {
   const html = readFileSync(join(site, page, "index.html"), "utf8");
   for (const [, image] of html.matchAll(/<meta property="og:image" content="([^"]+)"/g)) {
-    const local = image.startsWith(websiteUrl) ? image.slice(websiteUrl.length) : null;
-    if (!local) problems.push(`/${page}: og:image "${image}" isn't on this website`);
+    const local = websiteUrl && image.startsWith(websiteUrl) ? image.slice(websiteUrl.length) : null;
+    if (!websiteUrl) problems.push(`/${page}: og:image "${image}" can't be checked: the site's address comes from the AI export's index.json, and there is none`);
+    else if (!local) problems.push(`/${page}: og:image "${image}" isn't on this website`);
     else if (!existsSync(join(site, local))) problems.push(`/${page}: og:image "${image}" isn't in site/ (${local})`);
   }
 }
