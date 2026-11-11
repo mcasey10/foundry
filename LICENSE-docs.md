@@ -13,9 +13,10 @@ appropriate credit, link to the license, and say whether you made changes.
 
 ## What this covers
 
-- The written documentation in this repository: `README.md`, `CHANGELOG.md`, and this file.
-- The example's documentation in `examples/tinplate/`: its `README.md`, `CHANGELOG.md`, and everything under
-  `docs/`, including the diagrams.
+- The written documentation in this repository: `README.md`, `CHANGELOG.md`, the author guide
+  (`docs/author-guide.md`), and this file. The code beside the guide in `docs/` is under the MIT License.
+- The example's documentation in `examples/tinplate/`: its `README.md`, `CHANGELOG.md`, the package's README
+  (`react/package-readme.md`), and everything under `docs/`, including the diagrams.
 
 Suggested credit: "Foundry by Michael Casey, licensed under CC BY 4.0."
 

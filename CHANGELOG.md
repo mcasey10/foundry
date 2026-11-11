@@ -51,9 +51,16 @@ All notable changes to Foundry are recorded here. The format follows
   prompt it links; each falls back to `release.replay`'s field of the same name, so either place gives the same record.
   `demo:extract` writes them from there, and `check:demo-session` now checks the record has them (it runs through tsx,
   to read the module) (0.1.0-pre.2).
+- The author guide (`docs/author-guide.md`): making a design system with Foundry, with Tinplate for every example.
+  It covers the folders a design system needs, `foundry.config.json` field by field, tokens, definitions and the
+  contract, content modules, what each command reads and writes, the React target, the Figma plugin, the checks,
+  releases, and designing a new component (0.1.0-pre.3).
 
 ### Changed
 
+- The README is rewritten: what Foundry is and isn't, who it's for, what it builds from a design system's
+  definitions, its limits today, how to install it, a quick start with Tinplate, and the commands by area. Its
+  reference sections moved into the author guide. `LICENSE-docs.md` now covers the author guide (0.1.0-pre.3).
 - Text styles are optional: without `tokens.typography`, the token CSS has no font family and no text style classes,
   `check:tokens` checks no text style names, and the DTCG file has no typography group.
 - Icons and the code target's Storybook are optional in the AI export and its checks: the shared Icon entry links a

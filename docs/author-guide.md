@@ -1,0 +1,714 @@
+# Making a design system with Foundry
+
+This guide is for someone making a design system with Foundry: setting up its folders and config, writing its
+tokens, definitions and words, running the commands, and adding components. It works the same whether you type
+every command yourself or work with an AI coding tool; where a step suits an AI tool well, the guide says so.
+
+Every example comes from Tinplate, the small made-up design system in [`examples/tinplate/`](../examples/tinplate/),
+or uses obviously made-up values. Read [the README](../README.md) first for what Foundry is, what it isn't, and its
+limits today.
+
+## Contents
+
+1. [How it fits together](#how-it-fits-together)
+2. [Install Foundry](#install-foundry)
+3. [The folders a design system needs](#the-folders-a-design-system-needs)
+4. [foundry.config.json, field by field](#foundryconfigjson-field-by-field)
+5. [Tokens and collections](#tokens-and-collections)
+6. [Definitions and the contract](#definitions-and-the-contract)
+7. [Content modules](#content-modules)
+8. [Commands](#commands)
+9. [The React target](#the-react-target)
+10. [The Figma plugin](#the-figma-plugin)
+11. [The checks](#the-checks)
+12. [Releases](#releases)
+13. [Designing a new component](#designing-a-new-component)
+
+## How it fits together
+
+A design system keeps one set of definitions:
+
+- **the token file**: colors, sizes and text styles, with their modes and a description for each;
+- **the component definitions**: each component's Figma variant properties and component properties, as plain
+  data;
+- **the contract**: what each component takes and reports in code beyond its Figma properties;
+- **the documentation and guidance tables**: each component's description and usage, and the guidelines and
+  patterns.
+
+From these, the design system's **Figma plugin**, built on Foundry's machinery, builds the Figma library: the
+variables, the text styles, and each component's variants and properties. The design system's own plugin code
+draws each component. Its **React components**, which you write, follow the same definitions. Foundry's
+**checks** fail when either side drifts: the plugin's library checks compare each built component with its
+definition, and `check:parity` compares each React component with its definition and contract.
+
+Foundry also writes what's derived from the same sources: the token CSS, the files and MCP server for AI tools,
+the website, the code package, and the generated parts of your documents. Your **words** (every sentence those
+outputs show) live in your own content modules, never in Foundry.
+
+The Figma file is an output. Change the tokens, the definitions or the plugin code and build again; an edit made
+by hand to something the plugin owns is put back on the next build.
+
+## Install Foundry
+
+Foundry is installed from its Git repository, at a tag, as a development dependency at the design system's root:
+
+```bash
+npm install --save-dev git+https://github.com/mcasey10/foundry.git#v0.1.0
+```
+
+You need Node 20.19 or later and Git. The design system must be a Git working tree (run `git init` if it isn't;
+nothing needs committing): `check:urls`, `check:terms` and `check:paths` list its files with `git ls-files`.
+
+The tag appears in your `package.json` and, with the commit it points to, in your `package-lock.json`. To move to
+another version, change `package.json` and run `npm install`; [the README](../README.md#install) lists every place
+the tag is named.
+
+Call Foundry from your npm scripts, which keep your own names:
+
+```json
+"scripts": {
+  "contrast": "foundry contrast",
+  "check:tokens": "foundry check:tokens"
+}
+```
+
+Tinplate lives inside Foundry's repository, so it calls `node ../../bin/foundry.mjs` instead of `foundry`, and its
+content modules import Foundry's formats by relative paths. Installed as a package, the same imports are
+`@mcasey10/foundry/format/ai`, `@mcasey10/foundry/site/types` and so on.
+
+## The folders a design system needs
+
+Tinplate's layout, which is the smallest that every command applies to:
+
+```
+tinplate/
+├── foundry.config.json   Everything Foundry needs to know (next section)
+├── package.json          The version (designSystem.versionFrom) and the npm scripts
+├── CHANGELOG.md          Every release; the AI export reads the latest version and date from it
+├── README.md             With a generated block (docs:sync)
+├── LICENSE
+├── tokens/
+│   └── tokens.json       The token file
+├── definitions/          Plain data, no Figma or React code
+│   ├── components.ts     The component definitions (exports COMPONENTS)
+│   ├── contract.ts       The contract (exports CONTRACT)
+│   ├── docs.ts           The documentation registry
+│   ├── guidelines.ts     Guidelines and patterns
+│   └── addresses.ts      Every address, written once
+├── content/              Your words, one module per output
+│   ├── ai.ts             The AI export's words and sources
+│   ├── mcp.ts            The MCP server's profile
+│   ├── docs-sync.ts      The generated parts of documents
+│   └── site/
+│       ├── pages.ts      The website's pages
+│       └── tokens.ts     The token reference's words
+├── react/                The React target: its own package.json, src/, Vite and declaration configs
+│   └── src/
+│       ├── Button.tsx, Button.css, Badge.tsx, Badge.css
+│       ├── coded.ts      The coded table
+│       ├── index.ts      The package's public API
+│       └── examples/     Example screens, written against the package
+├── plugin/               The Figma plugin: manifest.json, package.json, src/main.ts
+├── mcp/                  The MCP server's package: package.json and test/fixture.json
+├── ai/                   The AI export (generated, committed)
+└── docs/diagrams/        Mermaid sources and their rendered SVGs (committed)
+```
+
+The names of the folders are yours: every path Foundry reads comes from the config. Keep one rule:
+`definitions/` imports nothing from `plugin/` or `react/`, so every build can read the same tables.
+
+Generated outputs that aren't committed belong in `.gitignore`: the token CSS, the built site, the package
+folder, the MCP server's `data/` and `dist/`, the plugin's `dist/`, Storybook's build and the accessibility report.
+Tinplate's [`.gitignore`](../examples/tinplate/.gitignore) is a starting point. Check that no ignore line hides a
+source folder: a bare `site/` line would also hide `content/site/`; write `/site/` instead.
+
+## foundry.config.json, field by field
+
+[`config/schema.json`](../config/schema.json) is the format (format 1) and [`config/types.ts`](../config/types.ts)
+the same shape for TypeScript. Every command validates the config first and stops, before writing anything, on
+any problem. Paths are relative to the folder that holds the config. A command whose optional section is missing
+says which in one line. Run `foundry check:config` after editing it. Tinplate's
+[config](../examples/tinplate/foundry.config.json) uses every section.
+
+Point the config at the schema so your editor checks it as you type:
+`"$schema": "node_modules/@mcasey10/foundry/config/schema.json"`.
+
+### `format` and `designSystem` (required)
+
+| Field | What it says | Tinplate |
+|---|---|---|
+| `format` | The config format; 1 today | `1` |
+| `designSystem.name` | The name every output uses | `"Tinplate"` |
+| `designSystem.id` | Lowercase, letters, digits and hyphens | `"tinplate"` |
+| `designSystem.tagline` | One line, optional | `"A tiny design system for trying Foundry"` |
+| `designSystem.versionFrom` | The file whose `version` is the design system's version | `"package.json"` |
+| `designSystem.versionedParts` | Folders released with it, each with a `package.json` whose version must agree (`check:tokens`) | `["react", "mcp", "plugin"]` |
+
+### `tokens` (required)
+
+| Field | What it says |
+|---|---|
+| `file` | The token file |
+| `prefix` | The code prefix every CSS name carries: `tin` gives `--tin-color-ink` |
+| `namesModule` | Optional: your own copy of the name rule, for code that can't import Foundry; `check:tokens` confirms it gives Foundry's names |
+| `collections` | One entry per collection, in build order: see [Tokens and collections](#tokens-and-collections) |
+| `typography` | Optional: `{ group }`, the text styles' group. Without it there are no text styles, font family or text classes |
+| `contrast` | Optional: `{ group, collection, levels }`: the group of contrast rules, the collection whose modes they're checked in, and each level's minimum ratio (`null` reports a pair without enforcing it) |
+
+### `css` (required)
+
+| Field | What it says |
+|---|---|
+| `header` | The token CSS's first line, written as is |
+| `rootOrder` | The collections inside `:root`, in order |
+| `groups` | Per collection: `name`, the CSS name pattern (`"color/{name}"` gives `--tin-color-ink`); `comment`; and `modes`, how each mode is selected |
+| `fontFamilyVar`, `fontFallback`, `monoFallback`, `textClass` | With text styles: the font variable, the fallback stacks, and the text class pattern |
+
+A mode selector is any of: `root: true` (on `:root`), `attribute` (`{ name, value }`), `media` (a media query),
+`class` (a pattern with `{mode}`), and a `comment`. Tinplate's Light is on `:root` and on `[data-mode="light"]`;
+its Dark is on `[data-mode="dark"]` and under `(prefers-color-scheme: dark)`.
+
+### `figma`
+
+| Field | What it says |
+|---|---|
+| `plugin` | The plugin's `name`, `id`, optional `key` and `logPrefix`, and its menu `commands` (`{ name, command }`, in order); `check:plugin` compares the committed manifest with these |
+| `pinModes` | The mode each collection is pinned to on generated frames: `{ "theme": "Light" }` |
+| `pages` | The library pages, in order |
+| `redrawnPages` | Pages deleted and drawn again on every build |
+| `componentsPage` | The page that holds the components |
+| `screen` | A screen layout for templates and examples: `width`, `height`, `columns`, and the `gutter` token |
+| `examples` | Example pages, each `{ id, page, command }`, built by their own menu command |
+
+### `site`
+
+| Field | What it says |
+|---|---|
+| `out` | The built site's folder |
+| `brand` | The name in the page header |
+| `themeStorageKey` | Where the page remembers the reader's color mode choice |
+| `colorCollection` | The collection whose modes the color switch offers |
+| `fonts` | `{ from, files }`: web font files copied into the site |
+| `nav` | The navigation: groups, each with items (`path` inside the site, or `external` naming an address) |
+| `pages` | The module that lists your pages (`PageList`) |
+| `tokenSite` | The module of the token reference's words (`TokenSiteCopy`) |
+| `storybook` | `{ target, path, env? }`: the target whose Storybook is built into the site, and where |
+| `copy` | Folders copied into the site, `{ from, to }`: Tinplate copies `ai/` |
+| `decks` | A folder of slide decks; each PDF is published |
+| `llmsTxt` | Where llms.txt is written in the site |
+| `check` | `{ pages, phoneWidth }`: the pages `check:site` opens, and the width that must not scroll sideways |
+
+### `docs`, `addresses`
+
+| Field | What it says |
+|---|---|
+| `docs.sync` | The module that lists the generated parts of your documents (`DocsFile[]`) |
+| `addresses.module` | The one module where every address is written |
+| `addresses.pluginModule` | Optional: a second module, for the addresses the Figma plugin bundles |
+| `addresses.pages` | The constants naming pages a document may link |
+| `addresses.website`, `repository`, `raw`, `community`, `viewOnly` | The constants naming each kind of address; each is optional, and one you leave out isn't looked for |
+| `addresses.maintainerDocs` | The only documents that may link the view-only Figma file |
+
+No address is written in the config itself: the config names the constants, and `check:urls` reads them from the
+module.
+
+### `ai`, `mcp`
+
+| Field | What it says |
+|---|---|
+| `ai.out` | The export's folder |
+| `ai.files` | The files it writes, in order |
+| `ai.extensionKey` | The key of your own data in each DTCG token's `$extensions`: `"com.example.tinplate"` |
+| `ai.content` | The export's content module (`AiContent`) |
+| `ai.codeTargets` | The code target whose props the export describes: `["react"]` |
+| `mcp.folder` | The server's package folder |
+| `mcp.serverName` | The name an MCP client registers it under |
+| `mcp.releaseFile` | The file name a release attaches it as: `"tinplate-mcp.js"` |
+| `mcp.profile` | The server's profile module (`McpProfile`) |
+| `mcp.fixture` | Your test fixture for `mcp:test` |
+| `mcp.codeBlock` | The block of each component entry the tools return: `"react"` |
+
+### `targets`
+
+One entry per code target, by name; React is the only kind today. See [The React target](#the-react-target).
+
+| Field | What it says |
+|---|---|
+| `kind`, `folder` | `"react"`, and the target's folder |
+| `index` | The file whose exports are the package's public API |
+| `coded` | The coded table (exports `CODED`) |
+| `definitions`, `contract` | The definitions and contract the components follow |
+| `package` | What `package` builds: `name`, `description`, `readme`, `license`, `types`, `peerDependencies`, `dependenciesFromTarget`, `out`, `prepare` (the target's npm scripts run first), `vite`, `declarations`, `styles`, `builtCss`, and optional `fonts` (`{ css, from, license }`) |
+| `storybook` | `static` (the built Storybook), `colorCollection`, `viewport`, `a11y` (`disabledRules`, `report`), `interactionsTag`, `docs` (the documentation registry), `iconDocs` |
+| `css` | `{ scan, tokens, skip }`: what `check:css` scans, the token CSS it reads, and files it skips |
+| `examples` | `{ folder, allowImports, allowClassPrefixes }`: what `check:examples` allows |
+
+### `checks`
+
+| Field | What it says |
+|---|---|
+| `on` | A list of the checks the design system runs. Foundry 0.1.0 doesn't read it |
+| `terms.banned`, `terms.restricted` | Where each list comes from: an `argument` (`--banned`) and an `environment` variable (`TINPLATE_BANNED_TERMS`); `restricted.allowedIn` names the files a restricted term may appear in |
+| `terms.paths` | `allowedFolders` and `userName`, each from an argument or environment variable; `notChecked`, folders `check:paths` skips. (`allowedIn` is no longer read) |
+| `plugin.manifest` | The committed plugin manifest `check:plugin` reads |
+
+The lists themselves never go in the repository: see [The checks](#the-checks).
+
+### `diagrams`
+
+| Field | What it says |
+|---|---|
+| `themed` | The folder of diagrams rendered once per color mode, in your token colors |
+| `theme` | Mermaid's theme variables, each mapped to a color token: `"text": "ink"` |
+| `stampLabel` | The name in each SVG's stamp |
+| `mermaidCli` | The pinned Mermaid CLI, run through npx: `"@mermaid-js/mermaid-cli@12.0.0"` |
+| `font` | The diagrams' font |
+| `plain` | `{ config, css }`: Mermaid's config and CSS for diagrams that aren't themed |
+
+### `release`
+
+| Field | What it says |
+|---|---|
+| `assets` | The file names a release attaches, by kind |
+| `changelog`, `placeholder` | The changelog (`CHANGELOG.md` by default) and the placeholder used until the release date is set (`RELEASE-DATE` by default; Tinplate's is `DATE-TO-COME`) |
+| `placeholderFiles` | Files and folders `check:release-date` searches for the placeholder |
+| `demoKit` | The demo kit: a folder that holds what a team outside the design system would have (template, package, MCP server, data, an image), for testing what you publish |
+| `replay` | The replay record of a demo session: `record`, `label`, and its words, from a `content` module or the `prompt` and `about` fields |
+
+## Tokens and collections
+
+The token file is JSON. Each collection is a group at the top level, described in the config's
+`tokens.collections`:
+
+| Field | What it says |
+|---|---|
+| `group` | The group's key in the token file |
+| `name` | The Figma collection's name |
+| `type` | `color` or `dimension`. One type per collection: colors and sizes can't share one |
+| `shape` | `flat`: name → value, or name → `{ mode: value }`. `ramps`: group → ramp → step → value |
+| `modes` | `"$modes"` to read the group's own `$modes` list, or a fixed list such as `["Value"]` for a collection with one mode |
+| `defaultMode` | The mode on `:root` and in generated pages; `"first"` for the first mode |
+| `aliases` | The collections a value may alias, by `{name}` |
+| `aliasesRequired` | Every value must be an alias, never a raw number |
+| `published` | Shown in Figma and described in `$descriptions`; `false` hides the collection from publishing (for primitives) |
+| `figmaScopes` | Which Figma property pickers offer the variables; the first rule whose `match` fits a name wins, and the last rule has no `match` |
+
+Tinplate has two collections. **Theme** is flat with two modes:
+
+```json
+"theme": {
+  "$modes": ["Light", "Dark"],
+  "$descriptions": { "ink": "Body text." },
+  "ink": { "Light": "#26272B", "Dark": "#ECEBE6" }
+}
+```
+
+**Space** is flat with one mode (`"modes": ["Value"]`): `"small": 4`, `"large": 12`, and so on.
+
+A design system with primitives keeps them in a `ramps` collection with `published: false`, and its semantic
+colors alias them. With made-up names:
+
+```json
+"palette": { "teal": { "100": "#D7F0EC", "700": "#1E5F57" } },
+"theme":   { "$modes": ["Light", "Dark"], "link": { "Light": "{teal/700}", "Dark": "{teal/100}" } }
+```
+
+Here `theme`'s entry in the config has `"aliases": ["palette"]`. A collection with `aliasesRequired` takes only
+aliases: add a step to the scale it aliases rather than a raw value.
+
+Other parts of the file:
+
+- `$meta.version` must equal the design system's version (`check:tokens`).
+- Every published token needs a description in its group's `$descriptions` (`check:tokens`); a description left
+  over for a removed token fails too. The plugin writes it to the Figma variable.
+- `contrast.rules` lists pairs to check, each with a `name`, a `level`, and lists of `foreground` and
+  `background` tokens. Each rule expands to every foreground × background pair, in every mode of the collection
+  named in `tokens.contrast`. Add a rule whenever a component puts a new text color on a new background.
+- With `tokens.typography`, its group holds `fontFamily` and `styles` (each with `fontSize`, `lineHeight`,
+  `fontStyle` as Figma names it, and `letterSpacing`).
+
+After any token change, run `contrast` and `check:tokens`; both must exit 0.
+
+## Definitions and the contract
+
+**The component definitions** (format: [`format/components.ts`](../format/components.ts)) are one table: each
+component's Figma variant properties, their values, and its component properties with their types and defaults.
+Tinplate's [`definitions/components.ts`](../examples/tinplate/definitions/components.ts):
+
+```ts
+export const COMPONENTS = {
+  Button: {
+    variants: { Kind: ["primary", "secondary"], State: ["default", "hover", "pressed", "focus", "disabled"] },
+    properties: [],
+  },
+  Badge: {
+    variants: {},
+    properties: [{ name: "Text", type: "TEXT", default: "New" }],
+  },
+} as const satisfies Record<string, ComponentDef>;
+```
+
+It also exports `VariantValue<"Button", "Kind">`, the type a React component uses for each variant prop. A design
+system may keep its own copy of Foundry's types in this file, so its package never imports Foundry; Foundry reads
+the table by shape.
+
+Name properties the way they'll read in Figma, in sentence case; each maps to a camelCase prop in code
+(`Show icon` ↔ `showIcon`). A useful vocabulary: Kind for the visual style, Tone for a semantic color, Size for
+dimensions, State for the element's UI state, Status for a condition of the data, and `Show …` for every boolean.
+
+**The contract** (format: [`format/contract.ts`](../format/contract.ts)) says what each component takes and
+reports in code beyond its Figma definition, under target-neutral names:
+
+- `stateInputs`: State parts that code expresses with an input (`selected`, `validation`). Hover, pressed and
+  focus are CSS in every target and never appear; `disabled` is implied.
+- `notInCode`: Figma properties with no counterpart in code, each with the reason.
+- `members`: inputs (data or settings the application passes), events (what the component reports, named for
+  what happened), and slots (content placed inside), each with a note.
+
+Tinplate's Button reports an event, `press`, and takes a slot, `label`; its Badge takes an input, `tone`. The React
+mapping ([`targets/react/mapping.ts`](../targets/react/mapping.ts)) turns these into props: an event `press` is
+`onPress`, the default slot is `children`, and a State part in `stateInputs` is the input it names.
+
+**The documentation registry** (format: [`format/docs.ts`](../format/docs.ts)) gives each component a
+`description` (exactly one sentence), `details`, `use` and `dont`, and `related` guidance (a guideline section, a
+pattern, or a URL). It also exports where documentation links point (`DOCS_TARGET`), the Storybook address, and
+`storybookDocsId`. Every published component needs an entry. Descriptions are for people: no check or build reads
+meaning from them.
+
+**Guidelines and patterns** (format: [`format/guidelines.ts`](../format/guidelines.ts)): each section's summary,
+rules and do / don't pairs; each pattern's summary, when to use it, and numbered steps.
+
+**Addresses**: every address in one module, as constants. Tinplate's are on `example.com`.
+
+## Content modules
+
+Every sentence an output shows that belongs to the design system lives in a content module. Each module
+default-exports one value of a format Foundry defines, and `foundry typecheck` checks each one against its
+format, whether or not the module declares its type.
+
+| Config field | Format | What it holds |
+|---|---|---|
+| `ai.content` | `AiContent` ([`format/ai.ts`](../format/ai.ts)) | The sources the export is built from (definitions, contract, documentation, guidance, icons), the addresses it links, and every description, note and llms.txt section |
+| `mcp.profile` | `McpProfile` ([`format/mcp.ts`](../format/mcp.ts)) | The instructions a client gets on connecting, each tool's title, description and argument descriptions, the `--version` label, and reply texts |
+| `docs.sync` | `DocsFile[]` ([`docs/types.ts`](types.ts)) | For each document, its rules: `block` (replace what's between `<!-- generated: name -->` and `<!-- /generated: name -->`), `every` (replace every match, with a minimum count), `line` (replace the one matching line). Each rule gets the version, the counts and the addresses |
+| `site.pages` | `PageList` ([`site/types.ts`](../site/types.ts)) | Your pages, in order: each with an `id`, an `out` file and a `build(ctx)`, optionally `copies` and `excerpts` |
+| `site.tokenSite` | `TokenSiteCopy` ([`site/types.ts`](../site/types.ts)) | The token reference's title, lead and section words |
+| `release.replay.content` | `ReplayContent` ([`format/replay.ts`](../format/replay.ts)) | The replay record's `about` and the prompt it links |
+
+Two more formats are for words shown on pages and in documents: setup instructions
+([`format/setup.ts`](../format/setup.ts): Where, You need, Do, Scope, It worked if, Next, If it didn't) and an
+audience matrix ([`format/audiences.ts`](../format/audiences.ts)). A page draws them with the renderers in
+`site/render/`.
+
+Tinplate's [`content/docs-sync.ts`](../examples/tinplate/content/docs-sync.ts) keeps one sentence of its README
+true:
+
+```ts
+{
+  kind: "every",
+  pattern: /Tinplate has \d+ components, and its colors pass \d+ contrast checks in each mode\./g,
+  wording: ({ counts }) => `Tinplate has ${counts.components} components, and its colors pass ${counts.contrastPairs} contrast checks in each mode.`,
+  least: 1,
+}
+```
+
+A page is HTML written with the page shell (`renderPage` in `site/shell.mjs`). Text on a page that quotes a source
+file should be an **excerpt**: read from the file by a selector when the site builds, failing unless it matches
+exactly once (`site/excerpts.ts`). Tinplate's home page shows its contract this way.
+
+## Commands
+
+Run each from anywhere inside the design system. Most read the config and the files it names; "writes" lists what
+each changes. Commands marked *Chrome* open headless Chrome (set `CHROME_PATH` if it isn't found).
+
+### Config
+
+| Command | Reads | Writes | Run it |
+|---|---|---|---|
+| `check:config` | The config | Nothing | After editing the config |
+| `typecheck` | Foundry's code and declarations; your content modules | Nothing | After changing a content module, and before committing |
+
+### Tokens
+
+| Command | Reads | Writes | Run it |
+|---|---|---|---|
+| `tokens:css [file]` | The token file, `css` | `dist/tokens.css`, or the file given (the React target writes its own copy this way) | Before anything that uses the token CSS |
+| `contrast` | The token file's contrast rules | Nothing; exits 1 on a failure | After any color change |
+| `contrast:failures` | The same | Nothing; lists only failures | To see what failed |
+| `check:tokens [file]` | The token file, `versionFrom`, `versionedParts`, `namesModule` | Nothing | After any token change and any version change |
+| `diagrams [file.mmd]` | Mermaid sources under `docs/`, `diagrams`, the color tokens | An SVG beside each source (one per color mode for a themed one), stamped with a hash of what it was made from. Downloads the pinned Mermaid CLI on the first run | After editing a diagram, or a color a themed diagram uses |
+| `check:diagrams` | The same | Nothing | Before committing |
+
+### AI tools
+
+| Command | Reads | Writes | Run it |
+|---|---|---|---|
+| `export:ai` | `ai.content` and everything it hands over, the token file, the changelog, the target's package name | `ai.out`: `index.json`, `components.json`, `tokens.dtcg.json` (DTCG), `guidelines.json` | After changing tokens, definitions, guidance, the coded table or the version; commit the result |
+| `check:ai` | The same, the committed export, the built Storybook (when there is one) | Nothing | Before committing |
+| `mcp:build [--data-only]` | The export, `mcp.profile`, the config | `mcp.folder`/`data/` (a copy of the export) and `mcp.folder`/`dist/server.js` | After `export:ai` |
+| `mcp:typecheck` | The server, your profile, the export copy | Nothing | After changing the profile |
+| `mcp:test` | The built server, `mcp.fixture` | Nothing | After `mcp:build` |
+| `mcp:show` | The built server | Nothing; prints each tool's description and two sample replies | When reviewing the server's wording |
+
+### Website and documents
+
+| Command | Reads | Writes | Run it |
+|---|---|---|---|
+| `tokens:site` | The token file, `site.tokenSite`, the fonts | The token reference (`site.out`/`tokens/`), the token CSS beside it, the font files | As part of `site` |
+| `site:pages` | `site.pages` | Your pages and the files they copy | When working on a page |
+| `site` | Everything above, the target's Storybook, `site.copy`, `site.decks` | The whole site in `site.out`, with llms.txt | Before `check:site`, and in the workflow that publishes |
+| `site:serve [port]` | The built site | Nothing; serves it at http://localhost:6008 | To look at it |
+| `check:site` (*Chrome*) | The built site, `site.check` | Nothing | After `site` |
+| `check:excerpts` | Each page's excerpts and their sources | Nothing | After changing a file a page quotes |
+| `docs:sync` | `docs.sync`, the version, the counts, the addresses | The generated parts of the listed documents | After a change that alters a count or the version |
+| `check:docs-sync` | The same | Nothing | Before committing |
+
+### React target
+
+| Command | Reads | Writes | Run it |
+|---|---|---|---|
+| `check:parity` | `targets.react`: the coded table, definitions, contract, the components' sources | Nothing | After changing a definition, the contract or a component |
+| `check:css` | `targets.react.css` | Nothing | After changing component CSS |
+| `check:examples` | `targets.react.examples` | Nothing | After changing an example screen |
+| `check:a11y [part of a story id]` (*Chrome*) | The built Storybook | The accessibility report | After building Storybook |
+| `check:interactions` (*Chrome*) | The built Storybook, stories with the interactions tag | Nothing | After building Storybook |
+| `check:docs` | The built Storybook's index, the documentation registry | Nothing | After building Storybook |
+| `package` | `targets.react.package` | The package folder and its tarball (runs the `prepare` scripts, Vite and the declaration config first) | Before a release, and to test an install |
+
+### Figma plugin
+
+| Command | Reads | Writes | Run it |
+|---|---|---|---|
+| `check:plugin` | `figma`, the committed manifest, the token file | Nothing | After changing the manifest, the pages or the collections |
+| `figma:fingerprint <file key>` | `figma.pages` | Nothing; prints a call for an AI tool connected to Figma's MCP server, whose read-only code fingerprints every library page, variable and text style | Before and after a build in a duplicate file |
+| `figma:fingerprint compare <before.json> <after.json>` | Two saved fingerprints | Nothing | To compare them |
+
+### Repository
+
+| Command | Reads | Writes | Run it |
+|---|---|---|---|
+| `check:release-date` | `release` | Nothing | Before any push |
+| `check:urls` | The addresses module, every tracked file | Nothing | After adding a link or an address |
+| `check:decks [--banned <file>] [deck …]` | Every `.pptx` and `.pdf` | Nothing | After changing a deck |
+| `check:terms` | Every text file and the built site, with your lists | Nothing; never prints a term | Before committing |
+| `check:paths` | The same, with your folder list and user name | Nothing | Before committing |
+
+### Demo and replay
+
+These are for testing what you publish from outside the repository: an AI session builds a screen with only the
+package and the MCP server, and the record of it can be shown on the website.
+
+| Command | Reads | Writes | Run it |
+|---|---|---|---|
+| `demo:kit` | `release.demoKit` and its local settings | The demo kit folder | Before a demo session |
+| `demo:transcript <transcript.jsonl> [--json]` | A session's transcript | Nothing; prints its MCP calls and an audit of what it reached | After a demo session |
+| `demo:extract <transcript.jsonl> --banned <file>` | A transcript, `release.replay` | The replay record | After a demo session you want to show |
+| `check:demo-session` | The replay record, the export's addresses | Nothing | Before committing a record |
+
+Never commit a transcript; a demo kit's local settings stay outside the repository too.
+
+## The React target
+
+You write the components. Foundry checks that they follow the definitions and contract, and builds the package.
+
+- **One component per file**, with its CSS and stories. Type each variant prop with `VariantValue<"Name", "Axis">`
+  from your definitions: `check:parity` requires it.
+- **No `state` prop.** Hover, pressed and focus are CSS (`:hover`, `:active`, `:focus-visible`); disabled is the
+  `disabled` prop; other State parts are the inputs `stateInputs` names.
+- **The coded table** maps each component's Figma name to its React component and source file. Tinplate's
+  [`react/src/coded.ts`](../examples/tinplate/react/src/coded.ts):
+
+  ```ts
+  export const CODED = {
+    Button: { component: "Button", source: "src/Button.tsx" },
+    Badge: { component: "Badge", source: "src/Badge.tsx" },
+  };
+  ```
+
+  `check:parity` fails if a defined component isn't in it.
+- **Tokens only.** CSS uses the token custom properties and text classes, with the code prefix, never a raw
+  color, length or font value: `check:css`.
+- **The public API** is the file `targets.react.index` names. Example screens import only the package's name and
+  React (`check:examples`), never a component's internal class names.
+- **Storybook** is the target's own (its version and config are yours). Foundry's checks read the built
+  Storybook: `check:a11y` runs axe on every story in every mode of the color collection, `check:interactions` runs
+  every story with a play function, and `check:docs` checks that each component has its Docs page. See the
+  README's limits for what they still assume.
+- **The package** (`package`) runs the target's Vite and declaration configs in its folder, joins the token CSS
+  and the components' CSS into `dist/styles.css`, copies web fonts when `package.fonts` names them, writes
+  `package.json`, and packs a tarball. Install it from the tarball or a release address; Foundry doesn't publish
+  to a registry.
+
+If Figma and code must differ (a property with no prop, a prop with no property), record it in the contract
+(`notInCode`, `members`) with the reason, and say why in your documentation.
+
+## The Figma plugin
+
+Each design system has its own plugin, built into one bundle (`plugin/dist/code.js`) with its own esbuild. Its
+entry, `src/main.ts`, calls Foundry's `runPlugin` with:
+
+- its config's `designSystem`, `tokens` and `figma` sections, its token file and version;
+- its definitions, documentation registry and icon glyphs;
+- the builders of its library pages, in order, and of its examples;
+- its own rows of the library checks.
+
+Tinplate's [`plugin/src/main.ts`](../examples/tinplate/plugin/src/main.ts) shows every argument. Its one page
+builder is a stand-in: drawing components and pages is the design system's own code, using Foundry's helpers
+(`plugin/core/helpers.ts`, `plugin/core/ensure.ts`, `plugin/core/docBlocks.ts`). Foundry builds the variables
+from `tokens.collections` and the text styles from `tokens.typography`.
+
+The manifest is yours: give the plugin its own name and id (`check:plugin` compares them with `figma.plugin`) and
+no network access (`"networkAccess": { "allowedDomains": ["none"] }`).
+
+**How builds stay safe.** Rerunning a build updates everything by name and never duplicates it:
+
+- Components, variants, layers and properties are found by name and updated in place, so every instance stays
+  linked and keeps its overrides. Layer names are an API: renaming one resets that override on every instance.
+- To rename a component, variant value or property, use the rename support in `plugin/core/ensure.ts`
+  (`previousNames`, `legacyVariantName`), which renames the existing node.
+- `figma.redrawnPages` lists the pages your builders delete and draw again on every build; the link check skips
+  them. Sterling's builders redraw a documentation frame at the spot where it stood, and track template and
+  example frames by node ID, so a duplicate a designer makes is never touched. Your builders should do the same.
+- A link check records every instance before the build and compares after: any instance that lost or changed its
+  main component is reported.
+- Every fill, stroke, padding, gap and radius is bound to a variable. Bind a focus ring as an absolutely
+  positioned layer so it never shifts layout.
+- Never write a text decoration on a layer bound to a text property: Figma copies it, with that variant's text
+  style, to every variant that shares the property. Put the decoration in a text style instead.
+
+**Building it.** In the plugin's folder, `npm run build` (Tinplate's: `esbuild src/main.ts --bundle
+--outfile=dist/code.js --target=es2017`). In the Figma desktop app, **Plugins → Development → Import plugin from
+manifest…** and choose `plugin/manifest.json`; then run its menu commands. Figma loads the bundle fresh on every
+run.
+
+**Build in a duplicate file first.** Never try a change on the file you publish from. Duplicate it, build there,
+read the notification (its checks must pass and the link check must report no changed instance), and look at
+what changed in every mode. When a change should leave the Figma output alone but changes the bundle, prove it:
+fingerprint the duplicate before and after the build (`figma:fingerprint`) and compare; every row must match.
+Only then build the published file.
+
+## The checks
+
+Foundry's checks fall into four groups:
+
+- **Tokens:** `contrast`, `check:tokens`, `check:diagrams`.
+- **Definitions against outputs:** the plugin's library checks (in Figma), `check:parity`, `check:ai`,
+  `check:docs`, `check:docs-sync`, `check:plugin`, `mcp:test`.
+- **Code quality:** `check:css`, `check:examples`, `check:a11y`, `check:interactions`, `check:site`,
+  `check:excerpts`.
+- **What you publish:** `check:urls`, `check:terms`, `check:paths`, `check:decks`, `check:release-date`,
+  `check:demo-session`.
+
+Run them all before every commit, and in CI on every push. The ones marked *Chrome* need a browser.
+
+**Term and path lists stay outside the repository.** `check:terms` fails if a banned term appears anywhere, or a
+restricted term outside the files allowed to hold it, in every text file and the built site. `check:paths` fails
+on a local path (a drive path, a share, a home or user folder) or your user name, except inside the folders you
+allow. The lists are plain files, one entry per line, that you keep somewhere outside the repository, so the
+check itself never publishes what it looks for. Give them by argument or by environment variable, as
+`checks.terms` says:
+
+```bash
+foundry check:terms --banned <list file> --restricted <list file>
+```
+
+```bash
+foundry check:paths --allowed-folders <list file> --user-name <name>
+```
+
+With `"environment": "TINPLATE_BANNED_TERMS"` in the config, setting that variable is enough. `check:terms` never
+prints a term it found. `check:decks` reads the banned list the same way.
+
+**Writing the words.** Write for the person who uses the component, in plain words. A description is one
+sentence saying what the thing is; "use" and "don't" say when to choose it and what to choose instead. Name things
+the way Figma shows them: the property (`Show icon`), the value (`State = focus`). Use made-up data everywhere:
+names, records and addresses (`example.com` is reserved for examples).
+
+## Releases
+
+A release changes the version, regenerates what carries it, and sets the date last.
+
+1. **Choose the version.** For a design system, what matters is what happens to a file that already uses it:
+   - major: existing instances lose something or change meaning (a removed component, variant, property or token;
+     a renamed layer that instances override; a property value that now means something else). A rename done
+     with the rename support keeps instances linked but still changes the name people and code see: major;
+   - minor: something new, and nothing existing changes (a new component, variant, property, token, guideline or
+     pattern);
+   - patch: a fix that keeps the same components and names.
+2. **Set it** in `versionFrom`, in each of `versionedParts`, and in the token file's `$meta.version`.
+   `check:tokens` fails if they disagree.
+3. **Write the changelog entry** under the heading `## [<version>] - <placeholder>` (Tinplate's placeholder is
+   `DATE-TO-COME`). The AI export copies the version and date from it.
+4. **Regenerate:** `export:ai`, `mcp:build`, `docs:sync`; commit the result.
+5. **Set the date last:** replace the placeholder in the changelog, regenerate again, and run every check.
+   `check:release-date` fails while the placeholder is anywhere in `release.placeholderFiles`; it must pass before
+   a push.
+6. **Build the Figma file** (duplicate first, then the published file) and publish the library from Figma.
+7. **Tag the release** and attach what users download: the package tarball and the MCP server, named as
+   `release.assets` and `mcp.releaseFile` say.
+
+Foundry's own versions follow semantic versioning too. While it is 0.x, a minor version can change the config or
+content formats; its changelog says how to adapt.
+
+## Designing a new component
+
+A design system following one set of definitions still needs someone to design each component. This section is
+the process, step by step.
+
+### Where the source lives
+
+A Figma-first flow designs in Figma and then rebuilds the result in code. With Foundry you define first, and both
+sides follow the definition. Either way an AI tool can do much of the building: an AI coding tool on the
+definitions and code, or an AI assistant inside Figma in a Figma-first flow. The difference is where the source
+lives. A Figma-first flow keeps the Figma file as the source and keeps code in step by hand. With Foundry the
+design system keeps one set of definitions, its plugin builds the Figma library from them, its React components
+follow them, and checks fail when the two drift.
+
+The strongest version combines both: shape the component in Figma, by hand or with an AI assistant there, capture
+the result as the definition, then build both sides from it and check them.
+
+### Who designs the visuals
+
+In Sterling so far, an AI coding tool (Claude Code) proposed each component's visuals as plugin code that draws
+it, and the maintainer directed and approved them in review; nothing was sketched by hand first. That works for
+conventional components with well-known patterns: a numeric input, a date field, a toggle. For anything visual,
+new or distinctive (a date picker's calendar, say), a designer draws it first.
+
+Two kinds of designer are involved, and they are often different people. A product designer working on a product
+shouldn't have to invent the component library at the same time. A component designer (visual craft) and an
+interaction designer (behavior) are often different specialists too. An AI tool can speed up the component work,
+possibly at some cost to visual quality: review its renders closely.
+
+### The steps
+
+1. **Start from a need in a screen.** Design the screen and list what the design system doesn't cover. Keep the
+   needs in one place, a backlog, with a path from the backlog to a proposal.
+2. **System component or one-off?** If it's general, or likely to be needed in more than one place, it belongs
+   in the design system. Otherwise it stays in the screen. Promote a one-off when a second screen needs it: propose
+   it as in step 4, then replace the copies with the system component.
+3. **Design the visuals.** Choose one of two modes:
+   - *A designer draws first* (the default for anything visual or new). The designer explores in a Figma working
+     file, never the library file: the plugin rebuilds the library and would overwrite it. Review and agree the
+     design there.
+   - *An AI tool proposes, a designer directs* (for conventional components). The AI tool builds a first version
+     from the spec; the designer reviews renders and asks for changes. One option, not yet tried with Foundry: an
+     AI assistant inside Figma produces the first version in the working file, so the designer can adjust it on
+     the canvas.
+4. **Write the spec.** Its purpose, and when to use it and when not to; its anatomy, variants, properties and
+   every state; keyboard behavior and accessibility; its content (long text, large numbers, empty values); any new
+   tokens. Until you keep specs elsewhere, the definition, the contract and the documentation entry together are
+   the spec.
+5. **Capture the design as the definition.** Write the definition, the contract, the documentation entry and any
+   tokens (with descriptions and contrast rules). An AI coding tool can read the designer's Figma frame through
+   Figma's MCP server and draft the definition, the plugin spec and the code from it; the designer reviews the
+   draft.
+6. **Build both sides.** The Figma component through the plugin, built in a duplicate file and fingerprinted; the
+   React component with stories for every state and its entry in the coded table and the public API. Then
+   regenerate: `export:ai`, `mcp:build`, `docs:sync`.
+7. **Check.** `check:parity`, `contrast`, `check:css`, `check:a11y` in every color mode, `check:interactions`,
+   `check:docs`, `check:ai`, `mcp:test`, and the plugin's library checks. Compare the plugin's component with the
+   designer's drawing, and the coded component's "all variants" story with the Figma variant set.
+8. **Validate in a screen.** Use the component in the screen that needed it, in Figma and in code. Optionally, test
+   whether its guidance is clear: give an AI tool only the package and the MCP server and ask it to build the
+   screen (the demo kit is made for this).
+9. **Release** it as a minor version.
