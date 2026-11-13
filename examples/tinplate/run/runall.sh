@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # runall.sh [--package <scratch folder>] [--expect <file>] <log folder>: runs every Foundry command that applies to
 # Tinplate, in order, from a clean start. One line per command in <log folder>/results.tsv (id, exit code, the
-# command's last line of output); full output in <log folder>/logs/<id>.txt. Both folders should be outside the
-# repository.
+# command's last line of output); full output in <log folder>/logs/<id>.txt, with each colon of the id written as a
+# hyphen (check:a11y's is logs/check-a11y.txt: a colon isn't allowed in a file name on Windows or in a CI artifact).
+# Both folders should be outside the repository.
 #
 # Two modes:
 #   in place (no --package)  Tinplate as it is here, with this repository's own Foundry (two folders up). It first
@@ -141,8 +142,9 @@ git rev-parse --is-inside-work-tree > /dev/null 2>&1 || { echo "runall.sh: not i
 
 step() { # step <id> <command…>
   local id=$1; shift
-  "$@" > "$LOGS/logs/$id.txt" 2>&1; local code=$?
-  local last; last=$(grep -v '^\s*at \|^\s*$\|^Node.js v\|^\s*\^\s*$' "$LOGS/logs/$id.txt" | tail -1 | cut -c1-220)
+  local log="$LOGS/logs/${id//:/-}.txt"
+  "$@" > "$log" 2>&1; local code=$?
+  local last; last=$(grep -v '^\s*at \|^\s*$\|^Node.js v\|^\s*\^\s*$' "$log" | tail -1 | cut -c1-220)
   printf '%s\t%s\t%s\n' "$id" "$code" "$last" >> "$LOGS/results.tsv"
 }
 skip() { printf '%s\t-\tskipped: %s\n' "$1" "$2" >> "$LOGS/results.tsv"; }
