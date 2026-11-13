@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# runall.sh [--package <scratch folder>] <log folder>: runs every Foundry command that applies to Tinplate, in order,
-# from a clean start. One line per command in <log folder>/results.tsv (id, exit code, the command's last line of
-# output); full output in <log folder>/logs/<id>.txt. Both folders should be outside the repository.
+# runall.sh [--package <scratch folder>] [--expect <file>] <log folder>: runs every Foundry command that applies to
+# Tinplate, in order, from a clean start. One line per command in <log folder>/results.tsv (id, exit code, the
+# command's last line of output); full output in <log folder>/logs/<id>.txt. Both folders should be outside the
+# repository.
 #
 # Two modes:
 #   in place (no --package)  Tinplate as it is here, with this repository's own Foundry (two folders up). It first
@@ -11,20 +12,42 @@
 #   --package <scratch>      Foundry installed as a package, the way a design system installs it: packs this
 #                            repository's working tree (npm pack), copies Tinplate's tracked files into <scratch> (new or
 #                            empty, outside the repository), points them at @mcasey10/foundry, installs it from the pack
-#                            with its dependencies pinned to Foundry's own package-lock.json, runs `npm ci` in react/ and
-#                            plugin/, makes the copy a Git repository with one commit, and runs the same commands there.
+#                            with its dependencies pinned to Foundry's own package-lock.json (written in npm's own key
+#                            order, so a later `npm install` leaves it as it is), runs `npm ci` in react/ and plugin/,
+#                            makes the copy a Git repository with one commit, and runs the same commands there.
 #                            Nothing in the repository changes; the pack is named only in the scratch copy.
+# --expect <file>              Ends by checking results.tsv against <file> (run/expected.tsv): every line must have the
+#                            exit code the file gives it for the diagram mode (below), and every id in the file must
+#                            have a line. Writes what differs to <log folder>/expect.txt and exits 1 if anything does.
 # Optional environment:
 #   BANNED_TERMS, RESTRICTED_TERMS  list files for check:terms and check:decks (one term per line); without
 #                                   either, check:terms is skipped
 #   ALLOWED_FOLDERS, USER_NAME      for check:paths; without both, it is skipped
 #   CHROME_PATH                     the Chrome that check:a11y, check:interactions and check:site open
 #   CHROME=0                        skip those three; CHROME=only runs just them (after a full run, same mode)
+#   DIAGRAMS=check                  keep the committed diagram SVGs and run only check:diagrams (check:diagrams-before
+#                                   and diagrams are skipped). The default, DIAGRAMS=render, deletes and re-renders
+#                                   them. Use check where the diagrams' fonts aren't installed (CI on Linux): the
+#                                   stamp is the same on any platform, the drawn text isn't
 # Once the Tinplate being run has a commit, the run ends by checking that every file of it Git tracks is byte-identical
 # to before the run: every output regenerates byte for byte.
 set -u
-SCRATCH=
-if [ "${1:-}" = "--package" ]; then SCRATCH=${2:?runall.sh: --package needs a scratch folder}; shift 2; fi
+SCRATCH= EXPECT=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --package) SCRATCH=${2:?runall.sh: --package needs a scratch folder}; shift 2 ;;
+    --expect) EXPECT=${2:?runall.sh: --expect needs a file}; shift 2 ;;
+    -*) echo "runall.sh: unknown option $1" >&2; exit 1 ;;
+    *) break ;;
+  esac
+done
+[ $# -eq 1 ] || { echo "usage: runall.sh [--package <scratch folder>] [--expect <file>] <log folder>" >&2; exit 1; }
+if [ -n "$EXPECT" ]; then
+  [ -f "$EXPECT" ] || { echo "runall.sh: $EXPECT is not a file." >&2; exit 1; }
+  EXPECT=$(cd "$(dirname "$EXPECT")" && pwd)/$(basename "$EXPECT")
+fi
+DIAGRAMS=${DIAGRAMS:-render}
+case "$DIAGRAMS" in render|check) ;; *) echo "runall.sh: DIAGRAMS is render or check, not $DIAGRAMS." >&2; exit 1 ;; esac
 LOGS=$(mkdir -p "$1/logs" && cd "$1" && pwd); CHROME=${CHROME:-1}
 cd "$(dirname "$0")/.." || exit 1
 REPO=$(cd ../.. && pwd)
@@ -86,7 +109,16 @@ else
         }
         const extra = Object.keys(here).filter((key) => key && !(key in foundry) && key !== "node_modules/@mcasey10/foundry");
         if (extra.length) throw new Error(`package-lock.json has entries Foundry'"'"'s lockfile has not: ${extra.join(", ")}`);
-        fs.writeFileSync("package-lock.json", JSON.stringify(lock, null, 2) + "\n");
+        // npm writes the lockfile with every object'"'"'s keys sorted: values that aren'"'"'t objects first, then objects; within
+        // each, its own order for these keys first, the rest alphabetically. Written the same way, npm keeps it as it is.
+        const FIRST = ["name", "version", "lockfileVersion", "resolved", "integrity", "requires", "packages", "dependencies"];
+        const isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+        const rank = (k) => (FIRST.includes(k) ? FIRST.indexOf(k) : FIRST.length);
+        const npmOrder = (v) => Array.isArray(v) ? v.map(npmOrder) : !isObject(v) ? v : Object.fromEntries(Object.entries(v)
+          .sort(([a, x], [b, y]) => isObject(x) !== isObject(y) ? (isObject(x) ? 1 : -1)
+            : rank(a) !== rank(b) ? rank(a) - rank(b) : rank(a) < FIRST.length ? 0 : a.localeCompare(b, "en"))
+          .map(([k, x]) => [k, npmOrder(x)]));
+        fs.writeFileSync("package-lock.json", JSON.stringify(npmOrder(lock), null, 2) + "\n");
         console.log(`${n} entries pinned to Foundry'"'"'s lockfile`);' "$REPO/package-lock.json"
       rm -rf node_modules
       npm ci --no-audit --no-fund
@@ -120,7 +152,8 @@ if [ "$CHROME" != "only" ]; then
   # Every tracked file as it is before the run, for the last check.
   git ls-files -z -- . | xargs -0 sha256sum > "$LOGS/tracked-before.sha"
   # A clean start: no generated output, and the README's generated block empty.
-  rm -rf ai/*.json docs/diagrams/*.svg dist site react/package react/src/tokens.css react/a11y-report.json mcp/data mcp/dist plugin/dist
+  rm -rf ai/*.json dist site react/package react/src/tokens.css react/a11y-report.json mcp/data mcp/dist plugin/dist
+  [ "$DIAGRAMS" = check ] || rm -f docs/diagrams/*.svg
   node -e '
     const fs = require("fs");
     let s = fs.readFileSync("README.md", "utf8");
@@ -134,8 +167,13 @@ if [ "$CHROME" != "only" ]; then
   step contrast $F contrast
   step contrast:failures $F contrast:failures
   step check:tokens $F check:tokens
-  step check:diagrams-before $F check:diagrams
-  step diagrams $F diagrams
+  if [ "$DIAGRAMS" = render ]; then
+    step check:diagrams-before $F check:diagrams
+    step diagrams $F diagrams
+  else
+    skip check:diagrams-before "DIAGRAMS=check keeps the committed SVGs"
+    skip diagrams "DIAGRAMS=check keeps the committed SVGs"
+  fi
   step check:diagrams $F check:diagrams
   step export:ai $F export:ai
   step check:ai $F check:ai
@@ -189,3 +227,28 @@ if [ "$CHROME" != "only" ] && git rev-parse --verify -q HEAD > /dev/null; then
   step committed-unchanged bash -c 'if ! sha256sum --quiet -c "$1"; then echo "Tinplate files Git tracks were changed by the run."; exit 1; fi; echo "Every file of Tinplate that Git tracks is unchanged after the run."' _ "$LOGS/tracked-before.sha"
 fi
 awk -F'\t' '{printf "%-26s %s  %s\n", $1, $2, $3}' "$LOGS/results.tsv"
+[ -n "$EXPECT" ] || exit 0
+# Each line of the expected file: id, the exit code with DIAGRAMS=render, the exit code with DIAGRAMS=check ("-" is
+# skipped, "0|-" either), a note. A line of results.tsv counts by its last occurrence (CHROME=only appends).
+node -e '
+  const fs = require("fs"), path = require("path");
+  const [file, results, mode, chrome] = process.argv.slice(1);
+  const rows = (f) => fs.readFileSync(f, "utf8").split("\n").filter((l) => l.trim() && !l.startsWith("#")).map((l) => l.split("\t"));
+  const got = new Map(rows(results).map(([id, code]) => [id, code]));
+  const want = new Map(rows(file).map(([id, render, check]) => [id, (mode === "check" ? check : render).split("|")]));
+  const notRun = chrome === "0" ? ["check:a11y", "check:interactions", "check:site"] : [];
+  const problems = [], skipped = [];
+  for (const [id, codes] of want) {
+    if (!got.has(id)) { if (!notRun.includes(id)) problems.push(`${id}: no line in results.tsv`); continue; }
+    const code = got.get(id);
+    if (!codes.includes(code)) problems.push(`${id}: exit code ${code}, expected ${codes.join(" or ")}`);
+    else if (code === "-") skipped.push(id);
+  }
+  for (const id of got.keys()) if (!want.has(id)) problems.push(`${id}: not in ${path.basename(file)}`);
+  const lines = [...problems, (problems.length ? `${problems.length} problem(s)` : "Every line as expected")
+    + `: ${got.size} lines against ${path.basename(file)}'"'"'s ${want.size} (DIAGRAMS=${mode})`
+    + (skipped.length ? `; skipped, as allowed: ${skipped.join(", ")}` : "")
+    + (notRun.length ? `; not run (CHROME=0): ${notRun.join(", ")}` : "") + "."];
+  fs.writeFileSync(path.join(path.dirname(results), "expect.txt"), lines.join("\n") + "\n");
+  console.log(lines.join("\n"));
+  process.exit(problems.length ? 1 : 0);' "$EXPECT" "$LOGS/results.tsv" "$DIAGRAMS" "$CHROME"

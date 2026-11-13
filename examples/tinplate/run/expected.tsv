@@ -1,0 +1,51 @@
+# The exit code runall.sh --expect requires of each line of results.tsv: id, with DIAGRAMS=render (the default),
+# with DIAGRAMS=check (as in CI), and a note. "-" means skipped; "0|-" means 0 when it runs, or skipped. The same in
+# place and with --package. A change to Foundry that changes one of these exit codes changes this file with it.
+check:config	0	0
+typecheck	0	0
+tokens:css	0	0
+contrast	0	0
+contrast:failures	0	0
+check:tokens	0	0
+check:diagrams-before	1	-	runs while the SVGs are deleted; DIAGRAMS=check keeps them and skips it
+diagrams	0	-	DIAGRAMS=check skips it
+check:diagrams	0	0
+export:ai	0	0
+check:ai	0	0
+mcp:build	0	0
+mcp:typecheck	0	0
+mcp:test	0	0
+mcp:show	0	0
+mcp-calls	0	0
+check:release-date	0	0
+check:urls	0	0
+check:decks	0	0
+check:plugin	0	0
+plugin-typecheck	0	0
+plugin-build	0	0
+react-tokens	0	0
+react-tsc	0	0
+check:parity	0	0
+check:css	0	0
+check:examples	0	0
+package	0	0
+check:docs	0	0
+check:docs-sync-before	1	1	runs while the README's generated block is empty
+docs:sync	0	0
+check:docs-sync	0	0
+site:pages	0	0
+check:excerpts	0	0
+tokens:site	1	1	a limit today: the token reference looks for Sterling's token groups
+site	1	1	stops at tokens:site
+check:demo-session	1	1	Tinplate's config has no release.replay
+demo:kit	1	1	Tinplate's config has no release.demoKit
+demo:extract	1	1	Tinplate's config has no release.replay
+demo:transcript	0	0
+figma:fingerprint	0	0
+figma:fingerprint-compare	1	1	compares two fingerprints that differ, on purpose
+check:terms	0|-	0|-	skipped without BANNED_TERMS or RESTRICTED_TERMS (as in CI)
+check:paths	0|-	0|-	skipped without ALLOWED_FOLDERS and USER_NAME (as in CI)
+check:a11y	0	0	no stories: one line, exit 0
+check:interactions	1	1	a limit today: fails when no story has a play function
+check:site	1	1	the home page links the token reference, which tokens:site can't build
+committed-unchanged	0	0	every tracked Tinplate file regenerates byte for byte

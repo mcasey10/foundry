@@ -1,0 +1,78 @@
+# Tinplate on Linux: runs examples/tinplate/run/runall.sh and passes only when every line of its results has the exit
+# code examples/tinplate/run/expected.tsv gives it and every tracked Tinplate file regenerates byte for byte.
+# No secrets: check:terms and check:paths are skipped, since their lists never leave the maintainer's computer.
+# The diagrams aren't re-rendered (DIAGRAMS=check): Linux draws their text with other fonts, so only check:diagrams runs.
+# Actions are pinned by full commit SHA: actions/checkout v7.0.1, actions/setup-node v7.1.0,
+# actions/upload-artifact v7.0.2.
+name: Tinplate
+on:
+  push:
+    branches: [main, ci]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tinplate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  in-place:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CHROME_PATH: /usr/bin/google-chrome
+      DIAGRAMS: check
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 20.20.2
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            examples/tinplate/react/package-lock.json
+            examples/tinplate/plugin/package-lock.json
+      - name: Node 20.20.2 and npm 10.8.2
+        run: node --version && npm --version && test "$(node --version)" = v20.20.2 && test "$(npm --version)" = 10.8.2
+      - run: npm ci --no-audit --no-fund
+      - run: npm --prefix examples/tinplate/react ci --no-audit --no-fund
+      - run: npm --prefix examples/tinplate/plugin ci --no-audit --no-fund
+      - run: examples/tinplate/run/runall.sh --expect examples/tinplate/run/expected.tsv "$RUNNER_TEMP/tinplate-logs"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tinplate-in-place
+          path: ${{ runner.temp }}/tinplate-logs
+          retention-days: 7
+  package:
+    # Foundry installed as a package, the way a design system installs it: on tags and manual runs only.
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CHROME_PATH: /usr/bin/google-chrome
+      DIAGRAMS: check
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 20.20.2
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            examples/tinplate/react/package-lock.json
+            examples/tinplate/plugin/package-lock.json
+      - name: Node 20.20.2 and npm 10.8.2
+        run: node --version && npm --version && test "$(node --version)" = v20.20.2 && test "$(npm --version)" = 10.8.2
+      - run: examples/tinplate/run/runall.sh --package "$RUNNER_TEMP/scratch" --expect examples/tinplate/run/expected.tsv "$RUNNER_TEMP/tinplate-logs-package"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tinplate-package
+          path: ${{ runner.temp }}/tinplate-logs-package
+          retention-days: 7

@@ -54,7 +54,13 @@ with Claude Code, under my direction. You can use it with or without one.
   design system in `examples/tinplate/`. Nothing else has been built with it.
 - **React is the only code target.** The contract format uses target-neutral names, but React's mapping is the
   only one there is.
-- **Tested on Windows only so far, with Node 20;** it hasn't yet run in CI on Linux.
+- **Tested on Windows, with Node 20, and on Linux only in CI, with Tinplate.** The
+  [CI workflow](.github/workflows/tinplate.yml) runs Tinplate's `run/runall.sh` on Ubuntu 24.04 with Node 20.20.2
+  on pushes, tags and pull requests (with Foundry installed as a package too, on tags and manual runs). It passes
+  only when every command has the exit code `run/expected.tsv` gives it and every tracked Tinplate file regenerates
+  byte for byte. It doesn't cover `foundry diagrams` on Linux: Tinplate's diagram font isn't on the runner, so it
+  keeps the committed diagrams and runs only `check:diagrams`. It skips `check:terms` and `check:paths`, whose lists
+  never leave the maintainer's computer.
 - **Places that still assume Sterling:**
   - The token reference (`tokens:site`) looks for Sterling's token groups by name (color, primitives, spacing,
     size, density, typography) and Sterling's section texts. On Tinplate it stops, so the full `site` build
@@ -149,17 +155,20 @@ Foundry by relative paths (`../../bin/foundry.mjs`), so it runs from this reposi
    Tinplate has a commit, checks that every tracked file came back byte for byte:
 
    ```bash
-   examples/tinplate/run/runall.sh <log folder>
+   examples/tinplate/run/runall.sh --expect examples/tinplate/run/expected.tsv <log folder>
    ```
 
-   It worked if the last line of `<log folder>/results.tsv`, `committed-unchanged`, has exit code 0. Ten of the
-   48 lines have exit code 1 on purpose: the two `-before` checks run while the outputs are deleted;
+   It worked if the script ends with "Every line as expected" and exits 0: each of the 48 lines in
+   `<log folder>/results.tsv` has the exit code `run/expected.tsv` gives it, and the last, `committed-unchanged`,
+   is 0. Ten of the lines have exit code 1 on purpose: the two `-before` checks run while the outputs are deleted;
    `figma:fingerprint-compare` compares two fingerprints that differ; `tokens:site`, `site`, `check:site` and
    `check:interactions` meet the limits listed above; and `check:demo-session`, `demo:kit` and `demo:extract`
    say that Tinplate's config has no section for them.
 
-   `run/runall.sh --package <scratch folder> <log folder>` does the same with Foundry installed as a package,
-   the way a design system installs it. The script's header lists the environment variables it reads.
+   `run/runall.sh --package <scratch folder> --expect run/expected.tsv <log folder>` does the same with Foundry
+   installed as a package, the way a design system installs it. The script's header lists the environment
+   variables it reads; `DIAGRAMS=check` keeps the committed diagrams instead of re-rendering them, for a computer
+   without Tinplate's diagram font.
 
 [The author guide](docs/author-guide.md) walks through making a design system with Foundry, using Tinplate for
 every example.

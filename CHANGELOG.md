@@ -55,12 +55,19 @@ All notable changes to Foundry are recorded here. The format follows
   It covers the folders a design system needs, `foundry.config.json` field by field, tokens, definitions and the
   contract, content modules, what each command reads and writes, the React target, the Figma plugin, the checks,
   releases, and designing a new component (0.1.0-pre.3).
+- A CI workflow (`.github/workflows/tinplate.yml`): Tinplate's `run/runall.sh` on Ubuntu 24.04 with Node 20.20.2, on
+  pushes to `main`, tags and pull requests, and with Foundry installed as a package on tags and manual runs. No
+  secrets; the three actions are pinned by commit (0.1.0-pre.4).
+- `runall.sh --expect <file>` checks every line of the results against the exit codes in `run/expected.tsv` (new) and
+  exits 1 if one differs or is missing. `DIAGRAMS=check` keeps the committed diagrams and runs only `check:diagrams`,
+  for a computer without the diagrams' font (0.1.0-pre.4).
 
 ### Changed
 
 - The README is rewritten: what Foundry is and isn't, who it's for, what it builds from a design system's
   definitions, its limits today, how to install it, a quick start with Tinplate, and the commands by area. Its
   reference sections moved into the author guide. `LICENSE-docs.md` now covers the author guide (0.1.0-pre.3).
+- The README's limits say what CI covers, and its quick start runs `runall.sh` with `--expect` (0.1.0-pre.4).
 - Text styles are optional: without `tokens.typography`, the token CSS has no font family and no text style classes,
   `check:tokens` checks no text style names, and the DTCG file has no typography group.
 - Icons and the code target's Storybook are optional in the AI export and its checks: the shared Icon entry links a
@@ -114,3 +121,5 @@ All notable changes to Foundry are recorded here. The format follows
   - `mcp:test` and `mcp:show` resolve the server's aliases (`@foundry-mcp/*`) with a Node resolve hook
     (`mcp/alias-hooks.mjs`), since tsx doesn't apply tsconfig paths to files under `node_modules/`.
     `mcp/test/synthetic/tsconfig.json` is gone: Quill's aliases are set in `mcp/test/run.mjs`.
+- `runall.sh --package` writes the scratch copy's lockfile in npm's own key order, so a later `npm install` leaves it
+  as it is (it used to move each pinned entry's `"dev": true`) (0.1.0-pre.4).
