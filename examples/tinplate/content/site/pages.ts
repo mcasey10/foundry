@@ -26,6 +26,7 @@ const list: PageList = {
     },
   ],
   done: "Wrote Tinplate's one page.",
+  footer: { repository: "Code", notes: ["Tinplate is made up, for trying Foundry."] },
 };
 
 export default list;

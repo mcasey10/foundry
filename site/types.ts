@@ -1,7 +1,8 @@
 // The website's formats: what a page module gets, what it is, and what a page list exports; and the words of the token
 // reference. A design system's pages (foundry.config.json `site.pages`) are modules of this shape; the runner
 // (pages.ts, `foundry site:pages`) writes them, and check-excerpts.ts runs the excerpt checks of the pages that have
-// them. The token reference (tokens/site.mjs) takes its words from `site.tokenSite`.
+// them. The token reference (tokens/site.mjs) takes its words from `site.tokenSite`, and every page its footer from the
+// page list.
 
 import type { FoundryConfig } from "../config/types";
 
@@ -34,6 +35,30 @@ export interface PageModule {
   excerpts?: { what: string; problems(ctx: SiteContext): string[] | Promise<string[]> };
 }
 
+/** A token reference section's words: its label in the page's own menu, and its heading (both text). */
+interface SectionWords {
+  label: string;
+  heading: string;
+}
+
+/**
+ * One section of the token reference, built from the config's collections (tokens.collections):
+ * - `color`: each flat color collection, a column per mode, with the alias each value names;
+ * - `primitives`: the color ramps (collections of shape "ramps");
+ * - `scales`: the dimension collections with one mode (a token whose Figma scopes include CORNER_RADIUS is drawn as a
+ *   radius, the others as a bar);
+ * - `density`: the dimension collections with modes, each value with the token it aliases;
+ * - `type`: the text styles (tokens.typography);
+ * - `contrast`: every pair of the contrast rules (tokens.contrast), with its ratio.
+ * `intro` is the paragraph under the heading (HTML); values handed to it are escaped.
+ */
+export type TokenSection =
+  | (SectionWords & { id: "color" | "primitives" | "scales"; intro: string })
+  /** `switches`: how to choose each mode but the default in CSS (<code>.stl-density-compact</code>). */
+  | (SectionWords & { id: "density"; intro(values: { defaultMode: string; switches: string[] }): string })
+  | (SectionWords & { id: "type"; intro(values: { fontFamily: string }): string })
+  | (SectionWords & { id: "contrast"; intro(values: { pairs: number; modes: number; failures: number }): string });
+
 /** What site.tokenSite exports (as its default): the token reference's words. */
 export interface TokenSiteCopy {
   title: string;
@@ -41,10 +66,18 @@ export interface TokenSiteCopy {
   heading: string;
   /** The lead paragraph (HTML), given the color modes' names and the version, escaped. */
   lead(values: { light: string; dark: string; version: string }): string;
-  /** The sections, in order (three to a line in the page's own menu). */
-  sections: ("color" | "primitives" | "scales" | "density" | "type" | "contrast")[];
+  /** The sections, in order (three to a line in the page's own menu), each with its words. */
+  sections: TokenSection[];
   /** The type specimens: text, tabular figures, and a monospace style. */
   samples: { text: string; numeric: string; mono: string };
+}
+
+/** The footer every page of the website shows, after the brand, the version and the link to the releases. */
+export interface SiteFooter {
+  /** The label of the link to the repository. */
+  repository: string;
+  /** The lines after the links, in order, as text. */
+  notes: string[];
 }
 
 /** What site.pages exports (as its default). */
@@ -53,4 +86,6 @@ export interface PageList {
   pages: PageModule[];
   /** The line the runner prints at the end, verbatim. */
   done: string;
+  /** The footer's words, for every page (the token reference's too). */
+  footer: SiteFooter;
 }

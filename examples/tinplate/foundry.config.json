@@ -121,6 +121,24 @@
     "componentsPage": "Components",
     "examples": []
   },
+  "roles": {
+    "surface": "theme/page",
+    "panel": "theme/page",
+    "raised": "theme/page",
+    "hover": "theme/page",
+    "border": "theme/outline",
+    "borderStrong": "theme/outline",
+    "text": "theme/ink",
+    "textMuted": "theme/ink-muted",
+    "accent": "theme/brand",
+    "onAccent": "theme/on-brand",
+    "focus": "theme/outline",
+    "positive": "theme/good",
+    "critical": "theme/bad",
+    "radiusXs": "space/round",
+    "radiusSm": "space/round",
+    "radiusMd": "space/round"
+  },
   "site": {
     "out": "site",
     "brand": "Tinplate",

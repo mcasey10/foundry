@@ -1,144 +1,197 @@
 #!/usr/bin/env node
-// Builds the website's token reference from the token file, with the words of the design system's content module
-// (foundry.config.json `site.tokenSite`: title, description, heading, lead, section order, type samples):
-//   site/tokens/index.html  The token reference, in the website's page shell (site/shell.mjs):
-//                     color tokens in both modes with their alias, primitive ramps, scales, density, type
-//                     specimens, and every contrast pair with its ratio. CSS inlined; nothing is loaded from
-//                     another site
-//   site/tokens.css   The token CSS from foundry/tokens/css.mjs (the same text `npm run tokens:css`
-//                     writes to dist/tokens.css)
-//   site/fonts/       Inter 3.19, the same files Storybook bundles (ui/node_modules/inter-ui), with its
-//                     license, for every page of the website. Skipped, with a note, when ui/ has no
-//                     node_modules: the pages then use Inter only if it's installed
-// The site's addresses come from the export's index.json (written from the addresses module). The rest of the
-// website is built by site/pages.ts. Runs through tsx, since the content module is TypeScript.
-// The contrast results come from foundry/tokens/load.mjs, the same code as `npm run contrast`.
+// Builds the website's token reference from the token file and the config's collections (tokens.collections: their
+// type, shape, modes and aliases), with the words of the design system's content module (foundry.config.json
+// `site.tokenSite`: title, description, heading, lead, the sections in order with each one's words, type samples):
+//   site/tokens/index.html  The token reference, in the website's page shell (site/shell.mjs): each flat color
+//                     collection in every mode with its alias, the color ramps, the dimension scales, the moded
+//                     dimension collections (density) with what each value aliases, type specimens, and every contrast
+//                     pair with its ratio. CSS inlined; nothing is loaded from another site
+//   site/tokens.css   The token CSS from foundry/tokens/css.mjs (the same text `foundry tokens:css` writes)
+//   site/fonts/       The web font files (site.fonts: `files` from the folder `from`), with their license (`license`),
+//                     for every page of the website. Skipped, with a note, when a file isn't there: the pages then
+//                     use the font only if it's installed. Nothing without site.fonts
+// The site's addresses come from the export's index.json (written from the addresses module), and the footer's words
+// from the page list (site.pages). The rest of the website is built by site/pages.ts. Runs through tsx, since the
+// content modules are TypeScript. The contrast results come from foundry/tokens/load.mjs, the same code as `foundry
+// contrast`.
 //
 // Usage: foundry tokens:site   (output in site/, which is gitignored)
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import {
-  COLOR, DESIGN_SYSTEM, collectionOf, defaultModeOf, modesOf, loadTokens, entries, flattenPrimitives, resolveColor, aliasOf, evaluateContrast,
-} from "./load.mjs";
-import { PREFIX, cssVar, cssClass, buildTokenCss } from "./css.mjs";
-import { FONT_FILES, esc, renderPage } from "../site/shell.mjs";
+import { COLOR, DESIGN_SYSTEM, defaultModeOf, modesOf, loadTokens, entries, flattenPrimitives, aliasOf, evaluateContrast } from "./load.mjs";
+import { cssVar, cssClass, buildTokenCss } from "./css.mjs";
+import { FONT_FILES, esc, renderPage, setFooter } from "../site/shell.mjs";
 
 // Paths from the design system's root (the folder of foundry.config.json): the site folder, the fonts, the export.
 const { root, config } = DESIGN_SYSTEM;
+const CSS = config.css;
 const outDir = resolve(root, config.site.out);
 const tokens = loadTokens();
 const primitives = flattenPrimitives(tokens);
 const [LIGHT, DARK] = modesOf(tokens, COLOR);
-const DENSITY = collectionOf("density");
-const DENSITY_MODES = modesOf(tokens, DENSITY);
-const DEFAULT_DENSITY = defaultModeOf(tokens, DENSITY);
 
-// The font, from the package the code target loads (site.fonts; FONT_FILES in site/shell.mjs). Change both together.
-const INTER = resolve(root, config.site.fonts.from);
-const HAS_FONTS = Object.values(FONT_FILES).every((file) => existsSync(resolve(INTER, "Inter (web)", file)));
+// The fonts (site.fonts), from the package the code target loads (FONT_FILES in site/shell.mjs). Change both together.
+const FONTS = config.site.fonts ? resolve(root, config.site.fonts.from) : null;
+const HAS_FONTS = FONTS !== null && Object.values(FONT_FILES).every((file) => existsSync(resolve(FONTS, file)));
 /** The website's addresses, as the export wrote them from the addresses module. */
 const LINKS = JSON.parse(readFileSync(resolve(root, config.ai.out, "index.json"), "utf8")).links;
 const VERSION = tokens.$meta?.version ?? "?";
-/** The page's words: title, description, heading, lead, section order, type samples (site.tokenSite). */
-const COPY = (await import(pathToFileURL(resolve(root, config.site.tokenSite)).href)).default;
-// ------------------------------------------------------------ index.html
+const importDefault = async (path) => (await import(pathToFileURL(resolve(root, path)).href)).default;
+/** The page's words: title, description, heading, lead, the sections and their words, type samples (site.tokenSite). */
+const COPY = await importDefault(config.site.tokenSite);
+// The footer every page shows, from the page list.
+setFooter((await importDefault(config.site.pages)).footer);
 
-const colorNotes = tokens.color.$notes ?? {};
-const noteFor = (name) => colorNotes[name] ?? colorNotes[name.split("/")[0]] ?? "";
+// ------------------------------------------------------------ the collections each section shows
+
+const COLLECTIONS = config.tokens.collections;
+const moded = (c) => c.modes === "$modes";
+/** Each kind of section's collections, in the config's order. */
+const KINDS = {
+  color: COLLECTIONS.filter((c) => c.type === "color" && c.shape === "flat"),
+  primitives: COLLECTIONS.filter((c) => c.type === "color" && c.shape === "ramps"),
+  scales: COLLECTIONS.filter((c) => c.type === "dimension" && !moded(c)),
+  density: COLLECTIONS.filter((c) => c.type === "dimension" && moded(c)),
+};
+/** A token's CSS name in its collection: "text/primary" in color → "--stl-color-text-primary". */
+const varOf = (collection, name) => cssVar(CSS.groups[collection.group].name.replace("{name}", name));
+/** A collection's heading inside a section: only when the section shows more than one collection. */
+const subheading = (list, collection) => (list.length > 1 ? `<h3>${esc(collection.name)}</h3>` : "");
+
+// ------------------------------------------------------------ index.html
 
 function swatch(hex, label) {
   return `<span class="swatch" style="background:${hex}" role="img" aria-label="${esc(label)}"></span>`;
 }
 
-function colorSection() {
-  const rows = entries(tokens.color).map(([name]) => {
-    const l = resolveColor(tokens, primitives, name, LIGHT);
-    const d = resolveColor(tokens, primitives, name, DARK);
-    const cell = (r, mode) =>
-      `<td><div class="token-value">${swatch(r.hex, `${name} in ${mode}: ${r.hex}`)}<span><code>${esc(r.alias ?? r.hex)}</code><br><span class="muted">${r.hex}</span></span></div></td>`;
-    return `<tr><th scope="row"><code>${esc(name)}</code><div class="note">${esc([tokens.color.$descriptions?.[name], noteFor(name)].filter(Boolean).join(" "))}</div></th>${cell(l, LIGHT)}${cell(d, DARK)}<td><code>${cssVar(`color/${name}`)}</code></td></tr>`;
+/** A color token's value in a mode: { hex, alias }, the alias being the primitive it names (if it names one). */
+function colorValue(collection, name, mode) {
+  const token = tokens[collection.group][name];
+  const raw = moded(collection) ? token[mode] : token;
+  if (raw === undefined) throw new Error(`Token ${name} has no value for mode ${mode}`);
+  const alias = aliasOf(raw);
+  if (!alias) return { hex: raw, alias: null };
+  if (!primitives[alias]) throw new Error(`Token ${name} (${mode}) aliases unknown primitive ${alias}`);
+  return { hex: primitives[alias], alias };
+}
+
+function colorSection(section) {
+  const tables = KINDS.color.map((collection) => {
+    const group = tokens[collection.group];
+    const notes = group.$notes ?? {};
+    const noteFor = (name) => notes[name] ?? notes[name.split("/")[0]] ?? "";
+    const modes = modesOf(tokens, collection);
+    const rows = entries(group).map(([name]) => {
+      const cell = (mode) => {
+        const r = colorValue(collection, name, mode);
+        return `<td><div class="token-value">${swatch(r.hex, `${name} in ${mode}: ${r.hex}`)}<span><code>${esc(r.alias ?? r.hex)}</code><br><span class="muted">${r.hex}</span></span></div></td>`;
+      };
+      return `<tr><th scope="row"><code>${esc(name)}</code><div class="note">${esc([group.$descriptions?.[name], noteFor(name)].filter(Boolean).join(" "))}</div></th>${modes.map(cell).join("")}<td><code>${varOf(collection, name)}</code></td></tr>`;
+    });
+    return `${subheading(KINDS.color, collection)}<div class="table-wrap"><table>
+      <thead><tr><th>Token</th>${modes.map((mode) => `<th>${esc(mode)}</th>`).join("")}<th>CSS</th></tr></thead>
+      <tbody>${rows.join("")}</tbody>
+    </table></div>`;
   });
   return `
   <section id="color">
-    <h2>Color</h2>
-    <p>Semantic tokens alias the primitives. Components use these, never raw hex.</p>
-    <div class="table-wrap"><table>
-      <thead><tr><th>Token</th><th>${LIGHT}</th><th>${DARK}</th><th>CSS</th></tr></thead>
-      <tbody>${rows.join("")}</tbody>
-    </table></div>
+    <h2>${esc(section.heading)}</h2>
+    <p>${section.intro}</p>
+    ${tables.join("\n    ")}
   </section>`;
 }
 
-function primitivesSection() {
-  const ramps = Object.entries(tokens.primitives).map(([ramp, steps]) => {
-    const chips = Object.entries(steps)
-      .map(([step, hex]) => `<li>${swatch(hex, `${ramp}/${step}: ${hex}`)}<span>${esc(step)}</span><span class="muted">${hex}</span></li>`)
-      .join("");
-    return `<div class="ramp"><h3>${esc(ramp)}</h3><ul>${chips}</ul></div>`;
-  });
-  return `<section id="primitives"><h2>Primitives</h2><p>Raw color ramps. Only semantic tokens should reference them.</p>${ramps.join("")}</section>`;
+function primitivesSection(section) {
+  const ramps = KINDS.primitives.flatMap((collection) =>
+    Object.entries(tokens[collection.group]).map(([ramp, steps]) => {
+      const chips = Object.entries(steps)
+        .map(([step, hex]) => `<li>${swatch(hex, `${ramp}/${step}: ${hex}`)}<span>${esc(step)}</span><span class="muted">${hex}</span></li>`)
+        .join("");
+      return `<div class="ramp"><h3>${esc(ramp)}</h3><ul>${chips}</ul></div>`;
+    })
+  );
+  return `<section id="primitives"><h2>${esc(section.heading)}</h2><p>${section.intro}</p>${ramps.join("")}</section>`;
 }
 
-function scaleSection() {
-  const bars = (group, label) =>
-    entries(group)
+/** The Figma scopes a token gets (the collection's figmaScopes: the first rule that matches its name). */
+const scopesOf = (collection, name) => (collection.figmaScopes ?? []).find((r) => r.match === undefined || new RegExp(r.match).test(name))?.scopes ?? [];
+
+function scaleSection(section) {
+  const bars = (collection) =>
+    entries(tokens[collection.group])
       .map(([name, v]) => {
-        const radius = name.startsWith("radius/");
+        const radius = scopesOf(collection, name).includes("CORNER_RADIUS");
         const shape = radius
           ? `<span class="radius-demo" style="border-radius:${Math.min(v, 24)}px"></span>`
           : `<span class="bar" style="width:${Math.min(v, 240)}px"></span>`;
-        return `<tr><th scope="row"><code>${esc(name)}</code></th><td>${v}px</td><td>${shape}</td><td><code>${cssVar(name)}</code></td></tr>`;
+        return `<tr><th scope="row"><code>${esc(name)}</code></th><td>${v}px</td><td>${shape}</td><td><code>${varOf(collection, name)}</code></td></tr>`;
       })
       .join("");
   return `
   <section id="scales">
-    <h2>Spacing, radius, and size</h2>
-    <p>Gaps and padding use spacing; fixed widths and heights use size; stroke/* are border widths.</p>
+    <h2>${esc(section.heading)}</h2>
+    <p>${section.intro}</p>
     <div class="table-wrap"><table><thead><tr><th>Token</th><th>Value</th><th>Preview</th><th>CSS</th></tr></thead>
-      <tbody>${bars(tokens.spacing)}${bars(tokens.size)}</tbody></table></div>
+      <tbody>${KINDS.scales.map(bars).join("")}</tbody></table></div>
   </section>`;
 }
 
-function densitySection() {
-  const head = DENSITY_MODES.map((m) => `<th>${esc(m)}</th>`).join("");
-  const rows = entries(tokens.density)
-    .map(([name, t]) => {
-      const cells = DENSITY_MODES.map((m) => {
-        const a = aliasOf(t[m]);
-        const px = a ? (tokens.size[a] ?? tokens.spacing[a]) : t[m];
-        return `<td><code>${esc(a ?? t[m])}</code> <span class="muted">${px}px</span></td>`;
-      }).join("");
-      return `<tr><th scope="row"><code>${esc(name)}</code></th>${cells}</tr>`;
-    })
-    .join("");
+function densitySection(section) {
+  const parts = KINDS.density.map((collection) => {
+    const modes = modesOf(tokens, collection);
+    const defaultMode = defaultModeOf(tokens, collection);
+    const selectors = CSS.groups[collection.group].modes ?? {};
+    // How CSS chooses each other mode: a class (.stl-density-compact) or an attribute ([data-density="compact"]).
+    const switches = modes
+      .filter((m) => m !== defaultMode)
+      .flatMap((m) => {
+        const s = selectors[m] ?? {};
+        if (s.class) return [`<code>.${cssClass(s.class.replace("{mode}", m))}</code>`];
+        if (s.attribute) return [`<code>[${esc(s.attribute.name)}="${esc(s.attribute.value)}"]</code>`];
+        return [];
+      });
+    const head = modes.map((m) => `<th>${esc(m)}</th>`).join("");
+    const rows = entries(tokens[collection.group])
+      .map(([name, t]) => {
+        const cells = modes.map((m) => {
+          const a = aliasOf(t[m]);
+          const px = a ? (collection.aliases ?? []).map((group) => tokens[group]?.[a]).find((v) => v !== undefined) : t[m];
+          return `<td><code>${esc(a ?? t[m])}</code> <span class="muted">${px}px</span></td>`;
+        }).join("");
+        return `<tr><th scope="row"><code>${esc(name)}</code></th>${cells}</tr>`;
+      })
+      .join("");
+    return `${subheading(KINDS.density, collection)}<p>${section.intro({ defaultMode: esc(defaultMode), switches })}</p>
+    <div class="table-wrap"><table><thead><tr><th>Token</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  });
   return `
   <section id="density">
-    <h2>Density</h2>
-    <p>Every value is an alias to the Size or Spacing scale. In CSS, ${esc(DEFAULT_DENSITY)} is the default; add
-      ${DENSITY_MODES.filter((m) => m !== DEFAULT_DENSITY).map((m) => `<code>.${cssClass(`density-${m}`)}</code>`).join(" or ")} to a container to switch.</p>
-    <div class="table-wrap"><table><thead><tr><th>Token</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+    <h2>${esc(section.heading)}</h2>
+    ${parts.join("\n    ")}
   </section>`;
 }
 
-function typeSection() {
-  const rows = entries(tokens.typography.styles)
+function typeSection(section) {
+  const typography = tokens[config.tokens.typography.group];
+  const rows = entries(typography.styles)
     .map(([name, s]) => {
       const sample = s.tabularFigures ? COPY.samples.numeric : s.fontFamily ? COPY.samples.mono : COPY.samples.text;
-      const spec = `${s.fontFamily ?? tokens.typography.fontFamily} ${s.fontStyle} · ${s.fontSize}/${s.lineHeight} · ${s.letterSpacing}px`;
-      return `<tr><th scope="row">${esc(name)}<div class="note">${esc(spec)}${s.tabularFigures ? " · tabular figures" : ""}${s.textDecoration ? " · underlined" : ""}</div></th><td class="${cssClass(`text-${name}`)}">${esc(sample)}</td><td><code>.${cssClass(`text-${name}`)}</code></td></tr>`;
+      const spec = `${s.fontFamily ?? typography.fontFamily} ${s.fontStyle} · ${s.fontSize}/${s.lineHeight} · ${s.letterSpacing}px`;
+      const className = cssClass(CSS.textClass.replace("{name}", name));
+      return `<tr><th scope="row">${esc(name)}<div class="note">${esc(spec)}${s.tabularFigures ? " · tabular figures" : ""}${s.textDecoration ? " · underlined" : ""}</div></th><td class="${className}">${esc(sample)}</td><td><code>.${className}</code></td></tr>`;
     })
     .join("");
   return `
   <section id="type">
-    <h2>Typography</h2>
-    <p>${esc(tokens.typography.fontFamily)} with system fallbacks (this page makes no network requests). Numeric uses tabular figures so digits line up.</p>
+    <h2>${esc(section.heading)}</h2>
+    <p>${section.intro({ fontFamily: esc(typography.fontFamily) })}</p>
     <div class="table-wrap"><table><thead><tr><th>Style</th><th>Specimen</th><th>CSS</th></tr></thead><tbody>${rows}</tbody></table></div>
   </section>`;
 }
 
-function contrastSection(results) {
+function contrastSection(section, results) {
   const failures = results.filter((r) => !r.pass).length;
   const rows = results
     .map((r) => {
@@ -153,9 +206,8 @@ function contrastSection(results) {
     .join("");
   return `
   <section id="contrast">
-    <h2>Contrast</h2>
-    <p><strong>${results.length} pairs checked across ${modesOf(tokens, COLOR).length} modes — ${failures} failure(s).</strong>
-      Text needs 4.5:1; large text and UI graphics need 3:1; disabled content is reported only. Same results as <code>npm run contrast</code>.</p>
+    <h2>${esc(section.heading)}</h2>
+    <p>${section.intro({ pairs: results.length, modes: modesOf(tokens, COLOR).length, failures })}</p>
     <div class="table-wrap"><table>
       <thead><tr><th>Mode</th><th>Rule</th><th>Sample</th><th>Pair</th><th>Ratio</th><th>Requirement</th><th>Result</th></tr></thead>
       <tbody>${rows}</tbody>
@@ -163,47 +215,52 @@ function contrastSection(results) {
   </section>`;
 }
 
-// The token reference's own styles; the page shell styles the rest. Short token names (--color-…), which the
-// shell prefixes.
+// The token reference's own styles; the page shell styles the rest. Colors and radii by role (foundry.config.json
+// `roles`), which the shell resolves.
 const PAGE_CSS = `
 .intro { margin-bottom: 8px; }
 .sections { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 16px 0 0; padding: 0; list-style: none; }
-main section { background: var(--color-surface-panel); border: 1px solid var(--color-border-default); border-radius: var(--radius-md); padding: 24px; margin: 24px 0; scroll-margin-top: 16px; }
+main section { background: role(panel); border: 1px solid role(border); border-radius: role(radiusMd); padding: 24px; margin: 24px 0; scroll-margin-top: 16px; }
 main section h2 { margin-bottom: 4px; }
-main section p { color: var(--color-text-secondary); }
+main section p { color: role(textMuted); }
 h3 { font-size: 14px; text-transform: capitalize; }
 th[scope="row"] { font-weight: 600; }
 td code, th code { font-size: 12px; line-height: 16px; background: none; padding: 0; }
-.note { color: var(--color-text-secondary); font-size: 12px; font-weight: 400; max-width: 36ch; }
+.note { color: role(textMuted); font-size: 12px; font-weight: 400; max-width: 36ch; }
 .token-value { display: flex; gap: 8px; align-items: center; }
-.swatch { display: inline-block; width: 32px; height: 32px; flex: none; border-radius: var(--radius-sm); border: 1px solid var(--color-border-default); }
+.swatch { display: inline-block; width: 32px; height: 32px; flex: none; border-radius: role(radiusSm); border: 1px solid role(border); }
 .ramp ul { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
 .ramp li { display: grid; gap: 2px; font-size: 12px; width: 72px; }
 .ramp .swatch { width: 72px; height: 40px; }
-.bar { display: inline-block; height: 12px; background: var(--color-accent-default); border-radius: 2px; min-width: 1px; }
-.radius-demo { display: inline-block; width: 48px; height: 32px; border: 2px solid var(--color-accent-default); }
-.pair { display: inline-block; padding: 4px 8px; border-radius: var(--radius-sm); font-weight: 600; border: 1px solid var(--color-border-default); }
+.bar { display: inline-block; height: 12px; background: role(accent); border-radius: 2px; min-width: 1px; }
+.radius-demo { display: inline-block; width: 48px; height: 32px; border: 2px solid role(accent); }
+.pair { display: inline-block; padding: 4px 8px; border-radius: role(radiusSm); font-weight: 600; border: 1px solid role(border); }
 .pair--large { font-size: 24px; line-height: 28px; }
 .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .status { font-weight: 600; white-space: nowrap; }
-.status-pass { color: var(--color-status-positive-strong); }
-.status-fail { color: var(--color-status-critical-strong); }
-.status-info { color: var(--color-text-secondary); }
+.status-pass { color: role(positive); }
+.status-fail { color: role(critical); }
+.status-info { color: role(textMuted); }
 @media (max-width: 640px) { main section { padding: 16px; } }
 `;
 
-/** The page's sections, by id (the content module's `sections` gives their order): the label in the page's own menu. */
+/** Each section's builder, and what it needs to have something to show. */
 const SECTIONS = {
-  color: { label: "Color", build: colorSection },
-  primitives: { label: "Primitives", build: primitivesSection },
-  scales: { label: "Spacing, radius, size", build: scaleSection },
-  density: { label: "Density", build: densitySection },
-  type: { label: "Typography", build: typeSection },
-  contrast: { label: "Contrast", build: contrastSection },
+  color: { build: colorSection, has: () => KINDS.color.length > 0, needs: "a flat color collection" },
+  primitives: { build: primitivesSection, has: () => KINDS.primitives.length > 0, needs: "a color collection of shape \"ramps\"" },
+  scales: { build: scaleSection, has: () => KINDS.scales.length > 0, needs: "a dimension collection with one mode" },
+  density: { build: densitySection, has: () => KINDS.density.length > 0, needs: "a dimension collection with modes" },
+  type: { build: typeSection, has: () => Boolean(config.tokens.typography), needs: "text styles (tokens.typography)" },
+  contrast: { build: contrastSection, has: () => Boolean(config.tokens.contrast), needs: "contrast rules (tokens.contrast)" },
 };
+for (const section of COPY.sections) {
+  const kind = SECTIONS[section.id];
+  if (!kind) throw new Error(`${config.site.tokenSite} lists a section "${section.id}", which the token reference doesn't have`);
+  if (!kind.has()) throw new Error(`${config.site.tokenSite} lists the ${section.id} section, but the config has no ${kind.needs}`);
+}
 
 function buildHtml(results) {
-  const links = COPY.sections.map((id) => `<li><a href="#${id}">${SECTIONS[id].label}</a></li>`);
+  const links = COPY.sections.map((section) => `<li><a href="#${section.id}">${esc(section.label)}</a></li>`);
   const menu = [];
   for (let i = 0; i < links.length; i += 3) menu.push(`  ${links.slice(i, i + 3).join("")}`);
   const main = `
@@ -212,7 +269,7 @@ function buildHtml(results) {
 <nav aria-label="Token sections"><ul class="sections">
 ${menu.join("\n")}
 </ul></nav>
-${COPY.sections.map((id) => SECTIONS[id].build(results)).join("\n")}`;
+${COPY.sections.map((section) => SECTIONS[section.id].build(section, results)).join("\n")}`;
   return renderPage({
     title: COPY.title,
     description: COPY.description,
@@ -231,12 +288,14 @@ const results = evaluateContrast(tokens);
 mkdirSync(resolve(outDir, "tokens"), { recursive: true });
 writeFileSync(resolve(outDir, "tokens.css"), css);
 writeFileSync(resolve(outDir, "tokens/index.html"), buildHtml(results));
-if (HAS_FONTS) {
+const fontFiles = Object.values(FONT_FILES);
+if (HAS_FONTS && fontFiles.length) {
   mkdirSync(resolve(outDir, "fonts"), { recursive: true });
-  for (const file of Object.values(FONT_FILES)) copyFileSync(resolve(INTER, "Inter (web)", file), resolve(outDir, "fonts", file));
-  copyFileSync(resolve(INTER, "LICENSE.txt"), resolve(outDir, "fonts", "LICENSE.txt"));
-} else {
-  console.log("Inter isn't installed in ui/node_modules, so site/fonts/ was skipped (run `npm install` in ui/ to include it).");
+  for (const file of fontFiles) copyFileSync(resolve(FONTS, file), resolve(outDir, "fonts", file));
+  const license = config.site.fonts.license;
+  if (license) copyFileSync(resolve(root, license), resolve(outDir, "fonts", basename(license)));
+} else if (FONTS !== null && fontFiles.length) {
+  console.log(`The font files aren't in ${config.site.fonts.from}, so site/fonts/ was skipped (install them to include them).`);
 }
 const failures = results.filter((r) => !r.pass).length;
 console.log(`Wrote site/tokens/index.html and site/tokens.css — ${results.length} contrast pairs, ${failures} failure(s).`);

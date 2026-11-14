@@ -17,6 +17,25 @@ export declare function collectionOf(group: any): any;
 export declare const modesOf: (tokens: any, collection: any) => any;
 /** The mode a collection's values default to. */
 export declare const defaultModeOf: (tokens: any, collection: any) => any;
+/**
+ * How a page shows a moded collection's modes (its `css.groups` selectors), for code that sets or reads the color
+ * mode: the attribute every mode sets on the root element (`data-theme`), and per mode, in order, the attribute's
+ * value, its media query (if any), and the color scheme (`prefers-color-scheme`) that selects it when the attribute
+ * isn't set. A mode with no media query is "light", or "dark" when another mode's query is the light one.
+ * @returns {{ attribute: string, modes: { mode: string, value: string, media: string | null, scheme: string }[], current: string }}
+ *   `current` is a browser expression for the value of the mode a page is in: the attribute's, else that of the mode
+ *   whose media query matches, else the default mode's.
+ */
+export declare function colorModesOf(tokens: any, collection: any): {
+    attribute: string;
+    modes: {
+        mode: string;
+        value: string;
+        media: string | null;
+        scheme: string;
+    }[];
+    current: string;
+};
 /** The collection the contrast rules test, and whose aliases resolveColor follows. */
 export declare const COLOR: any;
 /** { "neutral/50": "#F7F8FA", ... } */

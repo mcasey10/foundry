@@ -180,6 +180,28 @@ its Dark is on `[data-mode="dark"]` and under `(prefers-color-scheme: dark)`.
 | `screen` | A screen layout for templates and examples: `width`, `height`, `columns`, and the `gutter` token |
 | `examples` | Example pages, each `{ id, page, command }`, built by their own menu command |
 
+### `roles`
+
+The token each part of a generated page is styled with, as `"<group>/<name>"`; a text style as
+`"<typography group>/<style>"`. The website's page shell and token reference use them, so they look like the
+design system. Every role is optional until a page uses it: a page that needs one the config doesn't name stops and
+says which.
+
+| Role | Where the page uses it | Tinplate |
+|---|---|---|
+| `surface`, `panel`, `raised`, `hover` | The page's background; panels and the header; the skip link; code and its blocks | `theme/page` for all four |
+| `border`, `borderStrong` | Rules and table lines; buttons and the skip link | `theme/outline` |
+| `text`, `textMuted` | Body text; secondary text | `theme/ink`, `theme/ink-muted` |
+| `accent`, `onAccent` | Links and the chosen color mode's button; text on that button | `theme/brand`, `theme/on-brand` |
+| `focus` | The focus ring | `theme/outline` |
+| `positive`, `critical` | A passing and a failing result in the token reference's contrast table | `theme/good`, `theme/bad` |
+| `radiusXs`, `radiusSm`, `radiusMd` | Corner radii: code, controls, panels | `space/round` |
+| `textBody` | The text style whose class the body carries | — (no text styles) |
+| `mono` | The text style whose font code is set in; without it, `css.monoFallback` | — |
+
+The pages' own CSS can name a role as `role(panel)`, and the body font as `role(font)` (the text styles' font
+family, or `css.fontFallback` without text styles).
+
 ### `site`
 
 | Field | What it says |
@@ -187,8 +209,8 @@ its Dark is on `[data-mode="dark"]` and under `(prefers-color-scheme: dark)`.
 | `out` | The built site's folder |
 | `brand` | The name in the page header |
 | `themeStorageKey` | Where the page remembers the reader's color mode choice |
-| `colorCollection` | The collection whose modes the color switch offers |
-| `fonts` | `{ from, files }`: web font files copied into the site |
+| `colorCollection` | The collection whose modes the color switch offers. Each mode needs an `attribute` in `css.groups`: the switch sets it on the page (Tinplate's `data-mode`), and `check:site` reads it |
+| `fonts` | Optional: `{ from, files, license? }`: web font files (`files` by weight, in the folder `from`) copied into the site, with their license |
 | `nav` | The navigation: groups, each with items (`path` inside the site, or `external` naming an address) |
 | `pages` | The module that lists your pages (`PageList`) |
 | `tokenSite` | The module of the token reference's words (`TokenSiteCopy`) |
@@ -239,7 +261,7 @@ One entry per code target, by name; React is the only kind today. See [The React
 | `coded` | The coded table (exports `CODED`) |
 | `definitions`, `contract` | The definitions and contract the components follow |
 | `package` | What `package` builds: `name`, `description`, `readme`, `license`, `types`, `peerDependencies`, `dependenciesFromTarget`, `out`, `prepare` (the target's npm scripts run first), `vite`, `declarations`, `styles`, `builtCss`, and optional `fonts` (`{ css, from, license }`) |
-| `storybook` | `static` (the built Storybook), `colorCollection`, `viewport`, `a11y` (`disabledRules`, `report`), `interactionsTag`, `docs` (the documentation registry), `iconDocs` |
+| `storybook` | `static` (the built Storybook), `colorCollection`, `colorGlobal` (the Storybook global that sets the color mode, `theme` unless it says otherwise), `viewport`, `a11y` (`disabledRules`, `report`), `interactionsTag`, `docs` (the documentation registry), `iconDocs` |
 | `css` | `{ scan, tokens, skip }`: what `check:css` scans, the token CSS it reads, and files it skips |
 | `examples` | `{ folder, allowImports, allowClassPrefixes }`: what `check:examples` allows |
 
@@ -391,8 +413,8 @@ format, whether or not the module declares its type.
 | `ai.content` | `AiContent` ([`format/ai.ts`](../format/ai.ts)) | The sources the export is built from (definitions, contract, documentation, guidance, icons), the addresses it links, and every description, note and llms.txt section |
 | `mcp.profile` | `McpProfile` ([`format/mcp.ts`](../format/mcp.ts)) | The instructions a client gets on connecting, each tool's title, description and argument descriptions, the `--version` label, and reply texts |
 | `docs.sync` | `DocsFile[]` ([`docs/types.ts`](types.ts)) | For each document, its rules: `block` (replace what's between `<!-- generated: name -->` and `<!-- /generated: name -->`), `every` (replace every match, with a minimum count), `line` (replace the one matching line). Each rule gets the version, the counts and the addresses |
-| `site.pages` | `PageList` ([`site/types.ts`](../site/types.ts)) | Your pages, in order: each with an `id`, an `out` file and a `build(ctx)`, optionally `copies` and `excerpts` |
-| `site.tokenSite` | `TokenSiteCopy` ([`site/types.ts`](../site/types.ts)) | The token reference's title, lead and section words |
+| `site.pages` | `PageList` ([`site/types.ts`](../site/types.ts)) | Your pages, in order: each with an `id`, an `out` file and a `build(ctx)`, optionally `copies` and `excerpts`; and the `footer` every page shows (the label of the link to the repository, and the lines after it) |
+| `site.tokenSite` | `TokenSiteCopy` ([`site/types.ts`](../site/types.ts)) | The token reference's title, lead, type samples, and its sections in order, each with its menu label, heading and paragraph |
 | `release.replay.content` | `ReplayContent` ([`format/replay.ts`](../format/replay.ts)) | The replay record's `about` and the prompt it links |
 
 Two more formats are for words shown on pages and in documents: setup instructions
@@ -412,9 +434,24 @@ true:
 }
 ```
 
-A page is HTML written with the page shell (`renderPage` in `site/shell.mjs`). Text on a page that quotes a source
-file should be an **excerpt**: read from the file by a selector when the site builds, failing unless it matches
-exactly once (`site/excerpts.ts`). Tinplate's home page shows its contract this way.
+A page is HTML written with the page shell (`renderPage` in `site/shell.mjs`), styled with the config's
+[`roles`](#roles). Text on a page that quotes a source file should be an **excerpt**: read from the file by a
+selector when the site builds, failing unless it matches exactly once (`site/excerpts.ts`). Tinplate's home page
+shows its contract this way.
+
+The token reference (`tokens:site`) builds each section you list from the collections in `tokens.collections`:
+`color` shows each flat color collection in every mode, with the alias each value names; `primitives` the color
+ramps; `scales` the dimension collections with one mode (a token whose `figmaScopes` give it `CORNER_RADIUS` is drawn
+as a radius); `density` the dimension collections with modes, with what each value aliases and how CSS chooses each
+mode; `type` the text styles; `contrast` every pair of the contrast rules. Tinplate lists `color`, `scales` and
+`contrast`:
+
+```ts
+{ id: "scales", label: "Space", heading: "Space", intro: "Gaps, padding, the corner radius and line widths, in pixels." },
+```
+
+A section whose paragraph shows values takes a function: `density` gets the default mode and how to choose each
+other one, `type` the font family, `contrast` the counts.
 
 ## Commands
 

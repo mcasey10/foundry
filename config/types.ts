@@ -35,6 +35,43 @@ export interface ModeSelector {
   class?: string;
 }
 
+/**
+ * The token each part of a generated page is styled with, as "<group>/<name>" ("color/surface/panel",
+ * "spacing/radius/md"); a text style as "<typography group>/<style>". The website's page shell and token reference
+ * use them; page CSS names them as role(panel). Each is optional until something uses it.
+ */
+export interface Roles {
+  /** The page's background. */
+  surface?: string;
+  /** Panels and the header. */
+  panel?: string;
+  /** A raised surface (the skip link). */
+  raised?: string;
+  /** A hovered or quiet surface: code and pre backgrounds. */
+  hover?: string;
+  border?: string;
+  borderStrong?: string;
+  text?: string;
+  textMuted?: string;
+  /** Links and the chosen color mode's button. */
+  accent?: string;
+  /** Text on an accent fill. */
+  onAccent?: string;
+  /** The focus ring. */
+  focus?: string;
+  /** A passing result's text (the token reference's contrast table). */
+  positive?: string;
+  /** A failing result's text. */
+  critical?: string;
+  radiusXs?: string;
+  radiusSm?: string;
+  radiusMd?: string;
+  /** The text style whose class the page's body carries. */
+  textBody?: string;
+  /** The text style whose font code is set in (css.monoFallback without it). */
+  mono?: string;
+}
+
 export interface FoundryConfig {
   $schema?: string;
   format: number;
@@ -65,12 +102,14 @@ export interface FoundryConfig {
     screen?: { width: number; height: number; columns: number; gutter: string };
     examples?: { id: string; page: string; command: string }[];
   };
+  roles?: Roles;
   site?: {
     out?: Path;
     brand?: string;
     themeStorageKey?: string;
     colorCollection?: string;
-    fonts?: { from: Path; files: Record<string, string> };
+    /** The web fonts every page loads: `files` by weight, from the folder `from`, with their `license`. */
+    fonts?: { from: Path; files: Record<string, string>; license?: Path };
     nav?: { id: string; label: string; items: { id: string; label: string; path?: string; external?: string }[] }[];
     pages?: Path;
     tokenSite?: Path;
@@ -211,6 +250,8 @@ export interface Target {
     static: Path;
     /** The token collection whose modes the a11y run checks every story in. */
     colorCollection?: string;
+    /** The Storybook global that sets the color mode (globals=theme:Dark): "theme" unless it says otherwise. */
+    colorGlobal?: string;
     /** The browser's width and height for the Storybook checks. */
     viewport?: [number, number];
     a11y?: { disabledRules: string[]; report: Path };

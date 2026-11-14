@@ -2,72 +2,111 @@
 // navigation and the color-mode switch, and the footer. Every page of the website uses it (the page modules, the
 // token reference), so they look and work alike. Styled only with the design system's tokens, in every color mode,
 // and laid out to work from phone width up.
-// What it takes from foundry.config.json (`site`): the brand (header, footer, og:site_name), the navigation, the
-// color switch's storage key, the collection whose modes the switch offers (each mode's attribute value from `css`),
-// and the font files. No imports beyond the config and the token helpers, so both the Node scripts and the
-// TypeScript page builder can use it.
+// What it takes from foundry.config.json: from `site`, the brand (header, footer, og:site_name), the navigation, the
+// color switch's storage key, the collection whose modes the switch offers, and the font files; from `css`, the
+// attribute each mode sets on the page and its value (colorModesOf); from `roles`, the token each part of the page is
+// styled with. The footer's words come from the page list (site.pages: its `footer`), handed over with setFooter by
+// whatever renders pages (site:pages, tokens:site). No imports beyond the config and the token helpers, so both the
+// Node scripts and the TypeScript page builder can use it.
 
-import { DESIGN_SYSTEM, collectionOf, loadTokens, modesOf } from "../tokens/load.mjs";
-import { PREFIX, buildTokenCss } from "../tokens/css.mjs";
+import { DESIGN_SYSTEM, collectionOf, colorModesOf, entries, flattenPrimitives, loadTokens } from "../tokens/load.mjs";
+import { PREFIX, buildTokenCss, cssClass, cssVar } from "../tokens/css.mjs";
 
 const { config } = DESIGN_SYSTEM;
 const SITE = config.site;
 const BRAND = SITE.brand;
 const tokens = loadTokens();
 const THEME_COLLECTION = collectionOf(SITE.colorCollection);
+const COLOR_MODES = colorModesOf(tokens, THEME_COLLECTION);
 /** The color modes the switch offers, in order, each with the value of its attribute (data-theme="dark"). */
-const THEMES = modesOf(tokens, THEME_COLLECTION).map((mode) => ({ mode, value: config.css.groups[THEME_COLLECTION.group].modes[mode].attribute.value }));
-/** The font files the site serves, by weight (copied by the token site into site/fonts/). */
-export const FONT_FILES = SITE.fonts.files;
+const THEMES = COLOR_MODES.modes.map(({ mode, value }) => ({ mode, value }));
+/** The attribute the switch sets on the root element for a mode (from css: "data-theme"), as a JavaScript string. */
+const THEME_ATTRIBUTE = JSON.stringify(COLOR_MODES.attribute);
+/** The font files the site serves, by weight (copied by the token site into site/fonts/); none without site.fonts. */
+export const FONT_FILES = SITE.fonts?.files ?? {};
 
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 /** Page styles written with short token names (var(--color-…)); they get the design system's prefix here (tokens.prefix). */
 export const tokenStyles = (css) => css.replace(/var\(--/g, `var(--${PREFIX}-`);
 
-const SHELL_CSS = tokenStyles(`
+/**
+ * A role's CSS (foundry.config.json `roles`: each names a token as "<group>/<name>", "color/surface/panel"):
+ * var(--stl-color-surface-panel) for a color or dimension; for a text style, its class (textBody) or its font stack
+ * (mono). Two come from the token file when no role names them: `font`, the text styles' font family (css.fontFallback
+ * without text styles), and `mono` (css.monoFallback). Stops on any other role the config doesn't name, and on a token
+ * the token file doesn't have.
+ * @param {string} name
+ * @returns {string}
+ */
+export function roleCss(name) {
+  const css = config.css;
+  const typography = config.tokens.typography?.group;
+  if (name === "font") return typography ? `var(${cssVar(css.fontFamilyVar)})` : (css.fontFallback ?? "sans-serif");
+  const ref = config.roles?.[name];
+  if (!ref && name === "mono") return css.monoFallback ?? "monospace";
+  if (!ref) throw new Error(`foundry.config.json has no roles.${name}: the website's pages are styled with it`);
+  const [group, ...rest] = ref.split("/");
+  const token = rest.join("/");
+  if (group === typography) {
+    const style = tokens[group]?.styles?.[token];
+    if (!style) throw new Error(`roles.${name} names ${ref}, which isn't a text style`);
+    if (name === "mono") return style.fontFamily ? `"${style.fontFamily}", ${css.monoFallback ?? "monospace"}` : `var(${cssVar(css.fontFamilyVar)})`;
+    return cssClass(css.textClass.replace("{name}", token));
+  }
+  const collection = config.tokens.collections.find((c) => c.group === group);
+  const known = collection && (collection.shape === "ramps" ? token in flattenPrimitives(tokens) : entries(tokens[group] ?? {}).some(([key]) => key === token));
+  if (!known || !css.groups[group]) throw new Error(`roles.${name} names ${ref}, which isn't a token with a CSS name`);
+  return `var(${cssVar(css.groups[group].name.replace("{name}", token))})`;
+}
+
+/** Page styles that name roles as role(panel): each becomes the role's CSS (roleCss). */
+export const roleStyles = (css) => css.replace(/role\(([A-Za-z]+)\)/g, (_, name) => roleCss(name));
+
+/** The shell's own styles, in roles. The version appears only in a comment, beside the brand. */
+const shellCss = (version) => roleStyles(`
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--color-surface-background); color: var(--color-text-primary); font: 400 14px/1.5 var(--font-family); overflow-wrap: anywhere; }
-a { color: var(--color-accent-default); }
-a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
-.skip { position: absolute; left: 16px; top: -64px; padding: 8px 12px; background: var(--color-surface-raised); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); z-index: 1; }
+body { margin: 0; background: role(surface); color: role(text); font: 400 14px/1.5 role(font); overflow-wrap: anywhere; }
+a { color: role(accent); }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid role(focus); outline-offset: 2px; }
+.skip { position: absolute; left: 16px; top: -64px; padding: 8px 12px; background: role(raised); border: 1px solid role(borderStrong); border-radius: role(radiusSm); z-index: 1; }
 .skip:focus { top: 8px; }
-.site-header { border-bottom: 1px solid var(--color-border-default); background: var(--color-surface-panel); }
+.site-header { border-bottom: 1px solid role(border); background: role(panel); }
 .site-header__inner { max-width: 1120px; margin: 0 auto; padding: 12px 16px 8px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 24px; }
-.brand { font-weight: 600; font-size: 16px; color: var(--color-text-primary); text-decoration: none; }
-.brand span { color: var(--color-text-secondary); font-weight: 400; font-size: 12px; margin-left: 4px; }
+.brand { font-weight: 600; font-size: 16px; color: role(text); text-decoration: none; }
+.brand span { color: role(textMuted); font-weight: 400; font-size: 12px; margin-left: 4px; }
 /* Two rows: the brand and the two groups, then the pages of the current page's group. */
 .site-nav { flex: 1 1 auto; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 24px; }
 .site-nav ul { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; margin: 0; padding: 0; }
 .site-nav__pages { grid-column: 1 / -1; }
-/* A thin rule between the brand and the groups, so "Sterling 1.2.0" doesn't read as the first group. */
-.site-nav ul.site-nav__groups { border-left: 1px solid var(--color-border-default); padding-left: 24px; }
-.site-nav ul a { color: var(--color-text-primary); text-decoration: none; padding: 4px 0; border-bottom: 2px solid transparent; }
-.site-nav ul a:hover { border-bottom-color: var(--color-border-strong); }
-.site-nav__groups a { font-weight: 600; color: var(--color-text-secondary); }
-.site-nav__groups a[aria-current="true"] { color: var(--color-text-primary); border-bottom-color: var(--color-accent-default); }
-.site-nav__pages a[aria-current="page"] { border-bottom-color: var(--color-accent-default); font-weight: 600; }
+/* A thin rule between the brand and the groups, so "${BRAND} ${version}" doesn't read as the first group. */
+.site-nav ul.site-nav__groups { border-left: 1px solid role(border); padding-left: 24px; }
+.site-nav ul a { color: role(text); text-decoration: none; padding: 4px 0; border-bottom: 2px solid transparent; }
+.site-nav ul a:hover { border-bottom-color: role(borderStrong); }
+.site-nav__groups a { font-weight: 600; color: role(textMuted); }
+.site-nav__groups a[aria-current="true"] { color: role(text); border-bottom-color: role(accent); }
+.site-nav__pages a[aria-current="page"] { border-bottom-color: role(accent); font-weight: 600; }
 .theme { display: flex; gap: 4px; margin-left: auto; }
-.theme button { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: var(--radius-sm); border: 1px solid var(--color-border-strong); background: var(--color-surface-panel); color: var(--color-text-primary); cursor: pointer; }
-.theme button[aria-pressed="true"] { background: var(--color-accent-default); color: var(--color-text-inverse); border-color: transparent; }
+.theme button { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: role(radiusSm); border: 1px solid role(borderStrong); background: role(panel); color: role(text); cursor: pointer; }
+.theme button[aria-pressed="true"] { background: role(accent); color: role(onAccent); border-color: transparent; }
 main { display: block; max-width: 1120px; margin: 0 auto; padding: 24px 16px 32px; }
 h1 { font-size: 28px; line-height: 36px; margin: 0 0 8px; }
 h2 { font-size: 20px; line-height: 28px; margin: 0 0 8px; }
 h3 { font-size: 16px; line-height: 22px; margin: 16px 0 8px; }
 p { margin: 0 0 16px; max-width: 72ch; }
-.lead { font-size: 16px; color: var(--color-text-secondary); }
-.muted { color: var(--color-text-secondary); }
-code { font: 13px/18px "Roboto Mono", ui-monospace, monospace; background: var(--color-surface-hover); border-radius: var(--radius-xs); padding: 0 4px; }
-pre { margin: 0 0 12px; padding: 12px 16px; background: var(--color-surface-hover); border: 1px solid var(--color-border-default); border-radius: var(--radius-sm); overflow-x: auto; max-width: 100%; }
+.lead { font-size: 16px; color: role(textMuted); }
+.muted { color: role(textMuted); }
+code { font: 13px/18px role(mono); background: role(hover); border-radius: role(radiusXs); padding: 0 4px; }
+pre { margin: 0 0 12px; padding: 12px 16px; background: role(hover); border: 1px solid role(border); border-radius: role(radiusSm); overflow-x: auto; max-width: 100%; }
 pre code { background: none; padding: 0; white-space: pre; overflow-wrap: normal; }
-.panel { background: var(--color-surface-panel); border: 1px solid var(--color-border-default); border-radius: var(--radius-md); padding: 24px; margin: 24px 0; }
+.panel { background: role(panel); border: 1px solid role(border); border-radius: role(radiusMd); padding: 24px; margin: 24px 0; }
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
-th, td { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-top: 1px solid var(--color-border-default); }
-thead th { border-top: 0; color: var(--color-text-secondary); font-weight: 600; font-size: 12px; }
-.site-footer { border-top: 1px solid var(--color-border-default); }
-.site-footer__inner { max-width: 1120px; margin: 0 auto; padding: 16px 16px 32px; color: var(--color-text-secondary); font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-top: 1px solid role(border); }
+thead th { border-top: 0; color: role(textMuted); font-weight: 600; font-size: 12px; }
+.site-footer { border-top: 1px solid role(border); }
+.site-footer__inner { max-width: 1120px; margin: 0 auto; padding: 16px 16px 32px; color: role(textMuted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
 @media (max-width: 640px) {
   .panel { padding: 16px; }
   .site-nav { gap: 8px 16px; }
@@ -82,17 +121,18 @@ thead th { border-top: 0; color: var(--color-text-secondary); font-weight: 600; 
 const THEME_KEY = SITE.themeStorageKey;
 
 // In the head, before first paint: applies a saved choice, so a page never flashes in the other mode.
-const THEME_HEAD_JS = `try{var t=localStorage.getItem(${JSON.stringify(THEME_KEY)});if(${THEMES.map((t) => `t===${JSON.stringify(t.value)}`).join("||")})document.documentElement.setAttribute("data-theme",t)}catch(e){}`;
+const THEME_HEAD_JS = `try{var t=localStorage.getItem(${JSON.stringify(THEME_KEY)});if(${THEMES.map((t) => `t===${JSON.stringify(t.value)}`).join("||")})document.documentElement.setAttribute(${THEME_ATTRIBUTE},t)}catch(e){}`;
 
 // Sets the color mode, and tells the page (a "themechange" event on document) so a page can follow it. The switch
-// starts from the saved choice (applied in the head) and saves each new one.
+// starts from the saved choice (applied in the head) and saves each new one. Each button's own data-theme belongs to
+// the switch, whatever attribute the page uses.
 const THEME_JS = `
 (() => {
   const root = document.documentElement;
   const buttons = document.querySelectorAll(".theme button");
   const key = ${JSON.stringify(THEME_KEY)};
   function setTheme(t, save) {
-    if (t === "system") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", t);
+    if (t === "system") root.removeAttribute(${THEME_ATTRIBUTE}); else root.setAttribute(${THEME_ATTRIBUTE}, t);
     buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.theme === t)));
     if (save) {
       try {
@@ -102,7 +142,7 @@ const THEME_JS = `
     document.dispatchEvent(new CustomEvent("themechange", { detail: t }));
   }
   buttons.forEach((b) => b.addEventListener("click", () => setTheme(b.dataset.theme, true)));
-  setTheme(root.getAttribute("data-theme") || "system", false);
+  setTheme(root.getAttribute(${THEME_ATTRIBUTE}) || "system", false);
 })();
 `;
 
@@ -115,11 +155,25 @@ export const NAV = SITE.nav;
 /** The group a page (a NAV item id) belongs to. */
 export const navGroupOf = (current) => NAV.find((group) => group.items.some((item) => item.id === current));
 
+/** @type {{ repository: string, notes: string[] } | null} */
+let FOOTER = null;
+/**
+ * The footer's words (the page list's `footer`: SiteFooter in site/types.ts): the label of the link to the repository,
+ * and the lines after the links, as text. Whatever renders pages hands them over first (site:pages, tokens:site).
+ * @param {{ repository: string, notes: string[] }} footer
+ */
+export function setFooter(footer) {
+  FOOTER = footer;
+}
+
+/** The body's class attribute: the text style roles.textBody names, if it names one. */
+const bodyClass = () => (config.roles?.textBody ? ` class="${roleCss("textBody")}"` : "");
+
 /**
  * The document head: title, description, Open Graph tags when `og` is given ({ url, image, imageWidth, imageHeight,
  * imageAlt }: absolute addresses, as link previews need), the fonts, the token CSS, and the shell's styles.
  */
-function head({ title, description, base, css, og = /** @type {any} */ (undefined) }) {
+function head({ title, description, base, css, version, og = /** @type {any} */ (undefined) }) {
   const fontCss = Object.entries(FONT_FILES)
     .map(([weight, file]) => `@font-face { font-family: "${tokens.typography.fontFamily}"; font-style: normal; font-weight: ${weight}; font-display: swap; src: url("${base}fonts/${file}") format("woff2"); }`)
     .join("\n");
@@ -147,8 +201,8 @@ function head({ title, description, base, css, og = /** @type {any} */ (undefine
 <style>
 ${fontCss}
 ${buildTokenCss(tokens)}
-${SHELL_CSS}
-${tokenStyles(css)}
+${shellCss(version)}
+${roleStyles(tokenStyles(css))}
 </style>
 </head>`;
 }
@@ -160,11 +214,14 @@ const themeSwitch = () => `<div class="theme" role="group" aria-label="Color mod
 
 /**
  * A whole page. `base` is the way back to the site root from the page ("" at the root, "../" one folder
- * down), so every link and the fonts work wherever the site is published. `current` is the NAV id.
+ * down), so every link and the fonts work wherever the site is published. `current` is the NAV id. `css` may name
+ * tokens by short name (var(--color-…)) or by role (role(panel)). The footer's words come from setFooter; without
+ * `releasesUrl` it has no link to the releases.
  */
-export function renderPage({ title, description, base, current, main, css = "", script = "", version, repositoryUrl, releasesUrl, og = /** @type {any} */ (undefined) }) {
+export function renderPage({ title, description, base, current, main, css = "", script = "", version, repositoryUrl, releasesUrl = "", og = /** @type {any} */ (undefined) }) {
   const group = navGroupOf(current);
   if (!group) throw new Error(`renderPage: "${current}" isn't a page in NAV`);
+  if (!FOOTER) throw new Error("renderPage: no footer words: the page list (site.pages) gives them as `footer`");
   const href = (item) => (item.external === "repository" ? esc(repositoryUrl) : esc(base + item.path) || "./");
   const groups = NAV.map((g) => {
     const here = g === group ? ' aria-current="true"' : "";
@@ -179,8 +236,8 @@ export function renderPage({ title, description, base, current, main, css = "", 
       <ul class="site-nav__groups">${groups}</ul>
       <ul class="site-nav__pages" aria-label="${esc(group.label)}">${pages}</ul>
     </nav>`;
-  return `${head({ title, description, base, css, og })}
-<body class="${PREFIX}-text-body">
+  return `${head({ title, description, base, css, version, og })}
+<body${bodyClass()}>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="site-header__inner">
@@ -193,11 +250,10 @@ ${main}
 </main>
 <footer class="site-footer">
   <div class="site-footer__inner">
-    <span>${esc(BRAND)} ${esc(version)}</span>
-    <a href="${esc(releasesUrl)}">Releases</a>
-    <a href="${esc(repositoryUrl)}">Source on GitHub</a>
-    <span>Code under MIT; documentation and design under CC BY 4.0.</span>
-    <span>All example data is fictional.</span>
+    <span>${esc(BRAND)} ${esc(version)}</span>${releasesUrl ? `
+    <a href="${esc(releasesUrl)}">Releases</a>` : ""}
+    <a href="${esc(repositoryUrl)}">${esc(FOOTER.repository)}</a>${FOOTER.notes.map((note) => `
+    <span>${esc(note)}</span>`).join("")}
   </div>
 </footer>
 <script>${THEME_JS}${script}</script>
@@ -209,11 +265,11 @@ ${main}
 const FRAME_CSS = `
 html, body { height: 100%; }
 body { display: flex; flex-direction: column; }
-.frame-bar { flex: none; border-bottom: 1px solid var(--color-border-default); background: var(--color-surface-panel); }
+.frame-bar { flex: none; border-bottom: 1px solid role(border); background: role(panel); }
 .frame-bar__inner { padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
 .frame-bar h1 { margin: 0; font-size: 13px; line-height: 20px; font-weight: 400; }
 .frame-bar .links { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
-.frame-bar .note { margin: 0; font-size: 13px; color: var(--color-text-secondary); max-width: none; flex-basis: 100%; }
+.frame-bar .note { margin: 0; font-size: 13px; color: role(textMuted); max-width: none; flex-basis: 100%; }
 .frame-main { flex: 1 1 auto; min-height: 0; display: flex; max-width: none; margin: 0; padding: 0; }
 .frame-main iframe { flex: 1 1 auto; width: 100%; min-height: 480px; border: 0; display: block; }
 `;
@@ -221,11 +277,11 @@ body { display: flex; flex-direction: column; }
 /**
  * A page that is one framed screen: a slim bar (the brand, a line of text, links, and the color-mode switch) above
  * an iframe that fills the rest of the window. `bar` (the page's h1, set small), `note` (an optional line under it) and
- * `links` are HTML; `frame` is { src, title }.
+ * `links` are HTML; `frame` is { src, title }. `css` as for renderPage.
  */
 export function renderFramePage({ title, description, base, bar, note = "", links, frame, css = "", script = "", version, og = /** @type {any} */ (undefined) }) {
-  return `${head({ title, description, base, css: FRAME_CSS + css, og })}
-<body class="${PREFIX}-text-body">
+  return `${head({ title, description, base, css: FRAME_CSS + css, version, og })}
+<body${bodyClass()}>
 <a class="skip" href="#main">Skip to the example</a>
 <header class="frame-bar">
   <div class="frame-bar__inner">

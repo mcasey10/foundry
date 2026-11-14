@@ -62,13 +62,11 @@ with Claude Code, under my direction. You can use it with or without one.
   keeps the committed diagrams and runs only `check:diagrams`. It skips `check:terms` and `check:paths`, whose lists
   never leave the maintainer's computer.
 - **Places that still assume Sterling:**
-  - The token reference (`tokens:site`) looks for Sterling's token groups by name (color, primitives, spacing,
-    size, density, typography) and Sterling's section texts. On Tinplate it stops, so the full `site` build
-    does too.
-  - The page shell's CSS uses Sterling's token names (surfaces, text, borders, accent, focus ring, status,
-    radii), its footer lines are fixed, and its color switch writes the `data-theme` attribute whatever the
-    config's `css` section says. `check:site` and `check:a11y` read the same attribute and Storybook's `theme`
-    global.
+  - The page renderers in `site/render/` (setup blocks, the audience matrix, excerpts, the stepper, the replay,
+    diagrams) still style with Sterling's token names, and the diagram renderer's CSS reads `data-theme`. The
+    page shell and the token reference style with the config's `roles` and read the color-mode attribute from
+    `css`.
+  - The token reference's lead names two color modes (light and dark), from the contrast collection.
   - The AI export and the MCP server always have an Icon entry and an "Icon" category, even for a design system
     with no icons.
   - Some messages, and the stamp in each rendered diagram, name Sterling's npm scripts ("run npm run
@@ -160,10 +158,10 @@ Foundry by relative paths (`../../bin/foundry.mjs`), so it runs from this reposi
 
    It worked if the script ends with "Every line as expected" and exits 0: each of the 48 lines in
    `<log folder>/results.tsv` has the exit code `run/expected.tsv` gives it, and the last, `committed-unchanged`,
-   is 0. Ten of the lines have exit code 1 on purpose: the two `-before` checks run while the outputs are deleted;
-   `figma:fingerprint-compare` compares two fingerprints that differ; `tokens:site`, `site`, `check:site` and
-   `check:interactions` meet the limits listed above; and `check:demo-session`, `demo:kit` and `demo:extract`
-   say that Tinplate's config has no section for them.
+   is 0. Seven of the lines have exit code 1 on purpose: the two `-before` checks run while the outputs are
+   deleted; `figma:fingerprint-compare` compares two fingerprints that differ; `check:interactions` meets a limit
+   listed above; and `check:demo-session`, `demo:kit` and `demo:extract` say that Tinplate's config has no section
+   for them.
 
    `run/runall.sh --package <scratch folder> --expect run/expected.tsv <log folder>` does the same with Foundry
    installed as a package, the way a design system installs it. The script's header lists the environment

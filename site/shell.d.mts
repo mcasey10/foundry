@@ -1,9 +1,21 @@
 // Generated from shell.mjs by lib/declarations.mjs (npm run declarations in Foundry): never edit it by hand.
-/** The font files the site serves, by weight (copied by the token site into site/fonts/). */
+/** The font files the site serves, by weight (copied by the token site into site/fonts/); none without site.fonts. */
 export declare const FONT_FILES: any;
 export declare const esc: (s: any) => string;
 /** Page styles written with short token names (var(--color-…)); they get the design system's prefix here (tokens.prefix). */
 export declare const tokenStyles: (css: any) => any;
+/**
+ * A role's CSS (foundry.config.json `roles`: each names a token as "<group>/<name>", "color/surface/panel"):
+ * var(--stl-color-surface-panel) for a color or dimension; for a text style, its class (textBody) or its font stack
+ * (mono). Two come from the token file when no role names them: `font`, the text styles' font family (css.fontFallback
+ * without text styles), and `mono` (css.monoFallback). Stops on any other role the config doesn't name, and on a token
+ * the token file doesn't have.
+ * @param {string} name
+ * @returns {string}
+ */
+export declare function roleCss(name: string): string;
+/** Page styles that name roles as role(panel): each becomes the role's CSS (roleCss). */
+export declare const roleStyles: (css: any) => any;
 /**
  * The site's navigation: two groups, each with its pages in order. `path` is relative to the site root; `external`
  * marks an item that isn't on this website (its address is passed to renderPage). A group's link opens its first page.
@@ -13,8 +25,19 @@ export declare const NAV: any;
 /** The group a page (a NAV item id) belongs to. */
 export declare const navGroupOf: (current: any) => any;
 /**
+ * The footer's words (the page list's `footer`: SiteFooter in site/types.ts): the label of the link to the repository,
+ * and the lines after the links, as text. Whatever renders pages hands them over first (site:pages, tokens:site).
+ * @param {{ repository: string, notes: string[] }} footer
+ */
+export declare function setFooter(footer: {
+    repository: string;
+    notes: string[];
+}): void;
+/**
  * A whole page. `base` is the way back to the site root from the page ("" at the root, "../" one folder
- * down), so every link and the fonts work wherever the site is published. `current` is the NAV id.
+ * down), so every link and the fonts work wherever the site is published. `current` is the NAV id. `css` may name
+ * tokens by short name (var(--color-…)) or by role (role(panel)). The footer's words come from setFooter; without
+ * `releasesUrl` it has no link to the releases.
  */
 export declare function renderPage({ title, description, base, current, main, css, script, version, repositoryUrl, releasesUrl, og }: {
     base: any;
@@ -23,7 +46,7 @@ export declare function renderPage({ title, description, base, current, main, cs
     description: any;
     main: any;
     og?: any;
-    releasesUrl: any;
+    releasesUrl?: string | undefined;
     repositoryUrl: any;
     script?: string | undefined;
     title: any;
@@ -32,7 +55,7 @@ export declare function renderPage({ title, description, base, current, main, cs
 /**
  * A page that is one framed screen: a slim bar (the brand, a line of text, links, and the color-mode switch) above
  * an iframe that fills the rest of the window. `bar` (the page's h1, set small), `note` (an optional line under it) and
- * `links` are HTML; `frame` is { src, title }.
+ * `links` are HTML; `frame` is { src, title }. `css` as for renderPage.
  */
 export declare function renderFramePage({ title, description, base, bar, note, links, frame, css, script, version, og }: {
     bar: any;

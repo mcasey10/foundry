@@ -18,7 +18,8 @@
 // Storybook (site/storybook/) is checked story by story by check:a11y; here only links into it are followed (and
 // axe doesn't reach into the frame on /example/, which shows a story).
 //
-// The pages it opens, the phone width, the site folder and the color modes come from foundry.config.json (`site`).
+// The pages it opens, the phone width, the site folder and the color modes come from foundry.config.json (`site`); the
+// attribute that sets a mode, its values and the color scheme that selects each come from `css` (colorModesOf).
 //
 // Usage: foundry check:site   (needs site/: run `npm run site` at the repo root first)
 // Chrome: CHROME_PATH, or the usual install location.
@@ -30,7 +31,7 @@ import { extname, join, normalize, resolve } from "node:path";
 import WebSocket from "ws";
 import { startChrome } from "../lib/chrome.mjs";
 import { NAV } from "./shell.mjs";
-import { DESIGN_SYSTEM, collectionOf, loadTokens, modesOf } from "../tokens/load.mjs";
+import { DESIGN_SYSTEM, collectionOf, colorModesOf, loadTokens } from "../tokens/load.mjs";
 
 const { root, config } = DESIGN_SYSTEM;
 const site = resolve(root, config.site.out);
@@ -38,7 +39,8 @@ if (!existsSync(join(site, "index.html"))) {
   console.error("site/ is missing. Run `npm run site` at the repo root first.");
   process.exit(1);
 }
-const THEMES = modesOf(loadTokens(), collectionOf(config.site.colorCollection));
+const COLOR_MODES = colorModesOf(loadTokens(), collectionOf(config.site.colorCollection));
+const THEMES = COLOR_MODES.modes.map((m) => m.mode);
 const PHONE_WIDTH = config.site.check.phoneWidth;
 /**
  * Pages linked before they are built: each is allowed to be missing, and the check says so. The list must be
@@ -245,15 +247,15 @@ let runs = 0;
 try {
   const tab = await openTab();
   for (const page of PAGES) {
-    for (const theme of THEMES) {
+    for (const { mode: theme, value, scheme } of COLOR_MODES.modes) {
       for (const script of [true, false]) {
         runs++;
         const where = `/${page} (${theme}${script ? "" : ", as without JavaScript"})`;
         await tab.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
-        await tab.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme.toLowerCase() }] });
+        await tab.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
         await load(tab, `${origin}/${page}`);
-        const mode = await tab.evaluate(`document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")`);
-        if (mode !== theme.toLowerCase()) {
+        const mode = await tab.evaluate(COLOR_MODES.current);
+        if (mode !== value) {
           problems.push(`${where}: rendered in ${mode}`);
           continue;
         }

@@ -3,6 +3,35 @@
 All notable changes to Foundry are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `roles` in `foundry.config.json`: the token each part of a generated page is styled with ("color/surface/panel";
+  a text style as "typography/Body"). The page shell and the token reference style with them instead of Sterling's
+  token names, and a page's own CSS can name one as `role(panel)`. A page that needs a role the config doesn't name
+  stops and says which.
+- `targets.<target>.storybook.colorGlobal`: the Storybook global that sets the color mode, for `check:a11y` and the
+  framed story's page (`site/render/frame.ts`); `theme` unless it says otherwise.
+- `site.fonts.license`: the font license copied into the site's `fonts/` beside the font files.
+
+### Changed
+
+- The token reference (`tokens:site`) builds its sections from the config's collections (their type, shape, modes,
+  aliases and Figma scopes) instead of Sterling's group names, and takes every section's menu label, heading and
+  paragraph from `site.tokenSite`: `sections` is now a list of sections with their words. It works on Tinplate.
+- The page shell's footer words (the repository link's label and the lines after the links) come from the page list
+  (`site.pages`: `footer`); the token reference reads the same list. The footer leaves out the link to the releases
+  when a page gives no address for it (the token reference's comes from the export's `links.releases`).
+- The color switch sets the attribute `css` gives the color collection's modes (Tinplate's `data-mode`) instead of
+  `data-theme`. `check:site`, `check:a11y` and the framed story's page read that attribute and its values, and
+  emulate each mode's color scheme from its media query.
+- `site.fonts.from` is the folder that holds the font files (it was the package folder above a fixed subfolder), and
+  `site.fonts` is optional.
+- `tsEntry` (excerpts) also matches an entry with an unquoted key (`Button: {`).
+- Tinplate's `run/expected.tsv`: `tokens:site`, `site` and `check:site` now exit 0. The README's quick start and
+  limits say so.
+
 ## [0.1.0] - Unreleased
 
 ### Added

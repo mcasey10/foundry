@@ -123,6 +123,31 @@
         }
       }
     },
+    "roles": {
+      "description": "The token each part of a generated page is styled with, as \"<group>/<name>\" (a text style as \"<typography group>/<style>\"). The website's page shell and token reference use them; a page that needs a role the config doesn't name stops and says which.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "surface": { "$ref": "#/$defs/role" },
+        "panel": { "$ref": "#/$defs/role" },
+        "raised": { "$ref": "#/$defs/role" },
+        "hover": { "$ref": "#/$defs/role" },
+        "border": { "$ref": "#/$defs/role" },
+        "borderStrong": { "$ref": "#/$defs/role" },
+        "text": { "$ref": "#/$defs/role" },
+        "textMuted": { "$ref": "#/$defs/role" },
+        "accent": { "$ref": "#/$defs/role" },
+        "onAccent": { "$ref": "#/$defs/role" },
+        "focus": { "$ref": "#/$defs/role" },
+        "positive": { "$ref": "#/$defs/role" },
+        "critical": { "$ref": "#/$defs/role" },
+        "radiusXs": { "$ref": "#/$defs/role" },
+        "radiusSm": { "$ref": "#/$defs/role" },
+        "radiusMd": { "$ref": "#/$defs/role" },
+        "textBody": { "$ref": "#/$defs/role" },
+        "mono": { "$ref": "#/$defs/role" }
+      }
+    },
     "site": {
       "type": "object",
       "additionalProperties": false,
@@ -135,7 +160,11 @@
           "type": "object",
           "required": ["from", "files"],
           "additionalProperties": false,
-          "properties": { "from": { "$ref": "#/$defs/path" }, "files": { "type": "object", "additionalProperties": { "$ref": "#/$defs/text" } } }
+          "properties": {
+            "from": { "$ref": "#/$defs/path" },
+            "files": { "type": "object", "additionalProperties": { "$ref": "#/$defs/text" } },
+            "license": { "$ref": "#/$defs/path" }
+          }
         },
         "nav": {
           "type": "array",
@@ -348,6 +377,7 @@
     "path": { "type": "string", "minLength": 1, "pattern": "^(?![A-Za-z]:|[\\\\/])" },
     "paths": { "type": "array", "items": { "$ref": "#/$defs/path" } },
     "names": { "type": "array", "items": { "$ref": "#/$defs/text" }, "uniqueItems": true },
+    "role": { "type": "string", "pattern": "^[^/]+/.+$" },
     "collection": {
       "type": "object",
       "required": ["group", "name", "type", "shape", "modes", "defaultMode", "published"],
@@ -454,6 +484,7 @@
           "properties": {
             "static": { "$ref": "#/$defs/path" },
             "colorCollection": { "$ref": "#/$defs/text" },
+            "colorGlobal": { "$ref": "#/$defs/text" },
             "viewport": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 1 } },
             "a11y": {
               "type": "object",

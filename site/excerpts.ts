@@ -69,11 +69,11 @@ function oneLine(lines: string[], pattern: RegExp, what: string): number {
   return found[0];
 }
 
-/** A TypeScript object entry: `"<key>": {` up to its matching brace. */
+/** A TypeScript object entry: `"<key>": {`, or `<key>: {` unquoted, up to its matching brace. */
 export function tsEntry(text: string, key: string, what: string): string {
   const lines = text.split("\n");
   const escaped = key.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-  return toClosingBrace(lines, oneLine(lines, new RegExp(`^\\s*"${escaped}": \\{`), what), what);
+  return toClosingBrace(lines, oneLine(lines, new RegExp(`^\\s*(?:"${escaped}"|${escaped}): \\{`), what), what);
 }
 
 /** A declaration (`export const TONES`) up to its matching brace. */

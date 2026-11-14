@@ -5,7 +5,9 @@
 // against axe's default rules. Rules about whole pages are off, because a story is a fragment (Sterling: region,
 // landmark-one-main, and page-has-heading-one). Docs pages aren't run; they show the same stories.
 // From foundry.config.json (targets.react.storybook): the built Storybook (static), the collection whose modes are
-// the color modes (colorCollection), the browser size (viewport), the rules turned off and the report (a11y).
+// the color modes (colorCollection), the Storybook global that sets one (colorGlobal, "theme" unless it says
+// otherwise), the browser size (viewport), the rules turned off and the report (a11y). The attribute a story's page
+// sets for a mode, its values and the color scheme that selects each come from `css` (colorModesOf).
 //
 // Usage: foundry check:a11y [part of a story id]   (needs the built Storybook: run `npm run build-storybook` first)
 // Chrome: CHROME_PATH, or the usual install location. The run writes the report (not committed).
@@ -17,7 +19,7 @@ import { extname, join, normalize } from "node:path";
 import WebSocket from "ws";
 import { startChrome } from "../../lib/chrome.mjs";
 import { reactTarget } from "./target.mjs";
-import { collectionOf, loadTokens, modesOf } from "../../tokens/load.mjs";
+import { collectionOf, colorModesOf, loadTokens } from "../../tokens/load.mjs";
 
 const { target, path, fromFolder } = reactTarget();
 if (!target.storybook) {
@@ -30,7 +32,9 @@ if (!existsSync(join(site, "index.json"))) {
   console.error(`${fromFolder(STORYBOOK.static)}/ is missing. Run \`npm run build-storybook\` first.`);
   process.exit(1);
 }
-const THEMES = modesOf(loadTokens(), collectionOf(STORYBOOK.colorCollection));
+const COLOR_MODES = colorModesOf(loadTokens(), collectionOf(STORYBOOK.colorCollection));
+const THEMES = COLOR_MODES.modes.map((m) => m.mode);
+const GLOBAL = STORYBOOK.colorGlobal ?? "theme";
 const PAGE_RULES_OFF = STORYBOOK.a11y.disabledRules;
 const [WIDTH, HEIGHT] = STORYBOOK.viewport;
 const TABS = 4;
@@ -96,10 +100,11 @@ async function openTab() {
 async function check(tab, { story, theme }) {
   // The system preference matches the theme too, so a story that follows the system (an example screen with its
   // own color-mode setting) is checked in the mode asked for, not in the browser's default Light.
-  await tab.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme.toLowerCase() }] });
-  await tab.send("Page.navigate", { url: `${origin}/iframe.html?id=${story.id}&viewMode=story&globals=theme:${theme}` });
-  // Confirm the mode: the root's data-theme if something set it, otherwise the system preference.
-  const modeCheck = `(document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"))`;
+  const { value, scheme } = COLOR_MODES.modes.find((m) => m.mode === theme);
+  await tab.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
+  await tab.send("Page.navigate", { url: `${origin}/iframe.html?id=${story.id}&viewMode=story&globals=${GLOBAL}:${theme}` });
+  // Confirm the mode: the root's attribute (data-theme) if something set it, otherwise the system preference.
+  const modeCheck = COLOR_MODES.current;
   let state = "";
   for (let waited = 0; waited < 20000 && state !== "ready" && state !== "error"; waited += 100) {
     await sleep(100);
@@ -114,7 +119,7 @@ async function check(tab, { story, theme }) {
   // Fonts, and the forced hover / focus / pressed states, settle just after the story renders.
   await tab.evaluate("document.fonts.ready.then(() => new Promise((done) => setTimeout(done, 350)))");
   const mode = await tab.evaluate(modeCheck);
-  if (mode !== theme.toLowerCase()) return { error: `rendered in ${mode}, not ${theme}: something on the page overrode the color mode` };
+  if (mode !== value) return { error: `rendered in ${mode}, not ${theme}: something on the page overrode the color mode` };
   await tab.evaluate(axeSource);
   const run = `axe.run(document.getElementById("storybook-root"), { rules: ${JSON.stringify(Object.fromEntries(PAGE_RULES_OFF.map((rule) => [rule, { enabled: false }])))} })
     .then((results) => results.violations.map((v) => ({ rule: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map((n) => ({ target: n.target.join(" "), summary: (n.failureSummary || "").split("\\n").slice(1).join(" ").trim() })) })))`;
