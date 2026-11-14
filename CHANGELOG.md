@@ -75,6 +75,14 @@ All notable changes to Foundry are recorded here. The format follows
   otherwise (0.1.0-pre.5).
 - An MCP framework test for a design system with no icons: the tools on Quill without its Icon entry, in their own
   process (`mcp/test/no-icons.ts`, `synthetic/profile-no-icons.ts`) (0.1.0-pre.5).
+- `targets.<target>.storybook.docsTitle`: the title the components' Storybook Docs pages sit under. The documentation
+  registry passes it, with `iconDocs`, to `storybookDocs` (`format/docs.ts`), which gives its `storybookDocsId`
+  (0.1.0-pre.6).
+- Optional `runPlugin` arguments for what the plugin machinery used to take from Sterling: `linkInstances` (which
+  instances hold link text: by component set, or by layers), `icons.prefix` (the icon components' name prefix), and
+  `definitions.file` and `docs.file` (named in the library checks' messages) (0.1.0-pre.6).
+- `runPlugin` checks that every page the registry builds is in `figma.pages` before it builds anything, and stops
+  with one line naming the page if one isn't (0.1.0-pre.6).
 
 ### Changed
 
@@ -151,6 +159,19 @@ All notable changes to Foundry are recorded here. The format follows
 - The fingerprint code's header (`release/figma-fingerprint.js`) says "a design system's Figma file", and
   `figma:fingerprint` writes the design system's name into it; it is a comment, so no fingerprint changes
   (0.1.0-pre.5).
+- `storybookDocsId` and `storybookDocsUrlAt` are gone from `format/docs.ts`: `storybookDocs(docsTitle, iconDocs)`
+  gives both, with the title and the icons' shared page from the target's Storybook settings instead of a fixed
+  `Components/` title and `Icon/` folder (0.1.0-pre.6).
+- Fewer of Sterling's names in the plugin machinery (0.1.0-pre.6):
+  - `color()`, `space()`, `density()` and `size()`, the stroke scale and `widthOf` find their collection by token
+    group (`tokens.collections`) instead of by Sterling's collection names.
+  - Link text in instances follows `linkInstances` instead of a fixed link component and bulk action bar; icon
+    components take `icons.prefix` instead of a fixed `Icon/`.
+  - Messages name the config's token file (`tokens.file`) and the files `definitions.file` and `docs.file` give,
+    instead of `tokens.json`, `tokens/tokens.json`, `definitions/components.ts` and `docRegistry.ts`. An alias that
+    resolves to nothing is reported as an unknown alias, not an unknown primitive.
+  - A text style's description names the token file from `tokens.file`; for a file named `tokens.json` it reads as
+    before.
 
 ### Deprecated
 

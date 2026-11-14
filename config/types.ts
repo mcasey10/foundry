@@ -263,10 +263,15 @@ export interface Target {
     a11y?: { disabledRules: string[]; report: Path };
     /** The tag of stories whose play functions check:interactions runs. */
     interactionsTag?: string;
-    /** The documentation registry (exports DOCS_TARGET, STORYBOOK_URL, storybookDocsId). */
+    /** The documentation registry (exports DOCS_TARGET, STORYBOOK_URL, storybookDocsId: see `docsTitle`). */
     docs?: Path;
     /** The name whose Docs page documents the icons. */
     iconDocs?: string;
+    /**
+     * The title every component's Docs page sits under ("Components/"). Foundry has no default: the documentation
+     * registry passes it, with `iconDocs`, to `storybookDocs` (format/docs.ts), which gives `storybookDocsId`.
+     */
+    docsTitle?: string;
   };
   /** check:css: the folder it scans, the token CSS it reads (and skips), other files it skips. */
   css?: { scan: Path; tokens: Path; skip?: Path[] };

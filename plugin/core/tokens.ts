@@ -37,7 +37,7 @@ export function typography(): TypographyTokens | undefined {
 
 /**
  * The description of a published token, from its group's "$descriptions" ("" if there is none, which
- * `npm run check:tokens` and the library checks both report).
+ * `check:tokens` and the library checks both report).
  */
 export function describeToken(group: string, name: string): string {
   const descriptions = (tokenGroup(group) as { $descriptions?: Record<string, string> }).$descriptions;

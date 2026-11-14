@@ -25,10 +25,12 @@ const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.l
  * node IDs in Figma and icon names in the definition, so only their presence is compared).
  */
 function definitionProblems(comp: ComponentNode | ComponentSetNode): string[] {
-  if (comp.name.startsWith("Icon/")) return []; // icons have no properties; their glyphs are the design system's icon table
-  const { components: COMPONENTS, variantCount } = setup().definitions;
+  const { definitions, icons } = setup();
+  // Icons have no properties; their glyphs are the design system's icon table.
+  if (icons.prefix && comp.name.startsWith(icons.prefix)) return [];
+  const { components: COMPONENTS, variantCount } = definitions;
   const def = COMPONENTS[comp.name];
-  if (!def) return [`${comp.name} has no entry in definitions/components.ts`];
+  if (!def) return [`${comp.name} has no entry in ${definitions.file ?? "the definitions table"}`];
   const problems: string[] = [];
   const built = comp.componentPropertyDefinitions;
   const builtName = (key: string) => key.split("#")[0];
@@ -95,7 +97,7 @@ export function checkLibrary(kit: Kit, componentsPage: PageNode) {
   for (const comp of components) {
     const entry = docFor(comp.name);
     if (!entry) {
-      failures.push(`${comp.name} has no entry in docRegistry.ts`);
+      failures.push(`${comp.name} has no entry in ${docs.file ?? "the documentation registry"}`);
       continue;
     }
     if (!comp.description.trim()) failures.push(`${comp.name} has no description`);
@@ -106,12 +108,12 @@ export function checkLibrary(kit: Kit, componentsPage: PageNode) {
   }
   const names = new Set(components.map((c) => c.name));
   for (const name of Object.keys(COMPONENT_DOCS)) {
-    if (!names.has(name)) failures.push(`docRegistry.ts has an entry for ${name}, but no published component has that name`);
+    if (!names.has(name)) failures.push(`${docs.file ?? "the documentation registry"} has an entry for ${name}, but no published component has that name`);
   }
   for (const comp of components) failures.push(...definitionProblems(comp));
   failures.push(...linkProblems(kit, components));
   for (const name of Object.keys(COMPONENTS)) {
-    if (!names.has(name)) failures.push(`definitions/components.ts defines ${name}, but no published component has that name`);
+    if (!names.has(name)) failures.push(`${definitions.file ?? "the definitions table"} defines ${name}, but no published component has that name`);
   }
 
   const unpublished = tokenModel.collections.filter((c) => !c.published).map((c) => c.name);
@@ -124,7 +126,7 @@ export function checkLibrary(kit: Kit, componentsPage: PageNode) {
       if (!variable.hiddenFromPublishing) failures.push(`${collection}/${variable.name} isn't hidden from publishing`);
     } else {
       published++;
-      if (!variable.description.trim()) failures.push(`${key} has no description (add it to "$descriptions" in tokens.json)`);
+      if (!variable.description.trim()) failures.push(`${key} has no description (add it to "$descriptions" in ${tokenModel.file})`);
     }
   }
 

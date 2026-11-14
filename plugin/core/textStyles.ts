@@ -2,11 +2,12 @@
 //
 // API limitation: TextStyle has no setter for OpenType features, so tabular figures
 // ("tnum") cannot be enabled on the Numeric style from a plugin. The style description
-// (from tokens.json) says how to turn it on by hand. Every property is written only when it
+// (from the token file) says how to turn it on by hand. Every property is written only when it
 // differs, so settings made by hand in Figma (like that one) survive reruns.
 
 import { typography, TextStyleToken } from "./tokens";
 import { created, updated, warn } from "./log";
+import { setup } from "./setup";
 
 export type TextStyleIndex = Map<string, TextStyle>;
 
@@ -16,6 +17,9 @@ export async function buildTextStyles(): Promise<TextStyleIndex> {
   if (!group) return index;
   const family = group.fontFamily;
   const existing = await figma.getLocalTextStylesAsync();
+  // The token file's name (`tokens.file` without its folders), named in every style's description.
+  const file = setup().tokenModel.file;
+  const fileName = file.slice(file.lastIndexOf("/") + 1);
 
   for (const [name, spec] of Object.entries<TextStyleToken>(group.styles)) {
     const fontName: FontName = { family: spec.fontFamily ?? family, style: spec.fontStyle };
@@ -45,7 +49,7 @@ export async function buildTextStyles(): Promise<TextStyleIndex> {
     const decoration = spec.textDecoration === "underline" ? "UNDERLINE" : "NONE";
     if (style.textDecoration !== decoration) style.textDecoration = decoration;
     const description =
-      `${spec.fontSize}/${spec.lineHeight} ${fontName.family} ${spec.fontStyle}${spec.textDecoration ? ", underlined" : ""}. Generated from tokens.json.` +
+      `${spec.fontSize}/${spec.lineHeight} ${fontName.family} ${spec.fontStyle}${spec.textDecoration ? ", underlined" : ""}. Generated from ${fileName}.` +
       (spec.description ? ` ${spec.description}` : "");
     if (style.description !== description) style.description = description;
     index.set(name, style);

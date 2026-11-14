@@ -502,7 +502,8 @@
             },
             "interactionsTag": { "$ref": "#/$defs/text" },
             "docs": { "$ref": "#/$defs/path" },
-            "iconDocs": { "$ref": "#/$defs/text" }
+            "iconDocs": { "$ref": "#/$defs/text" },
+            "docsTitle": { "$ref": "#/$defs/text" }
           }
         },
         "css": {

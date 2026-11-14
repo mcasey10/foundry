@@ -1,7 +1,7 @@
 // Shared node helpers. Every fill, stroke, padding, gap, and radius on generated
 // nodes goes through these so it is bound to a variable rather than hard-coded.
 
-import type { KitVariables } from "./variables";
+import { collectionName, collectionNameOf, type KitVariables } from "./variables";
 import type { TextStyleIndex } from "./textStyles";
 import { created, updated, warn } from "./log";
 import { pluginKey, setup } from "./setup";
@@ -18,10 +18,11 @@ export function v(kit: Kit, key: string): Variable {
   if (!variable) throw new Error(`Variable not found: ${key}`);
   return variable;
 }
-export const color = (kit: Kit, name: string) => v(kit, `Color/${name}`);
-export const space = (kit: Kit, name: string) => v(kit, `Spacing/${name}`);
-export const density = (kit: Kit, name: string) => v(kit, `Density/${name}`);
-export const size = (kit: Kit, name: string) => v(kit, `Size/${name}`);
+// A variable of the collection with that token group (the config's `tokens.collections`): color, spacing, density, size.
+export const color = (kit: Kit, name: string) => v(kit, `${collectionName("color")}/${name}`);
+export const space = (kit: Kit, name: string) => v(kit, `${collectionName("spacing")}/${name}`);
+export const density = (kit: Kit, name: string) => v(kit, `${collectionName("density")}/${name}`);
+export const size = (kit: Kit, name: string) => v(kit, `${collectionName("size")}/${name}`);
 
 export type Num = number | Variable;
 
@@ -62,15 +63,21 @@ export function recolor(shape: MinimalFillsMixin & MinimalStrokesMixin, variable
   }
 }
 
-/** Stroke-width variables (Size/stroke/N) keyed by width; set once per run by useStrokeScale. */
+/** Stroke-width variables (stroke/N in the size group's collection) by width; set once per run by useStrokeScale. */
 const strokeScale = new Map<number, Variable>();
 
-/** Registers the stroke-width variables (Size/stroke/N) so bindStroke binds 1px / 2px weights to them. */
+/**
+ * Registers the stroke-width variables (stroke/N in the collection of the token group "size") so bindStroke binds
+ * 1px / 2px weights to them. Without a size group there is no stroke scale.
+ */
 export function useStrokeScale(kit: { vars: Map<string, Variable> }) {
   strokeScale.clear();
+  const size = collectionNameOf("size");
+  if (size === undefined) return;
+  const prefix = `${size}/stroke/`;
   for (const [key, v] of kit.vars) {
-    const m = /^Size\/stroke\/(\d+)$/.exec(key);
-    if (m) strokeScale.set(Number(m[1]), v);
+    const width = key.startsWith(prefix) ? key.slice(prefix.length) : "";
+    if (/^\d+$/.test(width)) strokeScale.set(Number(width), v);
   }
 }
 
@@ -239,9 +246,6 @@ export async function text(kit: Kit, chars: string, style: string, colorName = "
   return t;
 }
 
-/** The component set whose instances are links. */
-const LINK_SET = "Controls/Link";
-
 /** A link text inside an instance, with the same layer in the instance's component. */
 interface InstanceLink {
   instance: InstanceNode;
@@ -249,19 +253,27 @@ interface InstanceLink {
   source: TextNode;
 }
 
+/** The link text layer of an instance's main component, by the setup's link rules (`linkInstances`): the first match. */
+function linkLayer(main: ComponentNode): string | undefined {
+  const { sets = [], byLayers = [] } = setup().linkInstances ?? {};
+  const set = main.parent?.type === "COMPONENT_SET" ? main.parent.name : undefined;
+  const bySet = sets.find((rule) => rule.set === set);
+  if (bySet) return bySet.text;
+  const has = (layer: string) => !!main.findChild((n) => n.name === layer);
+  return byLayers.find((rule) => rule.layers.length > 0 && rule.layers.every(has))?.text;
+}
+
 /**
- * Link text inside instances on a page: the Label of every Controls/Link instance, and "Select all" in every
- * bulk action bar instance, each with the layer it comes from in the component.
+ * Link text inside instances on a page: in every instance the setup's link rules (`linkInstances`) match, the text
+ * layer they name, each with the layer it comes from in the component.
  */
 async function instanceLinks(page: PageNode): Promise<InstanceLink[]> {
   const links: InstanceLink[] = [];
   for (const instance of page.findAllWithCriteria({ types: ["INSTANCE"] })) {
     const main = await instance.getMainComponentAsync();
     if (!main) continue;
-    const isLink = main.parent?.type === "COMPONENT_SET" && main.parent.name === LINK_SET;
-    const isBar = !!main.findChild((n) => n.name === "Selection") && !!main.findChild((n) => n.name === "Actions");
-    if (!isLink && !isBar) continue;
-    const layer = isLink ? "Label" : "Select all";
+    const layer = linkLayer(main);
+    if (layer === undefined) continue;
     const text = instance.findOne((n) => n.type === "TEXT" && n.name === layer) as TextNode | null;
     const source = main.findOne((n) => n.type === "TEXT" && n.name === layer) as TextNode | null;
     if (text && source) links.push({ instance, text, source });
@@ -439,7 +451,11 @@ export function setDescription(node: ComponentNode | ComponentSetNode, text: str
   if (node.description !== text) node.description = text;
 }
 
-/** A width bound to the Size scale when a matching step exists (e.g. 40 → size/40), else the literal. */
+/**
+ * A width bound to the size scale (size/N in the size group's collection) when that step exists (40 → size/40), else
+ * the literal.
+ */
 export function widthOf(kit: Kit, px: number): Num {
-  return kit.vars.get(`Size/size/${px}`) ?? px;
+  const size = collectionNameOf("size");
+  return (size === undefined ? undefined : kit.vars.get(`${size}/size/${px}`)) ?? px;
 }

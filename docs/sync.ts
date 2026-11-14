@@ -69,7 +69,7 @@ function oneLine(text: string, file: string, pattern: RegExp, line: string): str
 }
 
 const TOKENS = loadTokens();
-/** Text and background pairs, each checked in every color mode (npm run contrast reports pairs × modes). */
+/** Text and background pairs, each checked in every color mode (foundry contrast reports pairs × modes). */
 const CONTRAST_PAIRS = evaluateContrast(TOKENS).length / modesOf(TOKENS, COLOR).length;
 
 /** Every count matching `pattern` (with its numbers as \d+), set to `wording`; there must be at least `least`. */

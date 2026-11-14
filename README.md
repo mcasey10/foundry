@@ -69,12 +69,16 @@ with Claude Code, under my direction. You can use it with or without one.
   - The token reference's lead names two color modes (light and dark), from the contrast collection.
   - A token reference needs a page list (`site.pages`), even for a design system with no other pages: its footer
     comes from there.
-  - The Storybook helpers expect Docs pages under a `Components/` title and one shared page for the icons;
-    `check:docs` reads `DOCS_TARGET` and `STORYBOOK_URL` from the documentation registry, and
+  - `check:docs` reads `DOCS_TARGET` and `STORYBOOK_URL` from the documentation registry, and
     `check:interactions` fails when no story has a play function.
   - A token collection has one type (color or dimension), so colors and sizes can't share a collection.
-  - The plugin machinery still carries a few of Sterling's names (a link component, the Guidelines and Patterns
-    pages).
+  - The plugin machinery's drawing helpers (`plugin/core/docBlocks.ts`, the component set frame and focus ring in
+    `plugin/core/ensure.ts`, the icon grid, `text()`'s default color) style with Sterling's token and text style
+    names, not the config's `roles`. `color()`, `space()`, `density()` and `size()` read the collections of the
+    token groups `color`, `spacing`, `density` and `size`, and the stroke and width scales are that size
+    collection's `stroke/N` and `size/N`.
+  - The documentation links expect pages named Guidelines and Patterns (the documentation format's targets) and the
+    layers a design system's pages draw for them (`Usage/…` with its `Guidance link`, and `Related/…`).
 
 ## Install
 

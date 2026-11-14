@@ -45,6 +45,17 @@ export interface LibraryChecks {
   linkPages: string[];
 }
 
+/**
+ * Instances whose text is link text: their link text follows its component (`followLinkStyles`) and is checked after a
+ * build (`linkInstanceProblems`). An instance matches the first rule that fits; `text` is its link text layer.
+ */
+export interface LinkInstanceRules {
+  /** Instances of these component sets. */
+  sets?: { set: string; text: string }[];
+  /** Instances of a component that has every one of these layers among its direct children (at least one layer). */
+  byLayers?: { layers: string[]; text: string }[];
+}
+
 export interface PluginSetup {
   designSystem: FoundryConfig["designSystem"];
   tokenModel: FoundryConfig["tokens"];
@@ -53,20 +64,31 @@ export interface PluginSetup {
   tokens: Record<string, unknown>;
   version: string;
   definitions: {
+    /** The definitions table's file (the code target's `definitions`), named in the library checks' messages. */
+    file?: string;
     components: Record<string, ComponentDef>;
     componentDef(name: string): ComponentDef;
     propertyDef(component: string, property: string): PropertyDef;
     variantCount(def: ComponentDef): number;
   };
   docs: {
+    /** The documentation registry's file (the code target's `storybook.docs`), named in the library checks' messages. */
+    file?: string;
     components: Record<string, ComponentDoc>;
     icon: IconDoc;
     docFor(name: string): ResolvedDoc | undefined;
     describe(name: string): string;
   };
-  icons: { glyphs: Record<string, string>; svgFor(body: string): string };
+  icons: {
+    glyphs: Record<string, string>;
+    svgFor(body: string): string;
+    /** The icon components' name prefix ("Icon/" names a glyph's component "Icon/<glyph>"); needed with glyphs. */
+    prefix?: string;
+  };
   pages: LibraryPage[];
   checks: LibraryChecks;
+  /** Which instances' text is link text, for `followLinkStyles` and the link check; without it, none. */
+  linkInstances?: LinkInstanceRules;
   /** Example builders by example id (`figma.examples`). */
   examples: Record<string, () => Promise<BuildResult>>;
 }

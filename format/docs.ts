@@ -35,14 +35,28 @@ export type IconDoc<Section extends string = string, Pattern extends string = st
 /** A Storybook title as it appears in a story id: lowercase, with every run of other characters as one hyphen. */
 const storyId = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-/**
- * The id of a component's Docs page in Storybook, e.g. "Controls/Icon button" → "components-controls-icon-button--docs".
- * Every icon shares the Icon page. `check:docs` fails if a published component has no such page.
- */
-export const storybookDocsId = (name: string) => `${storyId(`Components/${name.startsWith("Icon/") ? "Icon" : name}`)}--docs`;
+/** Where a design system's components have their Storybook Docs pages (from `storybookDocs`). */
+export interface StorybookDocs {
+  /** The id of a component's Docs page, e.g. "Badge" under the title "Components/" → "components-badge--docs". */
+  storybookDocsId(name: string): string;
+  /** The address of a component's Docs page in the Storybook published at `storybook`. */
+  storybookDocsUrlAt(storybook: string, name: string): string;
+}
 
-/** The address of a component's Docs page in the Storybook published at `storybook`. */
-export const storybookDocsUrlAt = (storybook: string, name: string) => `${storybook}?path=/docs/${storybookDocsId(name)}`;
+/**
+ * Docs page ids and addresses for a design system's components, from its code target's Storybook settings
+ * (`targets.<target>.storybook`): each component's page is titled `docsTitle` followed by its name. With `iconDocs`
+ * (the name whose page documents the icons), every name in the same folder shares that one page, titled by the
+ * folder: "Icon/star" puts every "Icon/…" name on the "<docsTitle>Icon" page. `check:docs` fails if a published
+ * component has no such page.
+ */
+export function storybookDocs(docsTitle: string, iconDocs?: string): StorybookDocs {
+  const slash = iconDocs ? iconDocs.lastIndexOf("/") : -1;
+  const iconFolder = slash > 0 ? iconDocs!.slice(0, slash + 1) : undefined;
+  const title = (name: string) => docsTitle + (iconFolder && name.startsWith(iconFolder) ? iconFolder.slice(0, -1) : name);
+  const storybookDocsId = (name: string) => `${storyId(title(name))}--docs`;
+  return { storybookDocsId, storybookDocsUrlAt: (storybook, name) => `${storybook}?path=/docs/${storybookDocsId(name)}` };
+}
 
 /** True if a component is published (names starting with "_" or "." are hidden from publishing). */
 export const isPublished = (name: string) => !name.startsWith("_") && !name.startsWith(".");

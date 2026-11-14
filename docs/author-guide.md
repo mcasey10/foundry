@@ -262,7 +262,7 @@ One entry per code target, by name; React is the only kind today. See [The React
 | `coded` | The coded table (exports `CODED`) |
 | `definitions`, `contract` | The definitions and contract the components follow |
 | `package` | What `package` builds: `name`, `description`, `readme`, `license`, `types`, `peerDependencies`, `dependenciesFromTarget`, `out`, `prepare` (the target's npm scripts run first), `vite`, `declarations`, `styles`, `builtCss`, and optional `fonts` (`{ css, from, license }`) |
-| `storybook` | `static` (the built Storybook), `colorCollection`, `colorGlobal` (the Storybook global that sets the color mode, `theme` unless it says otherwise), `viewport`, `a11y` (`disabledRules`, `report`), `interactionsTag`, `docs` (the documentation registry), `iconDocs` |
+| `storybook` | `static` (the built Storybook), `colorCollection`, `colorGlobal` (the Storybook global that sets the color mode, `theme` unless it says otherwise), `viewport`, `a11y` (`disabledRules`, `report`), `interactionsTag`, `docs` (the documentation registry), `iconDocs`, `docsTitle` (the title the components' Docs pages sit under, e.g. `"Components/"`; the registry passes it to `storybookDocs`) |
 | `css` | `{ scan, tokens, skip }`: what `check:css` scans, the token CSS it reads, and files it skips |
 | `examples` | `{ folder, allowImports, allowClassPrefixes }`: what `check:examples` allows |
 
@@ -414,8 +414,10 @@ mapping ([`targets/react/mapping.ts`](../targets/react/mapping.ts)) turns these 
 **The documentation registry** (format: [`format/docs.ts`](../format/docs.ts)) gives each component a
 `description` (exactly one sentence), `details`, `use` and `dont`, and `related` guidance (a guideline section, a
 pattern, or a URL). It also exports where documentation links point (`DOCS_TARGET`), the Storybook address, and
-`storybookDocsId`. Every published component needs an entry. Descriptions are for people: no check or build reads
-meaning from them.
+`storybookDocsId`, the id of a component's Docs page. To make it, pass the target's `storybook.docsTitle` and
+`iconDocs` to `storybookDocs` (`format/docs.ts`): each component's page is titled `docsTitle` and its name, and every
+name in `iconDocs`'s folder shares that one page. Foundry has no default title. Every published component needs an
+entry. Descriptions are for people: no check or build reads meaning from them.
 
 **Guidelines and patterns** (format: [`format/guidelines.ts`](../format/guidelines.ts)): each section's summary,
 rules and do / don't pairs; each pattern's summary, when to use it, and numbered steps.
@@ -616,10 +618,23 @@ entry, `src/main.ts`, calls Foundry's `runPlugin` with:
 - the builders of its library pages, in order, and of its examples;
 - its own rows of the library checks.
 
-Tinplate's [`plugin/src/main.ts`](../examples/tinplate/plugin/src/main.ts) shows every argument. Its one page
-builder is a stand-in: drawing components and pages is the design system's own code, using Foundry's helpers
+Tinplate's [`plugin/src/main.ts`](../examples/tinplate/plugin/src/main.ts) shows every required argument. Its one
+page builder is a stand-in: drawing components and pages is the design system's own code, using Foundry's helpers
 (`plugin/core/helpers.ts`, `plugin/core/ensure.ts`, `plugin/core/docBlocks.ts`). Foundry builds the variables
-from `tokens.collections` and the text styles from `tokens.typography`.
+from `tokens.collections` and the text styles from `tokens.typography`. The helpers `color()`, `space()`,
+`density()` and `size()` find a variable in the collection of the token group `color`, `spacing`, `density` or
+`size`.
+
+Optional arguments (Tinplate leaves them out):
+
+| Argument | What it gives |
+|---|---|
+| `definitions.file`, `docs.file` | The definitions table's and the documentation registry's files, as the target names them (`definitions`, `storybook.docs`). The library checks' messages name them; without them they say "the definitions table" and "the documentation registry" |
+| `icons.prefix` | The icon components' name prefix: a glyph `star` becomes the component `Icon/star` with `"Icon/"`. Needed when there are glyphs; the library checks skip the components it names |
+| `linkInstances` | Which instances hold link text, for `followLinkStyles` and the check after a build that link text in instances follows its component: `sets` (instances of a component set, `{ set, text }`) and `byLayers` (instances of a component with all of these layers among its direct children, `{ layers, text }`); `text` is the link text layer. The first rule that fits wins. Without it, no instance's text is a link |
+
+Before anything is built, `runPlugin` checks that every page the registry builds (`pages`) is one of
+`figma.pages`. If one isn't, the run stops at once and the notification says which page.
 
 The manifest is yours: give the plugin its own name and id (`check:plugin` compares them with `figma.plugin`) and
 no network access (`"networkAccess": { "allowedDomains": ["none"] }`).

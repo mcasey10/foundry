@@ -1,9 +1,10 @@
-// Icon components ("Icon/<name>"), drawn on a 16px grid as original, simple outline glyphs.
+// Icon components (the icon prefix, icons.prefix, then the glyph's name), drawn on a 16px grid as original, simple
+// outline glyphs.
 // Every drawn layer is named "Glyph" so parent components can recolor it (tintIcon) and
 // overrides carry over when an icon is swapped. Glyph layers scale with the instance.
 // Glyphs are only redrawn when their SVG source changes, keeping node IDs stable.
 
-// The glyphs (name → SVG body), the SVG wrapper and the descriptions are the design system's (runPlugin).
+// The glyphs (name → SVG body), the SVG wrapper, the prefix and the descriptions are the design system's (runPlugin).
 
 import { Kit, color, space, recolor, pluginKey, setDescription } from "../core/helpers";
 import { ensureFrame, ensureText, findComponent } from "../core/ensure";
@@ -31,20 +32,23 @@ export async function buildIcons(kit: Kit, page: PageNode, grid: FrameNode): Pro
   const index: IconIndex = new Map();
   const ink = color(kit, "text/primary");
   const { icons, docs } = setup();
+  const glyphs = Object.entries(icons.glyphs);
+  if (glyphs.length && !icons.prefix) throw new Error("icons.prefix is missing: the icon components need a name prefix");
   let i = 0;
-  for (const [name, body] of Object.entries(icons.glyphs)) {
+  for (const [name, body] of glyphs) {
+    const icon = `${icons.prefix}${name}`;
     const svg = icons.svgFor(body);
     const cell = ensureFrame(grid, `Cell/${name}`, { gap: space(kit, "space/8"), align: "CENTER" }, i++);
-    let comp = findComponent(page, `Icon/${name}`);
+    let comp = findComponent(page, icon);
     if (!comp) {
       comp = figma.createComponent();
-      comp.name = `Icon/${name}`;
+      comp.name = icon;
       cell.insertChild(0, comp);
-      created(`Component Icon/${name}`);
+      created(`Component ${icon}`);
     } else {
-      updated(`Component Icon/${name}`);
+      updated(`Component ${icon}`);
     }
-    const description = docs.describe(`Icon/${name}`);
+    const description = docs.describe(icon);
     if (comp.getPluginData(pluginKey()) !== "generated") comp.setPluginData(pluginKey(), "generated");
     if (comp.width !== 16 || comp.height !== 16) comp.resizeWithoutConstraints(16, 16);
     if (!Array.isArray(comp.fills) || comp.fills.length) comp.fills = [];

@@ -30,8 +30,15 @@ export interface CollectionContext {
 /** The collections, in build order. */
 export const collections = (): Collection[] => setup().tokenModel.collections;
 
-/** A collection's Figma name, by its token group. */
-const collectionName = (group: string) => collections().find((c) => c.group === group)!.name;
+/** A collection's Figma name, by its token group, or undefined if no collection has that group. */
+export const collectionNameOf = (group: string): string | undefined => collections().find((c) => c.group === group)?.name;
+
+/** A collection's Figma name, by its token group; stops the build if no collection in `tokens.collections` has it. */
+export function collectionName(group: string): string {
+  const name = collectionNameOf(group);
+  if (name === undefined) throw new Error(`No collection in tokens.collections has the token group "${group}"`);
+  return name;
+}
 
 /** A collection's modes: the group's `$modes`, or the fixed list. */
 const modesOf = (c: Collection): string[] =>
@@ -61,11 +68,11 @@ async function getCollection(name: string, modeNames: string[]): Promise<Collect
       modeIds.set(modeName, collection.addMode(modeName));
     } catch (e) {
       // Plans with a per-collection mode limit throw here. Keep going with the modes we have;
-      // the remaining values stay in tokens.json.
+      // the remaining values stay in the token file.
       warn(
         `Could not add mode "${modeName}" to ${name} (${(e as Error).message}). ` +
           `Your Figma plan may limit modes per collection. Only these modes were created: ` +
-          `${[...modeIds.keys()].join(", ")}. Values for "${modeName}" remain in tokens/tokens.json.`
+          `${[...modeIds.keys()].join(", ")}. Values for "${modeName}" remain in ${setup().tokenModel.file}.`
       );
     }
   });
@@ -97,7 +104,7 @@ function upsertVariable(
     updated(`Variable ${ctx.collection.name}/${name}`);
   }
   variable.scopes = scopes;
-  // Published variables carry a description from tokens.json; written only when it differs.
+  // Published variables carry a description from the token file; written only when it differs.
   if (description !== undefined && variable.description !== description) variable.description = description;
   return variable;
 }
@@ -111,7 +118,7 @@ function scopesFor(c: Collection, name: string): VariableScope[] {
 function warnUnknownVariables(ctx: CollectionContext, expected: Set<string>) {
   for (const name of ctx.byName.keys()) {
     if (!expected.has(name)) {
-      warn(`${ctx.collection.name}/${name} is not in tokens.json. It was kept; delete it manually if unused.`);
+      warn(`${ctx.collection.name}/${name} is not in ${setup().tokenModel.file}. It was kept; delete it manually if unused.`);
     }
   }
 }
@@ -171,7 +178,7 @@ async function buildCollection(c: Collection, index: VariableIndex): Promise<Col
       } else if (target) {
         const aliased = aliasedVariable(index, c, target);
         if (!aliased) {
-          warn(`${c.name}/${name} (${modeName}) aliases unknown primitive ${target}; skipped.`);
+          warn(`${c.name}/${name} (${modeName}): unknown alias ${target} (no ${aliasedNames(c).join(" or ")} variable has that name); skipped.`);
           continue;
         }
         v.setValueForMode(modeId, figma.variables.createVariableAlias(aliased));
