@@ -7,12 +7,12 @@
 import { createServer } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve } from "node:path";
-import { loadConfig } from "../config/load.mjs";
+import { commandLine, loadConfig } from "../config/load.mjs";
 
 const { root, config } = loadConfig();
 const site = resolve(root, config.site.out);
 if (!existsSync(join(site, "index.html"))) {
-  console.error(`${config.site.out}/ is missing. Run \`npm run site\` first.`);
+  console.error(`${config.site.out}/ is missing. Run \`${commandLine(config, "site")}\` first.`);
   process.exit(1);
 }
 const port = Number(process.argv[2] ?? 6008);

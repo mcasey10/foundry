@@ -150,8 +150,6 @@ export interface FoundryConfig {
        * lists, both stay outside the repository.
        */
       paths?: {
-        /** @deprecated No longer read (since 0.1.0-pre.2); the schema still accepts it so a config that has it loads. */
-        allowedIn?: Path[];
         notChecked?: Path[];
         allowedFolders?: { argument?: string; environment?: string };
         userName?: { argument?: string; environment?: string };
@@ -160,10 +158,18 @@ export interface FoundryConfig {
     /** The Figma plugin's committed manifest, which `check:plugin` compares with `figma.plugin`. */
     plugin?: { manifest: Path };
   };
+  /**
+   * How the design system runs a command its messages name: a Foundry command ("export:ai") or the target's
+   * Storybook build ("build-storybook"), mapped to the line a person types ("npm run export:ai"). Without an entry a
+   * Foundry command is named "foundry <command>" (commandLine in load.mjs).
+   */
+  commands?: Record<string, string>;
   diagrams?: {
     themed?: Path;
     theme?: Record<string, string>;
     stampLabel?: string;
+    /** The command each rendered diagram's stamp names ("… by foundry diagrams."): "foundry diagrams" unless it says otherwise. */
+    stampCommand?: string;
     mermaidCli?: string;
     font?: string;
     plain?: { config: Path; css: Path };

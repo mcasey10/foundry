@@ -12,15 +12,6 @@ const content: AiContent = {
     components: COMPONENTS,
     contract: CONTRACT,
     docFor,
-    iconDoc: {
-      description: (name: string) => `The ${name} icon.`,
-      details: "Tinplate has no icons yet.",
-      use: "never: Tinplate has no icons",
-      dont: "always",
-      related: [],
-      docs: { url: WEBSITE_URL, label: "Tinplate" },
-    },
-    icons: {},
     guidelines: GUIDELINES,
     patterns: PATTERNS,
     sentence,
@@ -30,7 +21,6 @@ const content: AiContent = {
   urls: { export: AI_FILES_URL, figmaFile: FIGMA_COMMUNITY_URL, raw: RAW_URL },
   componentsDescription: "Tinplate's components: guidance, Figma properties and React props.",
   guidelinesDescription: "Tinplate's guidance and patterns.",
-  icon: { component: "Icon", source: "react/src/Icon.tsx", note: "Tinplate has no icons." },
   dtcg: {
     description: ({ defaultModes }) =>
       `Tinplate's tokens. Default modes: ${Object.entries(defaultModes).map(([g, m]) => `${g} ${m}`).join(", ")}.`,

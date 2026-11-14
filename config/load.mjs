@@ -104,3 +104,12 @@ export function loadConfig(options = {}) {
 
 /** A path from the config, as an absolute path. */
 export const fromRoot = (root, path) => resolve(root, path);
+
+/**
+ * How a message names a command: the line the design system gives for it (`commands` in foundry.config.json, e.g.
+ * "export:ai" → "npm run export:ai"), else `fallback`: "foundry <name>" for a Foundry command, or what a step that
+ * isn't Foundry's is called without an entry (the target's Storybook build: "storybook build").
+ */
+export function commandLine(config, name, fallback = `foundry ${name}`) {
+  return config?.commands?.[name] ?? fallback;
+}

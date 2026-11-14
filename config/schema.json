@@ -290,7 +290,6 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "allowedIn": { "$ref": "#/$defs/paths", "deprecated": true, "description": "No longer read (since 0.1.0-pre.2): accepted so a config that has it still loads. Remove it." },
                 "notChecked": { "$ref": "#/$defs/paths" },
                 "allowedFolders": { "$ref": "#/$defs/listSource" },
                 "userName": { "$ref": "#/$defs/listSource" }
@@ -306,6 +305,11 @@
         }
       }
     },
+    "commands": {
+      "type": "object",
+      "description": "How the design system runs a command its messages name: a Foundry command (\"export:ai\") or the target's Storybook build (\"build-storybook\"), mapped to the line a person types (\"npm run export:ai\"). Without an entry a Foundry command is named \"foundry <command>\".",
+      "additionalProperties": { "$ref": "#/$defs/text" }
+    },
     "diagrams": {
       "type": "object",
       "additionalProperties": false,
@@ -313,6 +317,7 @@
         "themed": { "$ref": "#/$defs/path" },
         "theme": { "type": "object", "additionalProperties": { "$ref": "#/$defs/text" } },
         "stampLabel": { "$ref": "#/$defs/text" },
+        "stampCommand": { "$ref": "#/$defs/text", "description": "The command each rendered diagram's stamp names (\"… by foundry diagrams.\"): \"foundry diagrams\" unless it says otherwise." },
         "mermaidCli": { "$ref": "#/$defs/text" },
         "font": { "$ref": "#/$defs/text" },
         "plain": {

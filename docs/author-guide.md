@@ -128,7 +128,8 @@ source folder: a bare `site/` line would also hide `content/site/`; write `/site
 the same shape for TypeScript. Every command validates the config first and stops, before writing anything, on
 any problem. Paths are relative to the folder that holds the config. A command whose optional section is missing
 says which in one line. Run `foundry check:config` after editing it. Tinplate's
-[config](../examples/tinplate/foundry.config.json) uses every section.
+[config](../examples/tinplate/foundry.config.json) uses every section but `commands`: it runs Foundry's commands by
+name.
 
 Point the config at the schema so your editor checks it as you type:
 `"$schema": "node_modules/@mcasey10/foundry/config/schema.json"`.
@@ -271,10 +272,28 @@ One entry per code target, by name; React is the only kind today. See [The React
 |---|---|
 | `on` | A list of the checks the design system runs. Foundry 0.1.0 doesn't read it |
 | `terms.banned`, `terms.restricted` | Where each list comes from: an `argument` (`--banned`) and an `environment` variable (`TINPLATE_BANNED_TERMS`); `restricted.allowedIn` names the files a restricted term may appear in |
-| `terms.paths` | `allowedFolders` and `userName`, each from an argument or environment variable; `notChecked`, folders `check:paths` skips. (`allowedIn` is no longer read) |
+| `terms.paths` | `allowedFolders` and `userName`, each from an argument or environment variable; `notChecked`, folders `check:paths` skips. (`paths.allowedIn` is gone since 0.1.0-pre.5: a config that still has it fails `check:config`; remove it) |
 | `plugin.manifest` | The committed plugin manifest `check:plugin` reads |
 
 The lists themselves never go in the repository: see [The checks](#the-checks).
+
+### `commands` (how messages name commands)
+
+How your design system runs the commands Foundry's messages name, when that isn't `foundry <command>`. A message
+that tells you what to run ("ai/components.json is out of date: run … and commit the result") names a Foundry
+command as `foundry export:ai` unless this map gives another line for it. A design system that runs Foundry through
+npm scripts maps each command to its script:
+
+```json
+"commands": { "export:ai": "npm run export:ai", "diagrams": "npm run diagrams", "build-storybook": "npm run build-storybook" }
+```
+
+A key is a Foundry command, or `build-storybook`, the target's Storybook build (Foundry has no command for it:
+without an entry it's named `storybook build`). `check:config` fails on any other key. Each line is used as it is,
+with no arguments added, so give the whole line, as it's typed where the message appears: `check:css` says what to
+run in the target's folder to write its token CSS (`foundry tokens:css <css.tokens>` without an entry), and the
+MCP exchange says what to run in `mcp.folder`. The map changes only messages; the stamp in each rendered diagram
+takes its command from `diagrams.stampCommand`.
 
 ### `diagrams`
 
@@ -283,6 +302,7 @@ The lists themselves never go in the repository: see [The checks](#the-checks).
 | `themed` | The folder of diagrams rendered once per color mode, in your token colors |
 | `theme` | Mermaid's theme variables, each mapped to a color token: `"text": "ink"` |
 | `stampLabel` | The name in each SVG's stamp |
+| `stampCommand` | The command each SVG's stamp names ("… by foundry diagrams."): `foundry diagrams` unless it says otherwise. Changing it changes every stamp, so re-render after |
 | `mermaidCli` | The pinned Mermaid CLI, run through npx: `"@mermaid-js/mermaid-cli@12.0.0"` |
 | `font` | The diagrams' font |
 | `plain` | `{ config, css }`: Mermaid's config and CSS for diagrams that aren't themed |
@@ -410,12 +430,18 @@ format, whether or not the module declares its type.
 
 | Config field | Format | What it holds |
 |---|---|---|
-| `ai.content` | `AiContent` ([`format/ai.ts`](../format/ai.ts)) | The sources the export is built from (definitions, contract, documentation, guidance, icons), the addresses it links, and every description, note and llms.txt section |
+| `ai.content` | `AiContent` ([`format/ai.ts`](../format/ai.ts)) | The sources the export is built from (definitions, contract, documentation, guidance, and the icons, if there are any), the addresses it links, and every description, note and llms.txt section |
 | `mcp.profile` | `McpProfile` ([`format/mcp.ts`](../format/mcp.ts)) | The instructions a client gets on connecting, each tool's title, description and argument descriptions, the `--version` label, and reply texts |
 | `docs.sync` | `DocsFile[]` ([`docs/types.ts`](types.ts)) | For each document, its rules: `block` (replace what's between `<!-- generated: name -->` and `<!-- /generated: name -->`), `every` (replace every match, with a minimum count), `line` (replace the one matching line). Each rule gets the version, the counts and the addresses |
 | `site.pages` | `PageList` ([`site/types.ts`](../site/types.ts)) | Your pages, in order: each with an `id`, an `out` file and a `build(ctx)`, optionally `copies` and `excerpts`; and the `footer` every page shows (the label of the link to the repository, and the lines after it) |
 | `site.tokenSite` | `TokenSiteCopy` ([`site/types.ts`](../site/types.ts)) | The token reference's title, lead, type samples, and its sections in order, each with its menu label, heading and paragraph |
 | `release.replay.content` | `ReplayContent` ([`format/replay.ts`](../format/replay.ts)) | The replay record's `about` and the prompt it links |
+
+**Icons are optional.** A design system with icons hands the export `sources.icons`, the documentation they share
+(`sources.iconDoc`) and their React component (`icon`); the export gives them one shared Icon entry, and the MCP server
+an icons' category (the profile's `categories.last`) and the replies `messages.iconCount` and `messages.iconSnippet`.
+Without icons, leave all of these out: the export has no Icon entry, and the server no icons' category and no icon in
+any reply. Tinplate has none.
 
 Two more formats are for words shown on pages and in documents: setup instructions
 ([`format/setup.ts`](../format/setup.ts): Where, You need, Do, Scope, It worked if, Next, If it didn't) and an
@@ -456,7 +482,8 @@ other one, `type` the font family, `contrast` the counts.
 ## Commands
 
 Run each from anywhere inside the design system. Most read the config and the files it names; "writes" lists what
-each changes. Commands marked *Chrome* open headless Chrome (set `CHROME_PATH` if it isn't found).
+each changes. Commands marked *Chrome* open headless Chrome (set `CHROME_PATH` if it isn't found). A message that
+says what to run names a command as `foundry <command>`, or as [`commands`](#commands-how-messages-name-commands) gives it.
 
 ### Config
 

@@ -23,7 +23,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import PROFILE from "@foundry-mcp/profile";
 import { loadConfig } from "../../config/load.mjs";
 import type { FoundryConfig } from "../../config/types";
-import { COMPONENTS, ICONS, INDEX, PATTERNS, SECTIONS } from "../src/data";
+import { COMPONENTS, ICON_NAMES, INDEX, PATTERNS, SECTIONS } from "../src/data";
 import { INSTRUCTIONS, createServer } from "../src/server";
 import { TOOL_NAMES } from "../src/tool-names";
 import { CATEGORIES, COLLECTIONS, TOOLS, getComponent, getGuideline, getPattern, listComponents, getTokens, search, type Result } from "../src/tools";
@@ -117,7 +117,7 @@ test("the bundle's own account of itself is the fixture's: the Node modules it i
 
 test("the counts, categories, collections and package are the fixture's", async () => {
   assert.equal(COMPONENTS.length, F.counts.components);
-  assert.equal(ICONS.names.length, F.counts.icons);
+  assert.equal(ICON_NAMES.length, F.counts.icons);
   assert.equal(SECTIONS.length, F.counts.sections);
   assert.equal(PATTERNS.length, F.counts.patterns);
   assert.deepEqual(CATEGORIES, F.categories);
@@ -165,7 +165,7 @@ test("every name in every accepted form: components, icons, sections, patterns",
     }
   }
   if (L.everyIconForm) {
-    for (const full of ICONS.names) {
+    for (const full of ICON_NAMES) {
       const icon = full.slice(full.indexOf("/") + 1);
       const fill = (pattern: string) => pattern.replace("{full}", full).replace("{icon}", icon).replace("{Capital}", icon[0].toUpperCase() + icon.slice(1)).replace("{UPPER}", icon.toUpperCase());
       for (const form of L.everyIconForm.forms.map(fill)) {

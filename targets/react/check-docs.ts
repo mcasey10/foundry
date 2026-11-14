@@ -3,15 +3,16 @@
 // targets.react.storybook.docs in foundry.config.json). The components are the target's definitions; the icons
 // share one page (storybook.iconDocs). Exits 1 if a page is missing.
 //
-// Usage: foundry check:docs   (needs the built Storybook: run `npm run build-storybook` first)
+// Usage: foundry check:docs   (needs the built Storybook: run the target's Storybook build first)
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ComponentDef } from "../../format/components";
 import { reactTarget } from "./target.mjs";
+import { commandLine } from "../../config/load.mjs";
 
-const { target, path, fromFolder } = reactTarget();
+const { config, target, path, fromFolder } = reactTarget();
 if (!target.storybook) {
   console.error("foundry.config.json has no targets.react.storybook: there is no Storybook to check.");
   process.exit(1);
@@ -26,7 +27,7 @@ const { DOCS_TARGET, STORYBOOK_URL, storybookDocsId } = (await importFrom(target
 
 const index = join(path(target.storybook.static), "index.json");
 if (!existsSync(index)) {
-  console.error(`${fromFolder(target.storybook.static)}/ is missing. Run \`npm run build-storybook\` first.`);
+  console.error(`${fromFolder(target.storybook.static)}/ is missing. Run \`${commandLine(config, "build-storybook", "storybook build")}\` first.`);
   process.exit(1);
 }
 const pages = new Set(Object.values(JSON.parse(readFileSync(index, "utf8")).entries as Record<string, { id: string; type: string }>).filter((entry) => entry.type === "docs").map((entry) => entry.id));

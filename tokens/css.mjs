@@ -1,6 +1,6 @@
 // Token CSS: turns the token file into CSS custom properties and text style classes, all with the code prefix
 // (--stl-space-8, .stl-text-body). One generator, so the token site and the coded layer use the same file:
-// `npm run tokens:css` writes dist/tokens.css, and `npm run tokens:site` inlines the same text.
+// `foundry tokens:css` writes dist/tokens.css, and `foundry tokens:site` inlines the same text.
 // What goes where comes from foundry.config.json: `css.header` (the first line, verbatim), `css.rootOrder` (the
 // groups inside :root), each group's CSS name and comment (`css.groups`), how each non-default mode is selected,
 // and the text style names and font fallbacks.

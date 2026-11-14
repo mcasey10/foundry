@@ -1,4 +1,4 @@
-// A diagram drawn once per color mode (npm run diagrams: the first mode's file is <name>.svg, each other mode's
+// A diagram drawn once per color mode (foundry diagrams: the first mode's file is <name>.svg, each other mode's
 // <name>.<mode>.svg). A page shows every file, each with the class for-<mode>, and DIAGRAM_CSS shows the one for the
 // page's color mode.
 

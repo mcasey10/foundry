@@ -8,7 +8,7 @@
 //   ai/guidelines.json    The Guidelines sections and the Patterns
 // Every setting comes from foundry.config.json (`ai`, `tokens`, `css`, `targets`, `release`); every sentence from the
 // design system's content module (`ai.content`; Sterling: content/ai.ts). This file writes none of its own.
-// `npm run export:ai` writes the files; `npm run check:ai` fails if they differ from what the sources give.
+// `foundry export:ai` writes the files; `foundry check:ai` fails if they differ from what the sources give.
 // The output has no clock time in it and a fixed key order, so it regenerates byte for byte.
 
 import { readFileSync } from "node:fs";
@@ -31,7 +31,7 @@ const importFrom = async (file: string) => import(pathToFileURL(resolve(root, fi
 
 /** The design system's words and definitions (ai.content). */
 export const CONTENT: AiContent = (await importFrom(config.ai!.content!)).default;
-const { components: COMPONENTS, contract: CONTRACT, docFor, iconDoc: ICON_DOC, icons: ICONS, guidelines: GUIDELINES, patterns: PATTERNS, sentence, storybookDocsUrl } = CONTENT.sources;
+const { components: COMPONENTS, contract: CONTRACT, docFor, iconDoc: ICON_DOC, icons: ICONS = {}, guidelines: GUIDELINES, patterns: PATTERNS, sentence, storybookDocsUrl } = CONTENT.sources;
 /** The code target that gets a block in components.json (ai.codeTargets; React in phase 1). */
 const TARGET = config.targets![config.ai!.codeTargets![0]];
 /** Stops the command with one line: something the export needs is missing. */
@@ -194,11 +194,14 @@ function buildComponents() {
     };
   });
   const iconNames = Object.keys(ICONS);
+  if (!iconNames.length) return { description: CONTENT.componentsDescription, components };
   const icon = CONTENT.icon;
+  if (!ICON_DOC || !icon) missing("the AI content has icons but no iconDoc or icon (sources.iconDoc and icon say what the shared Icon entry holds)");
   return {
     description: CONTENT.componentsDescription,
     components,
-    // The icons share one entry: one Figma component each (Icon/<name>), one React component for all.
+    // The icons share one entry: one Figma component each (Icon/<name>), one React component for all. A design system
+    // with no icons has no such entry.
     icons: {
       id: "icon",
       name: "Icon/*",
@@ -228,7 +231,7 @@ function buildComponents() {
 
 /**
  * The date of a version's release, from its changelog heading ("## [1.2.0] - 2026-10-20"). Until the date is
- * chosen the heading carries the placeholder (release.placeholder), copied as is; `npm run check:release-date`
+ * chosen the heading carries the placeholder (release.placeholder), copied as is; `foundry check:release-date`
  * fails while it is anywhere, so nothing is pushed with it.
  */
 /** Written in place of the release date until it is chosen (release.placeholder; RELEASE-DATE when it names none). */
@@ -284,7 +287,7 @@ export function buildExport(): Record<string, string> {
   const files: Record<string, string> = {
     "index.json": json(buildIndex(version, {
       components: components.components.length,
-      icons: components.icons.names.length,
+      icons: components.icons?.names.length ?? 0,
       sections: guidelines.sections.length,
       patterns: guidelines.patterns.length,
     })),

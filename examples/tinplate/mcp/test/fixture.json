@@ -12,7 +12,7 @@
     "packages": ["@modelcontextprotocol/sdk", "ajv", "ajv-formats", "fast-deep-equal", "fast-uri", "json-schema-traverse", "zod", "zod-to-json-schema"]
   },
   "counts": { "components": 2, "icons": 0, "sections": 1, "patterns": 1 },
-  "categories": ["Button", "Badge", "Icon"],
+  "categories": ["Button", "Badge"],
   "collections": ["theme", "space"],
   "package": {
     "name": "tinplate-react",

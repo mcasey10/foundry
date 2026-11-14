@@ -9,9 +9,8 @@
 //     comes from the argument foundry.config.json names, else its environment variable (checks.terms.paths
 //     .allowedFolders); one folder per line;
 //   • a user folder written as a placeholder: an ellipsis, "...", <you>, <name>, name, or you.
-// Folders the config marks notChecked are skipped. (checks.terms.paths.allowedIn, a list of files allowed to hold
-// paths, is no longer read: the rules above allow every path such a file held. The schema still accepts it, so a
-// config that has it loads; remove it.)
+// Folders the config marks notChecked are skipped. (There is no list of files allowed to hold paths: the rules above
+// allow every path such a file held. checks.terms.paths.allowedIn is gone from the config since 0.1.0-pre.5.)
 // Any other user folder is reported whether or not a user name is given. The user name comes from the argument or
 // environment variable the config names (checks.terms.paths.userName); without one it isn't looked for, and the
 // summary says so. A path is never printed: a finding names the file, the line, and what was found.

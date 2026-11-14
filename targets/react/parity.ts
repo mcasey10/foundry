@@ -81,7 +81,7 @@ export function parityProblems(name: string, def: ComponentDef, coded: CodedComp
           if (part === REST || part in CSS_STATES) continue;
           if (coded.stateProps?.[part]) { expected.add(coded.stateProps[part]); continue; }
           if (part === DISABLED) expected.add(DISABLED);
-          else problems.push(`${name}: State "${value}" has no mapping for "${part}" (add it to stateProps)`);
+          else problems.push(`${name}: State "${value}" has no mapping for "${part}" (add it to the contract's stateInputs)`);
         }
       }
       continue;
@@ -100,7 +100,7 @@ export function parityProblems(name: string, def: ComponentDef, coded: CodedComp
   }
   for (const prop of coded.props) {
     if (!expected.has(prop) && !(prop in (coded.codeOnly ?? {}))) {
-      problems.push(`${name}: prop ${prop} isn't in the definition (add it there, or to codeOnly with a reason)`);
+      problems.push(`${name}: prop ${prop} isn't in the definition (add it there, or to the contract's members with a note)`);
     }
   }
   if (coded.props.includes("state")) problems.push(`${name}: code has no state prop; states come from CSS and boolean props`);

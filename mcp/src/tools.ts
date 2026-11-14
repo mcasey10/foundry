@@ -5,7 +5,7 @@
 
 import { z } from "zod";
 import PROFILE from "@foundry-mcp/profile";
-import { CODE_BLOCK, COMPONENTS, EXTENSION, ICONS, INDEX, PATTERNS, PREFIX, SECTIONS, TOKENS, type ComponentEntry, type TokenNode } from "./data";
+import { CODE_BLOCK, COMPONENTS, EXTENSION, ICONS, ICON_NAMES, INDEX, PATTERNS, PREFIX, SECTIONS, TOKENS, type ComponentEntry, type IconEntry, type TokenNode } from "./data";
 import { closest, indexBy, norm, type Candidate } from "./lookup";
 import { TOOL_NAMES, type ToolName } from "./tool-names";
 
@@ -22,58 +22,67 @@ const list = (names: string[]) => names.join(", ");
 // ---------------------------------------------------------------- components
 
 const categoryOf = (name: string) => name.split("/")[0];
-const { first: FIRST, last: ICON_CATEGORY } = PROFILE.categories;
-/** The component folders, alphabetically after the profile's first, with the icons' category last. */
-export const CATEGORIES = [...[...new Set(COMPONENTS.map((c) => categoryOf(c.name)))].sort((a, b) => Number(b === FIRST) - Number(a === FIRST) || a.localeCompare(b)), ICON_CATEGORY];
-/** "icon": the icons' category as names are matched. */
-const ICON_KEY = norm(ICON_CATEGORY);
+const { first: FIRST } = PROFILE.categories;
+// A design system with icons has the shared Icon entry, and its profile words the icons' category and replies; one
+// without icons has neither, and no icons' category.
+if (ICONS && (!PROFILE.categories.last || !PROFILE.messages.iconCount || !PROFILE.messages.iconSnippet)) {
+  throw new Error("The export has icons, so the profile needs categories.last, messages.iconCount and messages.iconSnippet");
+}
+/** The icons' category (the profile's last), when there are icons. */
+const ICON_CATEGORY: string | undefined = ICONS ? PROFILE.categories.last : undefined;
+/** The component folders, alphabetically after the profile's first, with the icons' category last when there are icons. */
+export const CATEGORIES = [...[...new Set(COMPONENTS.map((c) => categoryOf(c.name)))].sort((a, b) => Number(b === FIRST) - Number(a === FIRST) || a.localeCompare(b)), ...(ICON_CATEGORY ? [ICON_CATEGORY] : [])];
+/** "icon": the icons' category as names are matched ("" without icons, and then never used to match). */
+const ICON_KEY = ICON_CATEGORY ? norm(ICON_CATEGORY) : "";
 const leafOf = (name: string) => name.slice(name.indexOf("/") + 1);
 /** A component's code block (mcp.codeBlock): its component name and props in the target the tools describe. */
 const codeOf = (c: ComponentEntry): ComponentEntry["react"] => (c as unknown as Record<string, ComponentEntry["react"]>)[CODE_BLOCK];
 
 const componentIndex = indexBy(COMPONENTS, (c) => [c.name, codeOf(c).component, leafOf(c.name), c.id]);
 /** "search" → "search", "chevrondown" → "chevron-down": an icon's name by its letters. */
-const iconIndex = new Map(ICONS.names.map((full) => [norm(leafOf(full)), leafOf(full)]));
+const iconIndex = new Map(ICON_NAMES.map((full) => [norm(leafOf(full)), leafOf(full)]));
 const componentCandidates: Candidate[] = [
   ...COMPONENTS.map((c) => ({ label: `${c.name} (${codeOf(c).component})`, keys: [c.name, codeOf(c).component, leafOf(c.name)] })),
-  ...ICONS.names.map((full) => ({ label: full, keys: [full, leafOf(full)] })),
+  ...ICON_NAMES.map((full) => ({ label: full, keys: [full, leafOf(full)] })),
 ];
-const iconCandidates: Candidate[] = ICONS.names.map((full) => ({ label: full, keys: [leafOf(full)] }));
+const iconCandidates: Candidate[] = ICON_NAMES.map((full) => ({ label: full, keys: [leafOf(full)] }));
 
 const summaryOf = (c: ComponentEntry) => ({ name: c.name, react: codeOf(c).component, category: categoryOf(c.name), description: c.description });
-const iconSummary = () => ({
-  name: ICONS.name,
-  react: codeOf(ICONS).component,
+const iconSummary = (icons: IconEntry) => ({
+  name: icons.name,
+  react: codeOf(icons).component,
   category: ICON_CATEGORY,
-  description: `${ICONS.names.length} icons that share one entry: ${ICONS.details}`,
-  names: ICONS.names,
+  description: `${icons.names.length} icons that share one entry: ${icons.details}`,
+  names: icons.names,
 });
 
 export function listComponents(category?: string): Result {
-  if (!category) return ok({ count: COMPONENTS.length, categories: CATEGORIES, package: INDEX.package, components: COMPONENTS.map(summaryOf), icons: iconSummary() });
+  if (!category) return ok({ count: COMPONENTS.length, categories: CATEGORIES, package: INDEX.package, components: COMPONENTS.map(summaryOf), ...(ICONS ? { icons: iconSummary(ICONS) } : {}) });
   const wanted = CATEGORIES.find((c) => norm(c) === norm(category) || norm(`${c}s`) === norm(category));
   if (!wanted) return fail(`No category named "${category}".`, [], `Categories: ${list(CATEGORIES)}.`);
-  if (wanted === ICON_CATEGORY) return ok({ count: 0, category: wanted, components: [], icons: iconSummary() });
+  if (ICONS && wanted === ICON_CATEGORY) return ok({ count: 0, category: wanted, components: [], icons: iconSummary(ICONS) });
   const components = COMPONENTS.filter((c) => categoryOf(c.name) === wanted).map(summaryOf);
   return ok({ count: components.length, category: wanted, components });
 }
 
 /** The shared Icon entry, saying which icon was asked for when one was. */
-const iconResult = (icon?: string) => ({
-  ...(icon ? { requested: { icon, figmaName: `${ICON_CATEGORY}/${icon}`, react: PROFILE.messages.iconSnippet(icon) } } : {}),
-  ...ICONS,
+const iconResult = (icons: IconEntry, icon?: string) => ({
+  ...(icon ? { requested: { icon, figmaName: `${ICON_CATEGORY}/${icon}`, react: PROFILE.messages.iconSnippet!(icon) } } : {}),
+  ...icons,
 });
 
 export function getComponent(name: string): Result {
   const key = norm(name);
   const component = componentIndex.get(key);
   if (component) return ok(component);
-  if (key === ICON_KEY || key === `${ICON_KEY}s`) return ok(iconResult());
-  // "Icon/search", "IconSearch", or the bare "search" when no component answers to it.
-  const icon = iconIndex.get(key.startsWith(ICON_KEY) ? key.slice(ICON_KEY.length) : key) ?? iconIndex.get(key);
-  if (icon) return ok(iconResult(icon));
-  if (key.startsWith(ICON_KEY) && name.includes("/")) {
-    return fail(`No icon named "${leafOf(name)}".`, suggest(leafOf(name), iconCandidates, ["icon"]), PROFILE.messages.iconCount(ICONS.names.length));
+  if (ICONS) {
+    if (key === ICON_KEY || key === `${ICON_KEY}s`) return ok(iconResult(ICONS));
+    // "Icon/search", "IconSearch", or the bare "search" when no component answers to it.
+    const icon = iconIndex.get(key.startsWith(ICON_KEY) ? key.slice(ICON_KEY.length) : key) ?? iconIndex.get(key);
+    if (icon) return ok(iconResult(ICONS, icon));
+    if (key.startsWith(ICON_KEY) && name.includes("/")) {
+      return fail(`No icon named "${leafOf(name)}".`, suggest(leafOf(name), iconCandidates, ["icon"]), PROFILE.messages.iconCount!(ICONS.names.length));
+    }
   }
   return fail(`No component named "${name}".`, suggest(name, componentCandidates, ["component", "icon"]), "Call list_components to see every component.");
 }
@@ -247,8 +256,8 @@ const DOCS: Doc[] = [
     text: [c.description, c.details, `Use when: ${c.useWhen}`, `Don't use when: ${c.dontUseWhen}`, ...codeOf(c).props.map((p) => (p.note ? `${p.name}: ${p.note}` : p.name))],
     tool: "get_component", argument: { name: c.name },
   })),
-  ...ICONS.names.map((full): Doc => ({
-    type: "icon", name: full, aliases: [leafOf(full)], text: [ICONS.details],
+  ...ICON_NAMES.map((full): Doc => ({
+    type: "icon", name: full, aliases: [leafOf(full)], text: [ICONS!.details],
     tool: "get_component", argument: { name: full },
   })),
   ...SECTIONS.map((s): Doc => ({
@@ -354,7 +363,7 @@ export interface Tool {
 }
 
 /** What a tool's wording may use. */
-const FACTS = { categories: CATEGORIES, collections: COLLECTIONS, modesOf, sections: SECTIONS, patterns: PATTERNS, iconCount: ICONS.names.length, searchLimit: SEARCH_LIMIT };
+const FACTS = { categories: CATEGORIES, collections: COLLECTIONS, modesOf, sections: SECTIONS, patterns: PATTERNS, iconCount: ICON_NAMES.length, searchLimit: SEARCH_LIMIT };
 const WORDING = PROFILE.tools(FACTS);
 /** A string argument, required or optional, described as the profile says. */
 const arg = (tool: ToolName, name: string, optional = false) => {

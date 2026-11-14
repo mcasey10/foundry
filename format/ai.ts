@@ -28,8 +28,10 @@ export interface AiContent {
     components: Record<string, ComponentDef>;
     contract: Record<string, ComponentContract>;
     docFor(name: string): ResolvedDoc | undefined;
-    iconDoc: IconDoc;
-    icons: Record<string, unknown>;
+    /** The documentation every icon shares: needed when there are icons. */
+    iconDoc?: IconDoc;
+    /** The icons, by name. Without any, the export has no Icon entry (and the MCP server no icons' category). */
+    icons?: Record<string, unknown>;
     guidelines: Guideline[];
     patterns: PatternDoc[];
     /** Turns a "use when" phrase into a sentence. */
@@ -50,8 +52,11 @@ export interface AiContent {
   /** components.json and guidelines.json: the `description` of each file. */
   componentsDescription: string;
   guidelinesDescription: string;
-  /** The shared icon entry's React component: its name, source file (from the repository root), and the note on its prop. */
-  icon: { component: string; source: string; note: string };
+  /**
+   * The shared icon entry's React component: its name, source file (from the repository root), and the note on its
+   * prop. Needed when there are icons.
+   */
+  icon?: { component: string; source: string; note: string };
   /** tokens.dtcg.json: the file's description, each group's description (a group without one uses its $notes), and the CSS note. */
   dtcg: {
     description(context: { defaultModes: Record<string, string>; extensionKey: string }): string;

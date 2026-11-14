@@ -1,8 +1,10 @@
 // Checks the machine-readable export in ai/. Exits 1 if:
-//   • a committed file differs from what the sources give now (run `npm run export:ai` and commit the result);
+//   • a committed file differs from what the sources give now (run `foundry export:ai`, or the line `commands`
+//     gives for it, and commit the result);
 //   • a published component has no entry, or its entry is incomplete (description, use / don't use, at least
 //     one related link, a React component its source file and the target's package export, a Storybook
 //     Docs page). When the design system has icons, the single Icon entry covers them and must list every one;
+//     without icons there is no Icon entry;
 //   • a related link points to a section, pattern, or component the export doesn't contain.
 //   • llms.txt, as the site build would write it from ai/index.json, doesn't link every file in ai/, links a
 //     repository document that doesn't exist, has a relative link, lacks its title and summary, or doesn't
@@ -13,7 +15,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { loadConfig } from "../config/load.mjs";
+import { commandLine, loadConfig } from "../config/load.mjs";
 import type { FoundryConfig } from "../config/types";
 import { TOOL_NAMES } from "../mcp/src/tool-names";
 import { CONTENT, FILES, PACKAGE, buildExport } from "./export";
@@ -26,7 +28,7 @@ const root: string = loaded.root;
 const config = loaded.config as FoundryConfig;
 const target = config.targets![config.ai!.codeTargets![0]];
 const dir = resolve(root, config.ai!.out);
-const { components: COMPONENTS, icons: ICONS, storybookDocsId } = CONTENT.sources;
+const { components: COMPONENTS, icons: ICONS = {}, storybookDocsId } = CONTENT.sources;
 const problems: string[] = [];
 
 // 1. The committed files are what the sources give.
@@ -34,8 +36,8 @@ const fresh = buildExport();
 let matching = 0;
 for (const file of FILES) {
   const path = join(dir, file);
-  if (!existsSync(path)) problems.push(`ai/${file} is missing: run npm run export:ai`);
-  else if (readFileSync(path, "utf8") !== fresh[file]) problems.push(`ai/${file} is out of date: run npm run export:ai and commit the result`);
+  if (!existsSync(path)) problems.push(`ai/${file} is missing: run ${commandLine(config, "export:ai")}`);
+  else if (readFileSync(path, "utf8") !== fresh[file]) problems.push(`ai/${file} is out of date: run ${commandLine(config, "export:ai")} and commit the result`);
   else matching++;
 }
 
@@ -81,10 +83,14 @@ for (const name of Object.keys(COMPONENTS)) {
   if (!entry) problems.push(`${name}: no entry in ai/components.json`);
   else entryProblems(name, entry, name);
 }
-// The shared Icon entry, when the design system has icons; its Docs page is the target's storybook.iconDocs.
-if (Object.keys(ICONS).length) entryProblems("Icon/*", data.icons, target.storybook!.iconDocs!);
-const listed = new Set<string>(data.icons.names);
-for (const icon of Object.keys(ICONS)) if (!listed.has(`Icon/${icon}`)) problems.push(`Icon/${icon}: not listed in the Icon entry`);
+// The shared Icon entry, when the design system has icons; its Docs page is the target's storybook.iconDocs. Without
+// icons there is no entry (the comparison with the sources above covers that).
+const iconCount = Object.keys(ICONS).length;
+if (iconCount) {
+  entryProblems("Icon/*", data.icons, target.storybook!.iconDocs!);
+  const listed = new Set<string>(data.icons.names);
+  for (const icon of Object.keys(ICONS)) if (!listed.has(`Icon/${icon}`)) problems.push(`Icon/${icon}: not listed in the Icon entry`);
+}
 
 // 3. llms.txt, rendered from the index exactly as the site build does.
 const index = JSON.parse(fresh["index.json"]);
@@ -105,11 +111,11 @@ for (const link of links) {
 }
 
 for (const problem of problems) console.error(`  ✗ ${problem}`);
-const published = Object.keys(COMPONENTS).length + Object.keys(ICONS).length;
+const published = Object.keys(COMPONENTS).length + iconCount;
 console.log(
   `ai/: ${matching} of ${FILES.length} files match the sources; ${published} published components covered ` +
-    `(${Object.keys(COMPONENTS).length} entries and the Icon entry for ${Object.keys(ICONS).length} icons); llms.txt links ` +
+    `(${Object.keys(COMPONENTS).length} entries${iconCount ? ` and the Icon entry for ${iconCount} icons` : ", no icons"}); llms.txt links ` +
     `${links.length} addresses — ${problems.length} problem(s).` +
-    (docsPages ? "" : " Storybook Docs pages not checked: storybook-static/ is missing (run npm run build-storybook).")
+    (docsPages ? "" : ` Storybook Docs pages not checked: storybook-static/ is missing (run ${commandLine(config, "build-storybook", "storybook build")}).`)
 );
 process.exit(problems.length ? 1 : 0);

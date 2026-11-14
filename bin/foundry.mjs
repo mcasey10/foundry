@@ -79,11 +79,17 @@ function usage() {
 /** A path as the user would type it from the working folder, with forward slashes. */
 const shown = (path) => (relative(process.cwd(), path) || path).split("\\").join("/");
 
+/** Steps Foundry's messages name that aren't Foundry commands; `commands` may give a line for each. */
+const STEPS = ["build-storybook"];
+
 function checkConfig({ file, config }) {
-  // Fields the schema still accepts but Foundry no longer reads: a note each, not a problem.
-  if (config.checks?.terms?.paths?.allowedIn) console.log("  note: checks.terms.paths.allowedIn is no longer read (since 0.1.0-pre.2); remove it.");
-  console.log(`${shown(file)}: format ${config.format} (${config.designSystem.name}), valid against ${shown(SCHEMA_FILE)} — 0 problem(s).`);
-  return 0;
+  // `commands`: each entry must name a Foundry command or one of the steps above, or no message would use it.
+  const problems = Object.keys(config.commands ?? {})
+    .filter((name) => !(name in COMMANDS) && !STEPS.includes(name))
+    .map((name) => `commands names "${name}", which is neither a Foundry command nor a step its messages name (${STEPS.join(", ")})`);
+  for (const problem of problems) console.error(`  ✗ ${problem}`);
+  console.log(`${shown(file)}: format ${config.format} (${config.designSystem.name}), valid against ${shown(SCHEMA_FILE)} — ${problems.length} problem(s).`);
+  return problems.length ? 1 : 0;
 }
 
 /**

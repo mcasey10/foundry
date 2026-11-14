@@ -1,11 +1,11 @@
 // Renders every Mermaid diagram in docs/ (each .mmd file) to SVG beside it, and writes a stamp into each SVG's first
 // line: its source, and the hash of what it was rendered from. Diagrams in docs/diagrams/ (on the website) are
 // rendered once per color mode, in Sterling's colors from the tokens; the example's diagrams once, in Mermaid's
-// default colors (diagrams.mjs). The .mmd file is the source of truth: `npm run check:diagrams` fails if
+// default colors (diagrams.mjs). The .mmd file is the source of truth: `foundry check:diagrams` fails if
 // a source, or a color it uses, changed without a re-render.
 //
-// Usage: npm run diagrams                every diagram
-//        npm run diagrams -- <file.mmd>  one diagram
+// Usage: foundry diagrams                every diagram
+//        foundry diagrams <file.mmd>     one diagram
 // Uses the Mermaid CLI at a pinned version, through npx: the first run downloads it and a headless browser.
 
 import { spawnSync } from "node:child_process";
@@ -23,7 +23,8 @@ if (!DESIGN_SYSTEM.config.diagrams) {
 }
 const asked = process.argv.slice(2).map((file) => resolve(root, file));
 const sources = asked.length ? asked : diagramSources(root);
-const work = mkdtempSync(join(tmpdir(), "stl-diagrams-"));
+// The temporary folder is named with the design system's code prefix (tokens.prefix): stl-diagrams-… for Sterling.
+const work = mkdtempSync(join(tmpdir(), `${DESIGN_SYSTEM.config.tokens.prefix}-diagrams-`));
 
 try {
   for (const source of sources) {

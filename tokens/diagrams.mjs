@@ -15,7 +15,8 @@ import { join, relative } from "node:path";
 import { COLOR, DESIGN_SYSTEM, flattenPrimitives, loadTokens, modesOf, resolveColor } from "./load.mjs";
 
 // Everything Sterling-specific comes from foundry.config.json (`diagrams`): the CLI version, the themed folder,
-// the font, which Color token each part of a diagram takes, the words in the stamp, and the files for plain ones.
+// the font, which Color token each part of a diagram takes, the words in the stamp (its label, and the command it
+// names: stampCommand, "foundry diagrams" unless the config says otherwise), and the files for plain ones.
 // Without a `diagrams` section, render-diagrams.mjs and check-diagrams.mjs stop before using any of this.
 const DIAGRAMS = DESIGN_SYSTEM.config.diagrams;
 /** The Mermaid CLI, at the version every diagram is rendered with. */
@@ -23,6 +24,8 @@ export const MERMAID_CLI = DIAGRAMS?.mermaidCli;
 /** Diagrams in this folder are rendered in Sterling's colors, once per color mode. */
 const THEMED = DIAGRAMS?.themed;
 const FONT = DIAGRAMS?.font;
+/** The command the stamp names: how the design system renders its diagrams. */
+const STAMP_COMMAND = DIAGRAMS?.stampCommand ?? "foundry diagrams";
 
 /** Every Mermaid source under docs/. */
 export function diagramSources(root) {
@@ -100,4 +103,4 @@ const hash = (text) => createHash("sha256").update(text).digest("hex").slice(0, 
 
 /** The first line of a rendered SVG. */
 const stamp = (name, mode, digest) =>
-  `<!-- Rendered from ${name}${mode ? ` in ${DIAGRAMS.stampLabel} ${mode} colors` : ""} (${mode ? "source and colors" : "source"} ${digest}) by npm run diagrams. Edit the source, not this file. -->`;
+  `<!-- Rendered from ${name}${mode ? ` in ${DIAGRAMS.stampLabel} ${mode} colors` : ""} (${mode ? "source and colors" : "source"} ${digest}) by ${STAMP_COMMAND}. Edit the source, not this file. -->`;

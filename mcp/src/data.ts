@@ -71,7 +71,10 @@ export const INDEX = indexJson as {
   name: string; summary: string; version: string; released: string; howToUse: string[]; package: PackageInfo; llmsTxt: { guidance: string[] };
 };
 export const COMPONENTS = (componentsJson as { components: ComponentEntry[] }).components;
-export const ICONS = (componentsJson as unknown as { icons: IconEntry }).icons;
+/** The shared Icon entry, or undefined when the design system has no icons (its export has no entry). */
+export const ICONS: IconEntry | undefined = (componentsJson as unknown as { icons?: IconEntry }).icons;
+/** Every icon's full name ("Icon/check"), or none. */
+export const ICON_NAMES: string[] = ICONS?.names ?? [];
 export const SECTIONS = (guidelinesJson as { sections: Section[] }).sections;
 export const PATTERNS = (guidelinesJson as { patterns: Pattern[] }).patterns;
 export const TOKENS = tokensJson as TokenNode;

@@ -52,11 +52,9 @@ const profile: McpProfile = {
     },
   }),
   messages: {
-    iconCount: (count) => `Tinplate has ${count} icons.`,
-    iconSnippet: (icon) => `Tinplate has no icon named ${icon}.`,
     searchEmpty: "Give search a word of two letters or more.",
   },
-  categories: { first: "Button", last: "Icon" },
+  categories: { first: "Button" },
 };
 
 export default profile;

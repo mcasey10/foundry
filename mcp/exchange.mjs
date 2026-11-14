@@ -11,12 +11,12 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { loadConfig } from "../config/load.mjs";
+import { commandLine, loadConfig } from "../config/load.mjs";
 
 const { root, config } = loadConfig();
 const server = resolve(root, config.mcp.folder, "dist/server.js");
 if (!existsSync(server)) {
-  console.error(`${config.mcp.folder}/dist/server.js is missing. Run \`npm run build\` in ${config.mcp.folder}/ first.`);
+  console.error(`${config.mcp.folder}/dist/server.js is missing. Run \`${commandLine(config, "mcp:build")}\` in ${config.mcp.folder}/ first.`);
   process.exit(1);
 }
 

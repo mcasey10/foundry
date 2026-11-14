@@ -67,10 +67,8 @@ with Claude Code, under my direction. You can use it with or without one.
     page shell and the token reference style with the config's `roles` and read the color-mode attribute from
     `css`.
   - The token reference's lead names two color modes (light and dark), from the contrast collection.
-  - The AI export and the MCP server always have an Icon entry and an "Icon" category, even for a design system
-    with no icons.
-  - Some messages, and the stamp in each rendered diagram, name Sterling's npm scripts ("run npm run
-    export:ai", "by npm run diagrams") rather than the Foundry command.
+  - A token reference needs a page list (`site.pages`), even for a design system with no other pages: its footer
+    comes from there.
   - The Storybook helpers expect Docs pages under a `Components/` title and one shared page for the icons;
     `check:docs` reads `DOCS_TARGET` and `STORYBOOK_URL` from the documentation registry, and
     `check:interactions` fails when no story has a play function.

@@ -8,13 +8,14 @@
 // The counts come from the definitions the AI export reads (`ai.content`) and the token file's contrast rules, per
 // mode of `tokens.contrast.collection`.
 //
-// Usage: npm run docs:sync          write them
-//        npm run check:docs-sync    fail if any is out of date (in CI)
+// Usage: foundry docs:sync          write them
+//        foundry check:docs-sync    fail if any is out of date (in CI)
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { COLOR, DESIGN_SYSTEM, evaluateContrast, loadTokens, modesOf } from "../tokens/load.mjs";
+import { commandLine } from "../config/load.mjs";
 import type { FoundryConfig } from "../config/types";
 import type { AiContent } from "../format/ai";
 import type { DocsContext, DocsFile, DocsRule } from "./types";
@@ -82,7 +83,7 @@ const ctx: DocsContext = {
   version: VERSION,
   counts: {
     components: Object.keys(SOURCES.components).length,
-    icons: Object.keys(SOURCES.icons).length,
+    icons: Object.keys(SOURCES.icons ?? {}).length,
     contrastPairs: CONTRAST_PAIRS,
     guidelineSections: SOURCES.guidelines.length,
     patterns: SOURCES.patterns.length,
@@ -99,6 +100,6 @@ function apply(text: string, file: string, rule: DocsRule): string {
 for (const { file, rules } of FILES) update(file, (text) => rules.reduce((out, rule) => apply(out, file, rule), text));
 
 for (const problem of problems) console.error(`  ✗ ${problem}`);
-if (check) console.log(`${FILES.map((f) => f.file).join(", ")} checked against their sources — ${problems.length} problem(s).${problems.length ? " Run npm run docs:sync." : ""}`);
+if (check) console.log(`${FILES.map((f) => f.file).join(", ")} checked against their sources — ${problems.length} problem(s).${problems.length ? ` Run ${commandLine(config, "docs:sync")}.` : ""}`);
 else console.log(written.length ? `Wrote ${written.join(", ")}.` : "Nothing to change.");
 process.exit(problems.length ? 1 : 0);

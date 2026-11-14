@@ -21,7 +21,7 @@
 // The pages it opens, the phone width, the site folder and the color modes come from foundry.config.json (`site`); the
 // attribute that sets a mode, its values and the color scheme that selects each come from `css` (colorModesOf).
 //
-// Usage: foundry check:site   (needs site/: run `npm run site` at the repo root first)
+// Usage: foundry check:site   (needs the built site: run foundry site at the repo root first)
 // Chrome: CHROME_PATH, or the usual install location.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -30,13 +30,14 @@ import { createRequire } from "node:module";
 import { extname, join, normalize, resolve } from "node:path";
 import WebSocket from "ws";
 import { startChrome } from "../lib/chrome.mjs";
+import { commandLine } from "../config/load.mjs";
 import { NAV } from "./shell.mjs";
 import { DESIGN_SYSTEM, collectionOf, colorModesOf, loadTokens } from "../tokens/load.mjs";
 
 const { root, config } = DESIGN_SYSTEM;
 const site = resolve(root, config.site.out);
 if (!existsSync(join(site, "index.html"))) {
-  console.error("site/ is missing. Run `npm run site` at the repo root first.");
+  console.error(`${config.site.out}/ is missing. Run \`${commandLine(config, "site")}\` at the repo root first.`);
   process.exit(1);
 }
 const COLOR_MODES = colorModesOf(loadTokens(), collectionOf(config.site.colorCollection));

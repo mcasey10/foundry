@@ -14,17 +14,19 @@
 // (transparent, currentColor, inherit, none, …). Those size things relative to their container; they aren't
 // design values.
 //
-// Usage: foundry check:css   (needs the token CSS: run `npm run tokens` first)
+// Usage: foundry check:css   (needs the token CSS: run foundry tokens:css with the target's css.tokens first)
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { reactTarget } from "./target.mjs";
+import { commandLine } from "../../config/load.mjs";
 
 const { config, target, folder: ui, path, fromFolder } = reactTarget();
 const src = path(target.css.scan);
 const tokensFile = path(target.css.tokens);
 if (!existsSync(tokensFile)) {
-  console.error(`${fromFolder(target.css.tokens)} is missing. Run \`npm run tokens\` first.`);
+  // From the target's folder, as the checks run: "foundry tokens:css src/tokens.css" unless `commands` gives a line.
+  console.error(`${fromFolder(target.css.tokens)} is missing. Run \`${commandLine(config, "tokens:css", `foundry tokens:css ${fromFolder(target.css.tokens)}`)}\` first.`);
   process.exit(1);
 }
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

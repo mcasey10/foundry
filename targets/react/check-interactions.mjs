@@ -6,7 +6,7 @@
 // It listens on Storybook's own channel from before the page loads, so it sees how each play function ended:
 // storyFinished (with its status), playFunctionThrewException, or storyThrewException.
 //
-// Usage: foundry check:interactions   (needs the built Storybook: run `npm run build-storybook` first)
+// Usage: foundry check:interactions   (needs the built Storybook: run the target's Storybook build first)
 // Chrome: CHROME_PATH, or the usual install location.
 
 import { existsSync, readFileSync } from "node:fs";
@@ -15,8 +15,9 @@ import { extname, join, normalize } from "node:path";
 import WebSocket from "ws";
 import { startChrome } from "../../lib/chrome.mjs";
 import { reactTarget } from "./target.mjs";
+import { commandLine } from "../../config/load.mjs";
 
-const { target, path, fromFolder } = reactTarget();
+const { config, target, path, fromFolder } = reactTarget();
 if (!target.storybook) {
   console.error("foundry.config.json has no targets.react.storybook: there is no Storybook to check.");
   process.exit(1);
@@ -24,7 +25,7 @@ if (!target.storybook) {
 const STORYBOOK = target.storybook;
 const site = path(STORYBOOK.static);
 if (!existsSync(join(site, "index.json"))) {
-  console.error(`${fromFolder(STORYBOOK.static)}/ is missing. Run \`npm run build-storybook\` first.`);
+  console.error(`${fromFolder(STORYBOOK.static)}/ is missing. Run \`${commandLine(config, "build-storybook", "storybook build")}\` first.`);
   process.exit(1);
 }
 const TIMEOUT = 60000;

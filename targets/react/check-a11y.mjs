@@ -9,7 +9,7 @@
 // otherwise), the browser size (viewport), the rules turned off and the report (a11y). The attribute a story's page
 // sets for a mode, its values and the color scheme that selects each come from `css` (colorModesOf).
 //
-// Usage: foundry check:a11y [part of a story id]   (needs the built Storybook: run `npm run build-storybook` first)
+// Usage: foundry check:a11y [part of a story id]   (needs the built Storybook: run the target's Storybook build first)
 // Chrome: CHROME_PATH, or the usual install location. The run writes the report (not committed).
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -19,9 +19,10 @@ import { extname, join, normalize } from "node:path";
 import WebSocket from "ws";
 import { startChrome } from "../../lib/chrome.mjs";
 import { reactTarget } from "./target.mjs";
+import { commandLine } from "../../config/load.mjs";
 import { collectionOf, colorModesOf, loadTokens } from "../../tokens/load.mjs";
 
-const { target, path, fromFolder } = reactTarget();
+const { config, target, path, fromFolder } = reactTarget();
 if (!target.storybook) {
   console.error("foundry.config.json has no targets.react.storybook: there is no Storybook to check.");
   process.exit(1);
@@ -29,7 +30,7 @@ if (!target.storybook) {
 const STORYBOOK = target.storybook;
 const site = path(STORYBOOK.static);
 if (!existsSync(join(site, "index.json"))) {
-  console.error(`${fromFolder(STORYBOOK.static)}/ is missing. Run \`npm run build-storybook\` first.`);
+  console.error(`${fromFolder(STORYBOOK.static)}/ is missing. Run \`${commandLine(config, "build-storybook", "storybook build")}\` first.`);
   process.exit(1);
 }
 const COLOR_MODES = colorModesOf(loadTokens(), collectionOf(STORYBOOK.colorCollection));

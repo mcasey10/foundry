@@ -3,12 +3,13 @@
 // to a color token needs a re-render too). Fails if any is missing or stale. Needs no network and no browser: it
 // compares the stamp on each SVG's first line with what it should be.
 //
-// Usage: npm run check:diagrams   (fix with npm run diagrams)
+// Usage: foundry check:diagrams   (fix with foundry diagrams, or the line `commands` gives for it)
 
 import { existsSync, readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { diagramSources, renders } from "./diagrams.mjs";
 import { DESIGN_SYSTEM } from "./load.mjs";
+import { commandLine } from "../config/load.mjs";
 
 // The design system's root: the folder of foundry.config.json.
 const { root } = DESIGN_SYSTEM;
@@ -28,5 +29,5 @@ for (const source of sources) {
   }
 }
 for (const problem of problems) console.error(`  ✗ ${problem}`);
-console.log(`${sources.length} diagrams, ${svgs} SVGs, checked against their sources — ${problems.length} problem(s).${problems.length ? " Run npm run diagrams." : ""}`);
+console.log(`${sources.length} diagrams, ${svgs} SVGs, checked against their sources — ${problems.length} problem(s).${problems.length ? ` Run ${commandLine(DESIGN_SYSTEM.config, "diagrams")}.` : ""}`);
 process.exit(problems.length ? 1 : 0);

@@ -1,7 +1,8 @@
 // Fingerprints a design system's Figma file, to show that a rebuild changed nothing it shouldn't have: take one
 // before the plugin's build and one after, then compare them. The fingerprint itself is figma-fingerprint.js, beside
 // this file (read-only Figma Plugin API code: every library page, every variable, every text style). The library
-// pages are figma.pages in foundry.config.json, in its order; this script writes them into the code's PAGES line.
+// pages are figma.pages in foundry.config.json, in its order; this script writes them into the code's PAGES line,
+// and the design system's name (designSystem.name) into its header comment.
 //
 //   foundry figma:fingerprint <file key or file address>
 //       Prints the call for an AI tool connected to Figma's MCP server: its use_figma tool runs the code in that
@@ -58,9 +59,13 @@ if (!key || !/^[0-9a-zA-Z]{16,128}$/.test(key)) {
 }
 const { config } = loadConfig();
 const PAGES_LINE = /^const PAGES = \[\];.*$/m;
+const HEADER = /^\/\/ A read-only fingerprint of a design system's Figma file:/;
 const source = readFileSync(resolve(here, "figma-fingerprint.js"), "utf8");
 if (!PAGES_LINE.test(source)) throw new Error("figma-fingerprint.js has no PAGES line to fill in");
-const code = source.replace(PAGES_LINE, () => `const PAGES = [${config.figma.pages.map((page) => JSON.stringify(page)).join(", ")}];`);
+if (!HEADER.test(source)) throw new Error("figma-fingerprint.js has no header line to name the design system in");
+const code = source
+  .replace(HEADER, () => `// A read-only fingerprint of a ${config.designSystem.name} Figma file:`)
+  .replace(PAGES_LINE, () => `const PAGES = [${config.figma.pages.map((page) => JSON.stringify(page)).join(", ")}];`);
 console.log(
   JSON.stringify(
     {

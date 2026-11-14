@@ -4,7 +4,7 @@
 
 /** What a tool's wording may use: what the bundled export holds. */
 export interface McpFacts {
-  /** The component folders in order; the last is the icons' category. */
+  /** The component folders in order; the last is the icons' category when there are icons. */
   categories: string[];
   /** The token collections (DTCG groups) in order. */
   collections: string[];
@@ -12,6 +12,7 @@ export interface McpFacts {
   modesOf(collection: string): string[];
   sections: { name: string }[];
   patterns: { name: string }[];
+  /** How many icons the export has (0 without any). */
   iconCount: number;
   /** How many results search returns at most. */
   searchLimit: number;
@@ -48,13 +49,16 @@ export interface McpProfile {
   tools(facts: McpFacts): Record<string, ToolWording>;
   /** Reply texts that name the design system's own things. */
   messages: {
-    /** The hint after an unknown icon. */
-    iconCount(count: number): string;
-    /** The code for one icon, in the requested icon's reply. */
-    iconSnippet(icon: string): string;
+    /** The hint after an unknown icon. Needed when there are icons. */
+    iconCount?(count: number): string;
+    /** The code for one icon, in the requested icon's reply. Needed when there are icons. */
+    iconSnippet?(icon: string): string;
     /** The error for a search with nothing to search for. */
     searchEmpty: string;
   };
-  /** Component folders: alphabetical, except `first` leads and `last` (the icons' category) ends the list. */
-  categories: { first: string; last: string };
+  /**
+   * Component folders: alphabetical, except `first` leads and `last` (the icons' category) ends the list. `last` is
+   * needed when there are icons; without icons there is no icons' category.
+   */
+  categories: { first: string; last?: string };
 }

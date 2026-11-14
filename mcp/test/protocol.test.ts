@@ -2,16 +2,24 @@
 // one icon, two collections, one section, one pattern), so they never depend on a real design system. The aliases
 // point at synthetic/ (`foundry mcp:test` sets them). Through the protocol and by direct call:
 // the eight tools and how they present themselves; every tool answers; every accepted form of a name; errors a
-// client can act on; search's suggested calls.
+// client can act on; search's suggested calls. Last, the tools on Quill without its icons (no-icons.ts, in its own
+// process): no Icon entry, no icons' category, no icon in any reply.
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import PROFILE from "@foundry-mcp/profile";
 import { COMPONENTS, ICONS, INDEX, META, PATTERNS, SECTIONS } from "../src/data";
 import { INSTRUCTIONS, VERSION_LINE, createServer } from "../src/server";
 import { TOOL_NAMES } from "../src/tool-names";
+import { aliasEnv } from "../aliases.mjs";
 import { CATEGORIES, COLLECTIONS, TOOLS, getComponent, getGuideline, getPattern, getToken, getTokens, listComponents, listGuidelines, search, type Result } from "../src/tools";
 
 const text = (result: any): string => result.content[0].text;
@@ -43,7 +51,7 @@ test("the eight tools register in TOOL_NAMES order, read-only, with the profile'
   assert.deepEqual(tools.map((t) => t.name), [...TOOL_NAMES]);
   // The modes as the server knows them: from its own overview of the collections.
   const modes = new Map<string, string[]>(data(getTokens()).collections.map((c: any) => [c.name, c.modes ?? []]));
-  const wording = PROFILE.tools({ categories: CATEGORIES, collections: COLLECTIONS, modesOf: (c) => modes.get(c) ?? [], sections: SECTIONS, patterns: PATTERNS, iconCount: ICONS.names.length, searchLimit: 10 });
+  const wording = PROFILE.tools({ categories: CATEGORIES, collections: COLLECTIONS, modesOf: (c) => modes.get(c) ?? [], sections: SECTIONS, patterns: PATTERNS, iconCount: ICONS!.names.length, searchLimit: 10 });
   for (const tool of tools) {
     assert.equal(tool.inputSchema.type, "object", tool.name);
     assert.equal(tool.annotations?.readOnlyHint, true, tool.name);
@@ -113,7 +121,7 @@ test("list_components: the full list carries the package; a category in any lett
     total += result.count;
   }
   assert.equal(total, COMPONENTS.length);
-  assert.equal(data(listComponents("icons")).icons.names.length, ICONS.names.length);
+  assert.equal(data(listComponents("icons")).icons.names.length, ICONS!.names.length);
   const bad = error(listComponents("Widgets"));
   assert.match(bad.error, /No category named "Widgets"\. Categories: Actions, Lists, Icon\./);
 });
@@ -127,7 +135,7 @@ test("get_component accepts every component's Figma name, React name and id, and
   for (const form of ["Icon/star", "Icon/Star", "icon/star", "ICON/STAR", "star"]) {
     const icon = data(getComponent(form));
     assert.equal(icon.name, "Icon/*", form);
-    assert.deepEqual(icon.requested, { icon: "star", figmaName: "Icon/star", react: PROFILE.messages.iconSnippet("star") });
+    assert.deepEqual(icon.requested, { icon: "star", figmaName: "Icon/star", react: PROFILE.messages.iconSnippet!("star") });
   }
   for (const form of ["Icon", "icons", "Icon/*"]) assert.equal(data(getComponent(form)).requested, undefined, form);
 });
@@ -140,7 +148,7 @@ test("get_component's closest matches: a typo, at most five, none for nothing li
   assert.equal(nothing.error, 'No component named "Xyzzy". Call list_components to see every component.');
   const icon = error(getComponent("Icon/stor"));
   assert.match(icon.error, /^No icon named "stor"\. Closest matches: Icon\/star\. /);
-  assert.ok(icon.error.endsWith(PROFILE.messages.iconCount(ICONS.names.length)));
+  assert.ok(icon.error.endsWith(PROFILE.messages.iconCount!(ICONS!.names.length)));
   assert.equal(error(getComponent("")).suggestions.length, 0);
 });
 
@@ -192,4 +200,36 @@ test("search: results with an excerpt and a tool to call, every suggested call w
   assert.equal(none.results.length, 0);
   assert.match(none.next, /list_components/);
   assert.equal(error(search(" ")).error, PROFILE.messages.searchEmpty);
+});
+
+test("a design system with no icons: no Icon entry, no icons' category, and no icon in any reply", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  // Quill's export without its Icon entry, in a temporary folder the data alias points at.
+  const folder = mkdtempSync(join(tmpdir(), "foundry-no-icons-"));
+  try {
+    for (const file of readdirSync(join(here, "synthetic/data"))) copyFileSync(join(here, "synthetic/data", file), join(folder, file));
+    const { icons, ...components } = JSON.parse(readFileSync(join(folder, "components.json"), "utf8"));
+    assert.ok(icons, "Quill's own export has an Icon entry");
+    writeFileSync(join(folder, "components.json"), JSON.stringify(components, null, 2) + "\n");
+    const tsx = createRequire(import.meta.url).resolve("tsx/cli");
+    const aliases = { data: folder, profile: join(here, "synthetic/profile-no-icons.ts"), config: join(here, "synthetic/config.json") };
+    const run = spawnSync(process.execPath, [tsx, join(here, "no-icons.ts")], { env: aliasEnv(aliases), encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    const answer = JSON.parse(run.stdout);
+    assert.equal(answer.icons, null);
+    assert.deepEqual(answer.iconNames, []);
+    assert.deepEqual(answer.categories, ["Actions", "Lists"], "no icons' category");
+    assert.deepEqual(answer.tools, [...TOOL_NAMES]);
+    assert.ok(answer.list.ok && answer.list.data.count === 2 && !("icons" in answer.list.data), "the full list has no icons");
+    assert.deepEqual(answer.list.data.categories, ["Actions", "Lists"]);
+    assert.match(answer.listIcons.error, /^No category named "Icon"\. Categories: Actions, Lists\.$/);
+    assert.equal(answer.icon.ok, false);
+    assert.match(answer.icon.error, /^No component named "Icon"\./);
+    assert.match(answer.star.error, /^No component named "Icon\/star"\./);
+    assert.match(answer.bareStar.error, /^No component named "star"\./);
+    assert.equal(answer.push.data.name, "Actions/Push button");
+    assert.ok(answer.search.data.results.length > 0 && answer.search.data.results.every((r: { type: string }) => r.type !== "icon"), "search finds no icon");
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
