@@ -1,11 +1,13 @@
 // Tinplate's Figma plugin: hands Foundry's runPlugin its config, tokens, tables and page builders.
-// Its one documentation page is Foundations, drawn by Foundry's builder with Tinplate's words (content/figma.ts).
+// Its documentation pages, the Read me and Foundations, are drawn by Foundry's builders with Tinplate's words
+// (content/figma.ts).
 
 import { designSystem, figma as figmaConfig, tokens as tokenModel, roles } from "../../foundry.config.json";
 import tokens from "../../tokens/tokens.json";
 import { version } from "../../package.json";
 import { runPlugin } from "../../../../plugin/main";
 import { buildFoundations } from "../../../../plugin/library/pages/foundations";
+import { buildReadme } from "../../../../plugin/library/pages/readme";
 import { variantCount, type ComponentDef } from "../../../../format/components";
 import { COMPONENTS } from "../../definitions/components";
 import { COMPONENT_DOCS, docFor } from "../../definitions/docs";
@@ -33,7 +35,10 @@ runPlugin({
     describe: (name) => docFor(name)?.description ?? "",
   },
   icons: { glyphs: {}, svgFor: (body) => body },
-  pages: [{ page: "Foundations", focus: true, build: (kit, page) => buildFoundations(kit, page, content.foundations) }],
+  pages: [
+    { page: "Foundations", focus: true, build: (kit, page) => buildFoundations(kit, page, content.foundations) },
+    { page: "Read me", build: (kit, page) => buildReadme(kit, page, content.readme) },
+  ],
   checks: { linkText: [], components: [], linkPages: [] },
   examples: {},
 });

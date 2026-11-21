@@ -212,8 +212,8 @@ The Figma plugin's documentation pages and drawing helpers use the roles above (
 | `note` | A note's text, such as the one under the type specimens | — |
 | `positiveBorder`, `criticalBorder` | The edge of a "do" and a "don't" example (their icon and word are `positive` and `critical`) | — |
 | `toneSubtle`, `toneStrong` | A stage's fill and text in a stage diagram, with `{tone}` for the stage's tone (`"color/status/{tone}-subtle"`) | — |
-| `radiusPill` | Number badges | `space/round` |
-| `space2xs`, `spaceXs`, `spaceSm`, `spaceMd`, `spaceLg`, `spaceXl`, `space2xl` | Gaps and paddings, smallest first (Sterling: 2, 4, 6, 8, 12, 16, 24) | `space/small` to `space/large` |
+| `radiusPill` | Number badges; the cover's version pill | `space/round` |
+| `space2xs`, `spaceXs`, `spaceSm`, `spaceMd`, `spaceLg`, `spaceXl`, `space2xl`, `space3xl` | Gaps and paddings, smallest first (Sterling: 2, 4, 6, 8, 12, 16, 24, 32; `space3xl` is the gap beside a pattern's composition) | `space/small` to `space/large` (no `space3xl`: no Patterns page) |
 | `pagePadding` | A documentation page's padding and the gap between its sections | `space/large` |
 | `barHeight` | The height of a spacing bar on the Foundations page | `space/large` |
 | `textDisplay`, `textTitle`, `textHeading`, `textBodyStrong`, `textLink`, `textLabel`, `textCaption` | A page's title, a section's title, a panel's heading, strong text, links, labels, captions | — (no text styles: text uses Figma's default font) |
@@ -467,9 +467,12 @@ an icons' category (the profile's `categories.last`) and the replies `messages.i
 Without icons, leave all of these out: the export has no Icon entry, and the server no icons' category and no icon in
 any reply. Tinplate has none.
 
-The Figma documentation pages' words have a format too, `FigmaContent` ([`format/figma.ts`](../format/figma.ts)): the
-plugin's entry imports the module and passes it to Foundry's page builders, so no config field names it, and the
-plugin's own type-check checks it (see [The Figma plugin](#the-figma-plugin)).
+The Figma documentation pages' words have a format too, `FigmaContent` ([`format/figma.ts`](../format/figma.ts)), with
+one optional part per page (`foundations`, `readme`, `cover`, `components`, `guidelines`, `patterns`): the plugin's
+entry imports the module and passes each part to that page's builder, so no config field names it, and the plugin's
+own type-check checks it (see [The Figma plugin](#the-figma-plugin)). Write the module as `const content = { … }
+satisfies FigmaContent`, so the parts you give stay defined in its type. Words that need the design system's name,
+tagline or version can be functions of them (`` ({ version }) => `Version ${version}` ``).
 
 Two more formats are for words shown on pages and in documents: setup instructions
 ([`format/setup.ts`](../format/setup.ts): Where, You need, Do, Scope, It worked if, Next, If it didn't) and an
@@ -646,11 +649,11 @@ entry, `src/main.ts`, calls Foundry's `runPlugin` with:
 - its own rows of the library checks.
 
 Tinplate's [`plugin/src/main.ts`](../examples/tinplate/plugin/src/main.ts) shows every required argument. Foundry
-builds the variables from `tokens.collections` and the text styles from `tokens.typography`, and draws the pages it
-has builders for; drawing components and the other pages is the design system's own code, using Foundry's helpers
-(`plugin/core/helpers.ts`, `plugin/core/ensure.ts`, `plugin/core/docBlocks.ts`). The helpers `color()`, `space()`,
-`density()` and `size()` find a variable in the collection of the token group `color`, `spacing`, `density` or
-`size`; Foundry's own drawing takes its tokens and text styles from the config's [`roles`](#roles)
+builds the variables from `tokens.collections` and the text styles from `tokens.typography`, and has builders for the
+documentation pages (below); drawing components, and any page of your own, is the design system's code, using
+Foundry's helpers (`plugin/core/helpers.ts`, `plugin/core/ensure.ts`, `plugin/core/docBlocks.ts`). The helpers
+`color()`, `space()`, `density()` and `size()` find a variable in the collection of the token group `color`,
+`spacing`, `density` or `size`; Foundry's own drawing takes its tokens and text styles from the config's [`roles`](#roles)
 (`plugin/core/roles.ts`). `bindStroke` binds a stroke weight to the size collection's `stroke/*` variable with that
 value (`stroke/control` at 1.5 binds a 1.5px stroke), and leaves other weights literal.
 
@@ -666,10 +669,26 @@ the order your words list them:
 | `scales` | Panels of dimension tokens, each drawn as its Figma scopes say: a gap as a bar, a corner radius as a rounded square, a stroke width as an outlined sample, a width or height as a square (a bar when wider than 64), anything else as its value |
 | `modes` | A moded collection that aliases others (density), one panel per mode: each token with the name it aliases and its value, then your own sample (`hooks.modeSample`, by the collection's token group) |
 
-Tinplate's [`content/figma.ts`](../examples/tinplate/content/figma.ts) lists a `colors` and a `scales` section. Your own
-pages can use the same scaffold (`plugin/library/docPage.ts`): `docPage` starts a page (its root frame, drawn where the
-old one stood), `docHeader`, `section` and `panel` draw the parts, `docPageDone` logs it, and `trackedFrame` with
-`markTemplate` keeps a template's frame by node ID.
+Tinplate's [`content/figma.ts`](../examples/tinplate/content/figma.ts) lists a `colors` and a `scales` section.
+
+**The other documentation pages** are Foundry's too, each in `plugin/library/pages/`, with its part of your
+`FigmaContent` and, where the page shows your components, hooks that draw your part. Register the ones you build in
+your entry's `pages`, each named in `figma.pages`:
+
+| Page | Builder | What Foundry draws | Your part |
+|---|---|---|---|
+| Read me | `buildReadme(kit, page, content)` (`readme.ts`) | Your design system's name, a line under it (`subtitle`) and the intro; then titled panels of `links` (a term, the link shown without its scheme, a note), `definitions`, numbered `steps`, or a `paragraph` with linked parts; a footer | Words only |
+| Cover | `buildCover(kit, page, content, hooks)` (`cover.ts`) | One frame of your `width` × `height`: an eyebrow, your name and tagline (`designSystem`), the version in an outlined pill, a link, and a credit at the bottom left, in the text styles' font family at the sizes you give; pinned to `pinModes` (or `figma.pinModes`); set as the file's thumbnail | `hooks.montage(kit, root)`: what sits beside the name (Sterling: live components) |
+| Components | `buildComponentsPage(kit, page, content, hooks)` (`components.ts`) | The page's frame and header, updated in place (never redrawn, so instances stay linked); each section's title and description (`sections`, by title); each component's usage note from the documentation registry ("Use when", "Don't use when", the full guidance), and a details line in sections with more than one component | `hooks.sections(scaffold)`: build your components into `scaffold.section(index, title)` and add `scaffold.usage(section, index, name)` after each; it returns what the later pages need (Sterling: its components). `hooks.after`: anything after the details lines |
+| Guidelines | `buildGuidelines(kit, page, content, hooks)` (`guidelines.ts`) | The header; a panel per section (`scaffold.section` with a guideline's name and summary); do / don't pairs by their place in a guideline's list (`scaffold.pair`); "Related" rows (`scaffold.related`); then "Component usage" (`componentUsage`): one entry per component in the documentation registry, with a preview from the Components page | `hooks.sections(scaffold)`: your sections' rules and the examples for each pair; `hooks.icons`: the icon components the pairs take `circle-check` and `circle-x` from |
+| Patterns | `buildPatterns(kit, page, content, patterns)` (`patterns.ts`) | The header; per pattern (a `PatternDoc` from your guidelines), its frame with the summary, "use" and "don't use", a composition beside its numbered notes; `scaffold.marker(p, parent, n)` puts step n's label above a region | Each pattern's `draw(p, scaffold)`: the composition, built into `p.canvas` |
+
+Everything these pages draw with is one of your `roles`; Patterns also uses `space3xl`. The pages a design system
+gives words for are the pages it registers: Tinplate registers Foundations and the Read me. Your own pages can use the
+same scaffold (`plugin/library/docPage.ts`): `docPage` starts a page (its root frame, drawn where the old one stood, with
+a width, a gap role, a layout or modes of its own if you pass them), `docHeader` or `pageHeader`, `section` and `panel`
+draw the parts, `pageFooter` closes it, `docPageDone` logs it, `docFacts` and `words` give the name, tagline and
+version your words may use, and `trackedFrame` with `markTemplate` keeps a template's frame by node ID.
 
 Optional arguments (Tinplate leaves out all but `roles`):
 

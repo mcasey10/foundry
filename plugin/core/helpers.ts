@@ -340,11 +340,11 @@ export function pinMode(kit: Kit, node: FrameNode, collectionName: string, modeN
 
 /**
  * Pins a node to the mode the config's `figma.pinModes` names for each moded collection (by token group), as every
- * generated page does.
+ * generated page does; or to the modes `modes` names the same way.
  */
-export function pinModes(kit: Kit, node: FrameNode) {
+export function pinModes(kit: Kit, node: FrameNode, modes: Record<string, string> = setup().figma.pinModes ?? {}) {
   const { tokenModel } = setup();
-  for (const [group, mode] of Object.entries(setup().figma.pinModes ?? {})) {
+  for (const [group, mode] of Object.entries(modes)) {
     const collection = tokenModel.collections.find((c) => c.group === group);
     if (collection) pinMode(kit, node, collection.name, mode);
   }

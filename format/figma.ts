@@ -1,7 +1,7 @@
 // The Figma documentation pages' content format: the words a design system hands Foundry's page builders
 // (plugin/library/pages/) besides its config and its roles. The design system keeps them in a content module
-// (Sterling: content/figma.ts) and its plugin's entry passes them to the builders. Words only: what a page draws
-// with is the config's roles, and what it shows comes from the token file.
+// (Sterling: content/figma.ts) and its plugin's entry passes them to the builders. Words only, and the cover's sizes:
+// what a page draws with is the config's roles, and what it shows comes from the token file.
 
 /** A section of the Foundations page. A `collection` is a token group of `tokens.collections`. */
 export type FoundationsSection = ColorSection | RampSection | TypeSection | ScalesSection | ModesSection;
@@ -79,7 +79,122 @@ export interface FoundationsContent {
   sections: FoundationsSection[];
 }
 
-/** Every Figma documentation page's words. */
+/** What a page's words may be made from: the design system's name and tagline (`designSystem`) and its version. */
+export interface DocFacts {
+  name: string;
+  tagline: string;
+  version: string;
+}
+
+/** Words, or words made from the facts. */
+export type Words = string | ((facts: DocFacts) => string);
+
+/** A Read me row that links somewhere: the term, the link (shown as `label`, or the address without its scheme), a note. */
+export interface ReadmeLink {
+  term: string;
+  url: string;
+  label?: string;
+  note: string;
+}
+
+/** A titled panel of the Read me page: links, a definition list, numbered steps, or a paragraph with linked parts. */
+export type ReadmeSection =
+  | { kind: "links"; title: string; rows: ReadmeLink[] }
+  | { kind: "definitions"; title: string; rows: [term: string, description: string][] }
+  | { kind: "steps"; title: string; items: string[] }
+  | { kind: "paragraph"; title: string; text: string; links?: { part: string; url: string }[] };
+
+/**
+ * The Read me page: its frame's name, an optional width, the line under the design system's name (`subtitle`), the
+ * intro, the sections in order, and a footer.
+ */
+export interface ReadmeContent {
+  title: string;
+  width?: number;
+  subtitle?: Words;
+  intro: Words;
+  sections: ReadmeSection[];
+  footer?: string;
+}
+
+/** A line of cover type: its size, font style (of the text styles' font family) and letter spacing in percent. */
+export interface CoverType {
+  size: number;
+  style: string;
+  letterSpacing?: number;
+}
+
+/**
+ * The Cover page: one frame of `width` × `height`, the design system's name and tagline (`designSystem`) with the version
+ * on the left, the design system's montage (a hook) on the right, a credit at the bottom left. It is set as the file's
+ * thumbnail. Cover type is larger than any text style, so each line gives its own size.
+ */
+export interface CoverContent {
+  title: string;
+  width: number;
+  height: number;
+  /** The padding left and right, and the credit's distance from the left edge. */
+  padding: number;
+  /** The width of the name, tagline and version block. */
+  titleWidth: number;
+  /** The modes the cover is pinned to, by token group; `figma.pinModes` without it. */
+  pinModes?: Record<string, string>;
+  /** A line above the name, in the accent role. */
+  eyebrow?: CoverType & { text: string };
+  /** The name; `nudge` moves it left so a round first letter lines up optically with the lines around it. */
+  name: CoverType & { nudge?: number };
+  /** The tagline; `breakAfter` starts a second line after that word. */
+  tagline?: CoverType & { breakAfter?: string };
+  /** The version, in an outlined pill. */
+  version?: CoverType & { text: Words };
+  /** An address under the version, underlined so it isn't marked by color alone. */
+  link?: CoverType & { url: string; label?: string };
+  /** A credit, bottom left, `offset` below the bottom padding's top. */
+  credit?: CoverType & { text: string; offset?: number };
+}
+
+/**
+ * The Components page's words: its title and description, each section's description by its title, and the labels of a
+ * component's usage note (from the documentation registry).
+ */
+export interface ComponentsContent {
+  title: string;
+  description: string;
+  sections: Record<string, string>;
+  usage: { use: string; dont: string; guidance: string };
+}
+
+/**
+ * The Guidelines page's words: title, width, intro, the word before a row of related links, the "Component usage"
+ * section (one entry per component in the documentation registry), and a footer.
+ */
+export interface GuidelinesContent {
+  title: string;
+  width?: number;
+  intro: string;
+  related: string;
+  componentUsage?: { title: string; summary: string; use: string; dont: string };
+  footer?: string;
+}
+
+/** The Patterns page's words: title, width, intro, the labels of a pattern's "use" and "don't use", and a footer. */
+export interface PatternsContent {
+  title: string;
+  width?: number;
+  intro: string;
+  use: string;
+  dont: string;
+  /** The widest a pattern's notes grow beside its composition. */
+  notesWidth?: number;
+  footer?: string;
+}
+
+/** Every Figma documentation page's words; a design system gives the pages it builds. */
 export interface FigmaContent {
-  foundations: FoundationsContent;
+  foundations?: FoundationsContent;
+  readme?: ReadmeContent;
+  cover?: CoverContent;
+  components?: ComponentsContent;
+  guidelines?: GuidelinesContent;
+  patterns?: PatternsContent;
 }

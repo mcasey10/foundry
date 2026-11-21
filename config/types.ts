@@ -93,6 +93,7 @@ export interface Roles {
   spaceLg?: string;
   spaceXl?: string;
   space2xl?: string;
+  space3xl?: string;
   /** A documentation page's padding and the gap between its sections. */
   pagePadding?: string;
   /** The height of a spacing bar (Foundations). */

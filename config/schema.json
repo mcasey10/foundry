@@ -170,6 +170,7 @@
         "spaceLg": { "$ref": "#/$defs/role" },
         "spaceXl": { "$ref": "#/$defs/role" },
         "space2xl": { "$ref": "#/$defs/role" },
+        "space3xl": { "$ref": "#/$defs/role" },
         "pagePadding": { "$ref": "#/$defs/role" },
         "barHeight": { "$ref": "#/$defs/role" },
         "textDisplay": { "$ref": "#/$defs/role" },

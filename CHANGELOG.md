@@ -107,6 +107,23 @@ All notable changes to Foundry are recorded here. The format follows
   `pagePadding`, `barHeight`, and the text styles `textDisplay`, `textTitle`, `textHeading`, `textBodyStrong`,
   `textLink`, `textLabel` and `textCaption`. `runPlugin` takes the config's `roles` (optional; a page that needs a role
   the config doesn't name stops and says which) (0.1.0-pre.7).
+- The other Figma documentation pages, each with its words in `FigmaContent` and hooks for the design system's own
+  drawing (`plugin/library/pages/`): the Read me (`readme.ts`, `buildReadme`: links, definitions, steps and paragraphs
+  with linked parts, on the documentation blocks); the Cover (`cover.ts`, `buildCover`: the name and tagline from
+  `designSystem`, the version, a link and a credit at the sizes the words give, pinned modes, the file's thumbnail, and
+  a `montage` hook); the Components page's scaffold (`components.ts`, `buildComponentsPage`: the frame and header in
+  place, section titles and descriptions, and each component's usage note and details line from the documentation
+  registry, with `sections` and `after` hooks); the Guidelines page's (`guidelines.ts`, `buildGuidelines`: section
+  panels, do / don't pairs by index, "Related" rows and "Component usage" from the registry, with a `sections` hook);
+  and the Patterns page's (`patterns.ts`, `buildPatterns`: pattern frames, numbered markers and notes from the
+  guidelines format, with a `draw` hook per pattern). Tinplate's plugin builds a Read me with its own words, so its
+  `figma.pages` lists it first (0.1.0-pre.7).
+- `FigmaContent` gains `readme`, `cover`, `components`, `guidelines` and `patterns` (every part optional: a design system
+  gives the pages it builds), and words that are functions of the design system's name, tagline and version (`Words`,
+  `DocFacts`). The page scaffold gains `pageHeader`, `pageFooter`,
+  `docFacts`, `words` and `shownUrl`, and `docPage` takes a width, a gap role, a layout and pinned modes of its own;
+  `pinModes()` takes modes by token group. `roles` gains `space3xl` (the gap beside a pattern's composition)
+  (0.1.0-pre.7).
 
 ### Changed
 

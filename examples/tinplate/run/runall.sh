@@ -86,7 +86,7 @@ else
           ["content/mcp.ts", "\"../../../", `"${P}`, 1],
           ["content/site/pages.ts", "\"../../../../", `"${P}`, 3],
           ["content/site/tokens.ts", "\"../../../../", `"${P}`, 1],
-          ["plugin/src/main.ts", "\"../../../../", `"${P}`, 3],
+          ["plugin/src/main.ts", "\"../../../../", `"${P}`, 4],
         ];
         let n = 0;
         for (const [file, from, to, count] of EDITS) {

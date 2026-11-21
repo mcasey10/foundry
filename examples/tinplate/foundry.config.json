@@ -115,10 +115,12 @@
       "theme": "Light"
     },
     "pages": [
+      "Read me",
       "Foundations",
       "Components"
     ],
     "redrawnPages": [
+      "Read me",
       "Foundations"
     ],
     "componentsPage": "Components",

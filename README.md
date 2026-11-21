@@ -72,15 +72,14 @@ with Claude Code, under my direction. You can use it with or without one.
   - `check:docs` reads `DOCS_TARGET` and `STORYBOOK_URL` from the documentation registry, and
     `check:interactions` fails when no story has a play function.
   - A token collection has one type (color or dimension), so colors and sizes can't share a collection.
-  - Of the Figma documentation pages, only Foundations is Foundry's so far (`plugin/library/pages/foundations.ts`,
-    on the page scaffold `plugin/library/docPage.ts`). A Read me, Cover, Components, Guidelines or Patterns page is
-    still the design system's own code.
-  - A do / don't pair (`doDont` in `plugin/core/docBlocks.ts`) takes its two icons by the names `circle-check` and
-    `circle-x`. The rest of Foundry's drawing styles with the config's `roles`. The helpers a design system's own
-    drawing calls, `color()`, `space()`, `density()` and `size()`, read the collections of the token groups `color`,
-    `spacing`, `density` and `size`; the width scale is that size collection's `size/N`.
-  - The documentation links expect pages named Guidelines and Patterns (the documentation format's targets) and the
-    layers a design system's pages draw for them (`Usage/…` with its `Guidance link`, and `Related/…`).
+  - A do / don't pair (`doDont` in `plugin/core/docBlocks.ts`, and so the Guidelines page's pairs) takes its two
+    icons by the names `circle-check` and `circle-x`. The rest of Foundry's drawing styles with the config's `roles`.
+    The helpers a design system's own drawing calls, `color()`, `space()`, `density()` and `size()`, read the
+    collections of the token groups `color`, `spacing`, `density` and `size`; the width scale is that size
+    collection's `size/N`.
+  - The documentation links expect pages named Guidelines and Patterns (the documentation format's targets), with the
+    frames and layers Foundry's Components, Guidelines and Patterns builders draw for them (`Usage/…` with its
+    `Guidance link`, `Guideline/…`, `Component/…`, `Pattern/…` and `Related/…`).
 
 ## Install
 
