@@ -81,11 +81,12 @@ else
           ["foundry.config.json", "\"../../config/schema.json\"", `"node_modules/${P}config/schema.json"`, 1],
           ["react/package.json", "node ../../../bin/foundry.mjs ", "foundry ", 1],
           ["content/ai.ts", "\"../../../", `"${P}`, 1],
+          ["content/figma.ts", "\"../../../", `"${P}`, 1],
           ["content/docs-sync.ts", "\"../../../", `"${P}`, 1],
           ["content/mcp.ts", "\"../../../", `"${P}`, 1],
           ["content/site/pages.ts", "\"../../../../", `"${P}`, 3],
           ["content/site/tokens.ts", "\"../../../../", `"${P}`, 1],
-          ["plugin/src/main.ts", "\"../../../../", `"${P}`, 2],
+          ["plugin/src/main.ts", "\"../../../../", `"${P}`, 3],
         ];
         let n = 0;
         for (const [file, from, to, count] of EDITS) {
