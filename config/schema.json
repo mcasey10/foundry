@@ -35,6 +35,16 @@
           "additionalProperties": false,
           "properties": { "group": { "$ref": "#/$defs/text" } }
         },
+        "dtcg": {
+          "description": "foundry tokens:dtcg: the file it writes (dist/tokens.dtcg.json unless it says otherwise), the module whose default export gives the file's words (format/ai.ts DtcgContent; else ai.content's), and the key of the design system's own data in each $extensions (else ai.extensionKey).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "out": { "$ref": "#/$defs/path" },
+            "content": { "$ref": "#/$defs/path" },
+            "extensionKey": { "$ref": "#/$defs/text" }
+          }
+        },
         "contrast": {
           "type": "object",
           "required": ["group", "collection", "levels"],
@@ -124,7 +134,7 @@
       }
     },
     "roles": {
-      "description": "The token each part of a generated page is styled with, as \"<group>/<name>\" (a text style as \"<typography group>/<style>\"). The website's page shell and token reference use them; a page that needs a role the config doesn't name stops and says which.",
+      "description": "The token each part of a generated page is styled with, as \"<group>/<name>\" (a text style as \"<typography group>/<style>\"). The website's page shell and token reference use them, and so do the Figma plugin's documentation pages and drawing helpers; a page that needs a role the config doesn't name stops and says which. toneSubtle and toneStrong hold {tone}, which a stage diagram fills with each stage's tone.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -145,7 +155,30 @@
         "radiusSm": { "$ref": "#/$defs/role" },
         "radiusMd": { "$ref": "#/$defs/role" },
         "textBody": { "$ref": "#/$defs/role" },
-        "mono": { "$ref": "#/$defs/role" }
+        "mono": { "$ref": "#/$defs/role" },
+        "accentSubtle": { "$ref": "#/$defs/role" },
+        "note": { "$ref": "#/$defs/role" },
+        "positiveBorder": { "$ref": "#/$defs/role" },
+        "criticalBorder": { "$ref": "#/$defs/role" },
+        "toneSubtle": { "$ref": "#/$defs/role" },
+        "toneStrong": { "$ref": "#/$defs/role" },
+        "radiusPill": { "$ref": "#/$defs/role" },
+        "space2xs": { "$ref": "#/$defs/role" },
+        "spaceXs": { "$ref": "#/$defs/role" },
+        "spaceSm": { "$ref": "#/$defs/role" },
+        "spaceMd": { "$ref": "#/$defs/role" },
+        "spaceLg": { "$ref": "#/$defs/role" },
+        "spaceXl": { "$ref": "#/$defs/role" },
+        "space2xl": { "$ref": "#/$defs/role" },
+        "pagePadding": { "$ref": "#/$defs/role" },
+        "barHeight": { "$ref": "#/$defs/role" },
+        "textDisplay": { "$ref": "#/$defs/role" },
+        "textTitle": { "$ref": "#/$defs/role" },
+        "textHeading": { "$ref": "#/$defs/role" },
+        "textBodyStrong": { "$ref": "#/$defs/role" },
+        "textLink": { "$ref": "#/$defs/role" },
+        "textLabel": { "$ref": "#/$defs/role" },
+        "textCaption": { "$ref": "#/$defs/role" }
       }
     },
     "site": {

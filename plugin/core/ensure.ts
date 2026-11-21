@@ -2,9 +2,10 @@
 // Children are matched by layer name and type and updated rather than recreated,
 // so node IDs stay stable across reruns and instance overrides survive.
 
-import { Kit, FrameOptions, configureFrame, color, bindFill, bindStroke, bindRadius, recolor, space, pluginKey, setDescription } from "./helpers";
+import { Kit, FrameOptions, configureFrame, bindFill, bindStroke, bindRadius, recolor, pluginKey, setDescription, textColor } from "./helpers";
 import { created, updated, warn } from "./log";
 import { setup } from "./setup";
+import { roleVar } from "./roles";
 
 type Parent = BaseNode & ChildrenMixin;
 
@@ -30,14 +31,17 @@ export function ensureFrame(parent: Parent, name: string, opts: FrameOptions, in
   return f;
 }
 
-/** Text layer matched by name. Characters bound to a component property are left alone. */
+/**
+ * Text layer matched by name. Characters bound to a component property are left alone. Its color is a Color variable's
+ * name or a variable (a role's, roleVar).
+ */
 export async function ensureText(
   kit: Kit,
   parent: Parent,
   name: string,
   chars: string,
   style: string,
-  colorName: string,
+  colorName: string | Variable,
   index?: number
 ): Promise<TextNode> {
   let t = findChild<TextNode>(parent, name, "TEXT");
@@ -55,7 +59,7 @@ export async function ensureText(
   }
   if (!t.componentPropertyReferences?.characters && t.characters !== chars) t.characters = chars;
   if (t.autoRename) t.autoRename = false;
-  bindFill(t, color(kit, colorName));
+  bindFill(t, textColor(kit, colorName));
   place(parent, t, index);
   return t;
 }
@@ -219,7 +223,8 @@ export function findComponent(page: PageNode, name: string): ComponentNode | und
 /**
  * Creates the component set on first run; afterwards updates each variant in place
  * (matched by variant name) and adds any variants that are new in the spec.
- * If the user moved the set elsewhere on the page, it stays where it is.
+ * If the user moved the set elsewhere on the page, it stays where it is. The set's frame is drawn with the config's
+ * roles: panel (fill), border (dashed stroke) and radiusMd.
  */
 export async function ensureComponentSet(
   kit: Kit,
@@ -289,10 +294,10 @@ export async function ensureComponentSet(
 
   setDescription(set, spec.description);
   if (set.getPluginData(pluginKey()) !== "generated") set.setPluginData(pluginKey(), "generated");
-  bindFill(set, color(kit, "surface/panel"));
-  bindStroke(set, color(kit, "border/default"));
+  bindFill(set, roleVar(kit, "panel"));
+  bindStroke(set, roleVar(kit, "border"));
   if (set.dashPattern.join() !== "4,4") set.dashPattern = [4, 4];
-  bindRadius(set, space(kit, "radius/md"));
+  bindRadius(set, roleVar(kit, "radiusMd"));
   spec.wire?.(set, comps);
   layoutVariants(set, comps, spec.variants, spec.columnProp);
   return set;
@@ -387,7 +392,7 @@ export function combos(axes: Record<string, readonly string[]>): Props[] {
 }
 
 /**
- * Focus indicator: a 2px focus/ring outline drawn as an absolutely positioned layer, so it never
+ * Focus indicator: a 2px outline in the config's roles.focus, drawn as an absolutely positioned layer, so it never
  * shifts auto layout. "outside" sits 3px outside the control (buttons, chips, checkbox, input
  * fields); "inside" sits on the edge (grid cells, tabs, which touch their neighbours); "inset" sits
  * 1px further in, inside a flagged cell's warning/error border so both stay visible. Pass on=false
@@ -413,7 +418,7 @@ export function ensureFocusRing(
   if (ring.getPluginData(pluginKey()) !== "generated") ring.setPluginData(pluginKey(), "generated");
   if (ring.layoutPositioning !== "ABSOLUTE") ring.layoutPositioning = "ABSOLUTE";
   if (!Array.isArray(ring.fills) || ring.fills.length) ring.fills = [];
-  bindStroke(ring, color(kit, "focus/ring"), 2);
+  bindStroke(ring, roleVar(kit, "focus"), 2);
   if (radius) bindRadius(ring, radius);
   const offset = placement === "outside" ? 3 : placement === "inset" ? -1 : 0;
   const w = comp.width + offset * 2;

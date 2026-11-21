@@ -25,6 +25,7 @@ const require = createRequire(import.meta.url);
  */
 const COMMANDS = {
   "tokens:css": { file: "tokens/build-css.mjs", about: "Write the token CSS (dist/tokens.css, or the file given)" },
+  "tokens:dtcg": { file: "tokens/build-dtcg.ts", tsx: true, about: "Write the tokens in the DTCG format (tokens.dtcg.out, dist/tokens.dtcg.json, or the file given)" },
   contrast: { file: "tokens/contrast.mjs", about: "WCAG contrast of every pair in the token file's contrast rules" },
   "contrast:failures": { file: "tokens/contrast.mjs", args: ["--failures-only"], about: "The same, listing only failing pairs" },
   "check:tokens": { file: "tokens/check.mjs", about: "Token descriptions, versions, and the name rule" },
@@ -99,6 +100,7 @@ function checkConfig({ file, config }) {
 const CONTENT_MODULES = [
   ["ai.content", (c) => c.ai?.content, "format/ai.ts", "AiContent"],
   ["mcp.profile", (c) => c.mcp?.profile, "format/mcp.ts", "McpProfile"],
+  ["tokens.dtcg.content", (c) => c.tokens?.dtcg?.content, "format/ai.ts", "DtcgContent"],
   ["site.pages", (c) => c.site?.pages, "site/types.ts", "PageList"],
   ["site.tokenSite", (c) => c.site?.tokenSite, "site/types.ts", "TokenSiteCopy"],
   ["docs.sync", (c) => c.docs?.sync, "docs/types.ts", "DocsFile[]"],
@@ -113,9 +115,10 @@ function specifier(from, file) {
 
 /**
  * Foundry's own code, and its declarations of the .mjs modules TypeScript imports (lib/declarations.mjs); then, when
- * run inside a design system, the content modules its config names (the AI export's words, the MCP profile, the site's
- * page list and token reference words, the docs-sentence table, the replay record's words), with Foundry's compiler
- * settings: each module's default export is checked against its format, whether or not the module declares its type.
+ * run inside a design system, the content modules its config names (the AI export's words, the MCP profile, the DTCG
+ * file's words, the site's page list and token reference words, the docs-sentence table, the replay record's words),
+ * with Foundry's compiler settings: each module's default export is checked against its format, whether or not the
+ * module declares its type.
  */
 function typecheck() {
   const tsc = join(dirname(require.resolve("typescript/package.json")), "bin", "tsc");

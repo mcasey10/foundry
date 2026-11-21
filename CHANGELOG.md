@@ -83,6 +83,30 @@ All notable changes to Foundry are recorded here. The format follows
   `definitions.file` and `docs.file` (named in the library checks' messages) (0.1.0-pre.6).
 - `runPlugin` checks that every page the registry builds is in `figma.pages` before it builds anything, and stops
   with one line naming the page if one isn't (0.1.0-pre.6).
+- `foundry tokens:dtcg [file]`: the token file in the DTCG format without a code target, by the same writer as the AI
+  export's `tokens.dtcg.json` (the two files are byte for byte the same). `tokens.dtcg` in the config gives its file
+  (`dist/tokens.dtcg.json` unless it says otherwise), the module of its words (`content`, a `DtcgContent`, which
+  `typecheck` checks; else the AI export's content) and its extension key (else `ai.extensionKey`). The words' type is
+  now its own interface, `DtcgContent` in `format/ai.ts`, and `AiContent`'s `dtcg` is one (0.1.0-pre.7).
+- Text styles take a `textCase` (Figma's names: `UPPER`, `LOWER`, `TITLE`, or `ORIGINAL`): the CSS text class gets
+  `text-transform`, the DTCG token `$extensions.textCase`, and the Figma text style its text case (its description
+  says "uppercase"). An italic font style ("Italic", "Bold Italic") gives the CSS text class `font-style: italic`, with
+  the weight from the rest of the name, and the DTCG token that weight and `$extensions.fontStyle: "italic"`; the
+  Figma style has that font style, as before (0.1.0-pre.7).
+- The documentation page scaffold (`plugin/library/docPage.ts`): `docPage` (the page's root frame, redrawn where the
+  old one stood, with the pinned modes) and `docPageDone`, `docHeader`, `section`, `panel`; and `trackedFrame` with
+  `markTemplate`, for a template's frame found again by its node ID, so duplicates are never touched (0.1.0-pre.7).
+- The Foundations page (`plugin/library/pages/foundations.ts`, `buildFoundations`), built from the config's
+  collections and text styles: color swatches per mode with their values and aliases, ramps, type specimens,
+  dimension scales (each token drawn as its Figma scopes say), and moded alias collections with the design system's
+  own sample (the `modeSample` hook). Its words come from the new Figma pages' content format (`format/figma.ts`,
+  `FigmaContent`), which the plugin's entry passes in. Tinplate's plugin builds its Foundations page with it, so its
+  `figma.pages` lists Foundations before Components and its stand-in page builder is gone (0.1.0-pre.7).
+- `roles` gains the roles Foundry's Figma drawing uses: `accentSubtle`, `note`, `positiveBorder`, `criticalBorder`,
+  `toneSubtle` and `toneStrong` (with `{tone}`), `radiusPill`, the spacing steps `space2xs` to `space2xl`,
+  `pagePadding`, `barHeight`, and the text styles `textDisplay`, `textTitle`, `textHeading`, `textBodyStrong`,
+  `textLink`, `textLabel` and `textCaption`. `runPlugin` takes the config's `roles` (optional; a page that needs a role
+  the config doesn't name stops and says which) (0.1.0-pre.7).
 
 ### Changed
 
@@ -172,6 +196,16 @@ All notable changes to Foundry are recorded here. The format follows
     resolves to nothing is reported as an unknown alias, not an unknown primitive.
   - A text style's description names the token file from `tokens.file`; for a file named `tokens.json` it reads as
     before.
+- Foundry's drawing in the plugin uses the config's `roles` instead of Sterling's token and text style names
+  (`plugin/core/roles.ts`: `roleVar`, `roleStyle`): the documentation blocks (`plugin/core/docBlocks.ts`), a component
+  set's frame and the focus ring (`plugin/core/ensure.ts`), the icon grid, and `text()`'s default color. `text()` and
+  `ensureText()` also take a variable as the color, `para()`'s style and color default to the `textBody` and
+  `textMuted` roles, and `text()` with the style `""` (a design system without text styles) uses Figma's default font
+  without a warning (0.1.0-pre.7).
+- The stroke scale binds a stroke weight to the `stroke/*` variable whose value it equals (a 1.5px `stroke/control`
+  too), instead of reading the width from a name `stroke/<integer>` (0.1.0-pre.7).
+- "Build library" works without `figma.componentsPage` (a design system with no components yet): there are no
+  documentation links to apply, and the library checks cover the variables (0.1.0-pre.7).
 
 ### Deprecated
 

@@ -115,9 +115,12 @@
       "theme": "Light"
     },
     "pages": [
+      "Foundations",
       "Components"
     ],
-    "redrawnPages": [],
+    "redrawnPages": [
+      "Foundations"
+    ],
     "componentsPage": "Components",
     "examples": []
   },
@@ -137,7 +140,18 @@
     "critical": "theme/bad",
     "radiusXs": "space/round",
     "radiusSm": "space/round",
-    "radiusMd": "space/round"
+    "radiusMd": "space/round",
+    "radiusPill": "space/round",
+    "accentSubtle": "theme/page",
+    "space2xs": "space/small",
+    "spaceXs": "space/small",
+    "spaceSm": "space/small",
+    "spaceMd": "space/small",
+    "spaceLg": "space/large",
+    "spaceXl": "space/large",
+    "space2xl": "space/large",
+    "pagePadding": "space/large",
+    "barHeight": "space/large"
   },
   "site": {
     "out": "site",

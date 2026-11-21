@@ -38,7 +38,8 @@ export interface ModeSelector {
 /**
  * The token each part of a generated page is styled with, as "<group>/<name>" ("color/surface/panel",
  * "spacing/radius/md"); a text style as "<typography group>/<style>". The website's page shell and token reference
- * use them; page CSS names them as role(panel). Each is optional until something uses it.
+ * use them (page CSS names them as role(panel)), and so do the Figma plugin's documentation pages and drawing helpers
+ * (plugin/core/roles.ts). Each is optional until something uses it.
  */
 export interface Roles {
   /** The page's background. */
@@ -70,6 +71,40 @@ export interface Roles {
   textBody?: string;
   /** The text style whose font code is set in (css.monoFallback without it). */
   mono?: string;
+  // The Figma plugin's documentation pages and drawing helpers use the roles above and these:
+  /** A light accent fill: number badges, size and radius samples. */
+  accentSubtle?: string;
+  /** A note's text, such as a limit the plugin can't set (Foundations, under the type specimens). */
+  note?: string;
+  /** The edge of a "do" example (do / don't pairs); its icon and word are `positive`. */
+  positiveBorder?: string;
+  /** The edge of a "don't" example; its icon and word are `critical`. */
+  criticalBorder?: string;
+  /** A stage's fill in a stage diagram, with {tone} for the stage's tone ("color/status/{tone}-subtle"). */
+  toneSubtle?: string;
+  /** A stage's text in a stage diagram, with {tone} for the stage's tone. */
+  toneStrong?: string;
+  radiusPill?: string;
+  /** The spacing steps documentation frames use, smallest first. */
+  space2xs?: string;
+  spaceXs?: string;
+  spaceSm?: string;
+  spaceMd?: string;
+  spaceLg?: string;
+  spaceXl?: string;
+  space2xl?: string;
+  /** A documentation page's padding and the gap between its sections. */
+  pagePadding?: string;
+  /** The height of a spacing bar (Foundations). */
+  barHeight?: string;
+  /** Text styles: page titles, section titles, panel headings, strong body text, links, labels, captions. */
+  textDisplay?: string;
+  textTitle?: string;
+  textHeading?: string;
+  textBodyStrong?: string;
+  textLink?: string;
+  textLabel?: string;
+  textCaption?: string;
 }
 
 export interface FoundryConfig {
@@ -82,6 +117,8 @@ export interface FoundryConfig {
     namesModule?: Path;
     collections: Collection[];
     typography?: { group: string };
+    /** foundry tokens:dtcg: its file, the module that gives its words (format/ai.ts DtcgContent), its extension key. */
+    dtcg?: { out?: Path; content?: Path; extensionKey?: string };
     contrast?: { group: string; collection: string; levels: Record<string, number | null> };
   };
   css: {

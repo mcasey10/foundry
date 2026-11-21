@@ -15,6 +15,17 @@ export interface IndexFacts {
   packageName: string;
 }
 
+/**
+ * The words of the DTCG token file (tokens.dtcg.json): the file's description, each group's description (a group
+ * without one uses its $notes), and the CSS note. The AI export takes them from its content (`dtcg`); `foundry
+ * tokens:dtcg` from `tokens.dtcg.content` when the config names one, else from the AI export's content.
+ */
+export interface DtcgContent {
+  description(context: { defaultModes: Record<string, string>; extensionKey: string }): string;
+  groups: Record<string, (context: { defaultMode?: string }) => string>;
+  css: string;
+}
+
 /** A link in llms.txt. */
 export interface LlmsLink {
   title: string;
@@ -57,12 +68,8 @@ export interface AiContent {
    * prop. Needed when there are icons.
    */
   icon?: { component: string; source: string; note: string };
-  /** tokens.dtcg.json: the file's description, each group's description (a group without one uses its $notes), and the CSS note. */
-  dtcg: {
-    description(context: { defaultModes: Record<string, string>; extensionKey: string }): string;
-    groups: Record<string, (context: { defaultMode?: string }) => string>;
-    css: string;
-  };
+  /** tokens.dtcg.json: its words (DtcgContent). */
+  dtcg: DtcgContent;
   /** What each file besides the index contains, by file name, from the counts. */
   contains(counts: { components: number; icons: number; sections: number; patterns: number }): Record<string, string>;
   /** index.json: everything but the name, version, release date, file list, package name and tool list. */

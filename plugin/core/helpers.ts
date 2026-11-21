@@ -3,8 +3,10 @@
 
 import { collectionName, collectionNameOf, type KitVariables } from "./variables";
 import type { TextStyleIndex } from "./textStyles";
+import { tokenGroup } from "./tokens";
 import { created, updated, warn } from "./log";
 import { pluginKey, setup } from "./setup";
+import { roleVar } from "./roles";
 
 export { pluginKey } from "./setup";
 
@@ -63,21 +65,24 @@ export function recolor(shape: MinimalFillsMixin & MinimalStrokesMixin, variable
   }
 }
 
-/** Stroke-width variables (stroke/N in the size group's collection) by width; set once per run by useStrokeScale. */
+/** Stroke-width variables (stroke/<name> in the size group's collection) by their value; set once per run by useStrokeScale. */
 const strokeScale = new Map<number, Variable>();
 
 /**
- * Registers the stroke-width variables (stroke/N in the collection of the token group "size") so bindStroke binds
- * 1px / 2px weights to them. Without a size group there is no stroke scale.
+ * Registers the stroke-width variables (every stroke/<name> in the collection of the token group "size") by their
+ * value in the token file, so bindStroke binds a weight that equals one of them to it (stroke/1 → 1px; a 1.5px
+ * stroke/control → 1.5px). The first of two with the same value wins. Without a size group there is no stroke scale.
  */
 export function useStrokeScale(kit: { vars: Map<string, Variable> }) {
   strokeScale.clear();
   const size = collectionNameOf("size");
   if (size === undefined) return;
+  const values = tokenGroup("size");
   const prefix = `${size}/stroke/`;
   for (const [key, v] of kit.vars) {
-    const width = key.startsWith(prefix) ? key.slice(prefix.length) : "";
-    if (/^\d+$/.test(width)) strokeScale.set(Number(width), v);
+    if (!key.startsWith(prefix)) continue;
+    const value = values[key.slice(size.length + 1)];
+    if (typeof value === "number" && !strokeScale.has(value)) strokeScale.set(value, v);
   }
 }
 
@@ -95,7 +100,7 @@ export function bindStroke(
     ["strokeBottomWeight", w.bottom ?? 0],
     ["strokeLeftWeight", w.left ?? 0],
   ];
-  // Bind widths that exist on the stroke scale (1px, 2px); zero sides stay literal.
+  // Bind widths that are on the stroke scale (by value); other widths, and zero sides, stay literal.
   for (const [field, width] of fields) setNum(node as unknown as SceneNode, field, strokeScale.get(width) ?? width);
 }
 
@@ -230,19 +235,26 @@ export function append<T extends BaseNode & ChildrenMixin>(parent: T, ...childre
   return parent;
 }
 
-/** Text node using one of the library's text styles and a bound Color variable. */
-export async function text(kit: Kit, chars: string, style: string, colorName = "text/primary"): Promise<TextNode> {
+/** A text's color: a Color variable by name (the collection of the token group "color"), a variable, or roles.text. */
+export const textColor = (kit: Kit, colorName?: string | Variable): Variable =>
+  colorName === undefined ? roleVar(kit, "text") : typeof colorName === "string" ? color(kit, colorName) : colorName;
+
+/**
+ * Text node using one of the library's text styles and a bound color: a Color variable's name, a variable, or (by
+ * default) the config's roles.text. The style "" (a design system without text styles) uses Figma's default font.
+ */
+export async function text(kit: Kit, chars: string, style: string, colorName?: string | Variable): Promise<TextNode> {
   const t = figma.createText();
   t.setPluginData(pluginKey(), "generated");
   const s = kit.styles.get(style);
   if (s) await t.setTextStyleIdAsync(s.id);
   else {
     await figma.loadFontAsync(t.fontName as FontName);
-    warn(`Text style "${style}" missing; "${chars.slice(0, 24)}" uses the default font.`);
+    if (style) warn(`Text style "${style}" missing; "${chars.slice(0, 24)}" uses the default font.`);
   }
   t.characters = chars;
   t.name = chars.length > 40 ? chars.slice(0, 40) + "…" : chars;
-  bindFill(t, color(kit, colorName));
+  bindFill(t, textColor(kit, colorName));
   return t;
 }
 

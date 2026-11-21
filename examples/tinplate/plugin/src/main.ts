@@ -1,14 +1,15 @@
 // Tinplate's Figma plugin: hands Foundry's runPlugin its config, tokens, tables and page builders.
-// Drawing the pages is the design system's own code; Tinplate has none yet, so its one page builder only finds
-// (or makes) the frame the build ends on.
+// Its one documentation page is Foundations, drawn by Foundry's builder with Tinplate's words (content/figma.ts).
 
-import { designSystem, figma as figmaConfig, tokens as tokenModel } from "../../foundry.config.json";
+import { designSystem, figma as figmaConfig, tokens as tokenModel, roles } from "../../foundry.config.json";
 import tokens from "../../tokens/tokens.json";
 import { version } from "../../package.json";
 import { runPlugin } from "../../../../plugin/main";
+import { buildFoundations } from "../../../../plugin/library/pages/foundations";
 import { variantCount, type ComponentDef } from "../../../../format/components";
 import { COMPONENTS } from "../../definitions/components";
 import { COMPONENT_DOCS, docFor } from "../../definitions/docs";
+import content from "../../content/figma";
 
 const components = COMPONENTS as unknown as Record<string, ComponentDef>;
 
@@ -17,6 +18,7 @@ runPlugin({
   tokenModel: tokenModel as never,
   figma: figmaConfig as never,
   tokens,
+  roles,
   version,
   definitions: {
     components,
@@ -31,13 +33,7 @@ runPlugin({
     describe: (name) => docFor(name)?.description ?? "",
   },
   icons: { glyphs: {}, svgFor: (body) => body },
-  pages: [
-    {
-      page: "Components",
-      focus: true,
-      build: async (_kit, page) => page.findChild((n) => n.name === "Tinplate") ?? page.appendChild(Object.assign(figma.createFrame(), { name: "Tinplate" })),
-    },
-  ],
+  pages: [{ page: "Foundations", focus: true, build: (kit, page) => buildFoundations(kit, page, content.foundations) }],
   checks: { linkText: [], components: [], linkPages: [] },
   examples: {},
 });

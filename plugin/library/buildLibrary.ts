@@ -2,7 +2,8 @@
 // variables, styles, and components are matched by name and updated in place; documentation
 // frames are rebuilt where they were. Never touches an example's screens or data.
 // The pages come from the config (`figma.pages`, in order); their builders, in build order, and the design system's
-// check rows from runPlugin.
+// check rows from runPlugin. A design system with no components yet has no `figma.componentsPage`: then there are no
+// documentation links to apply, and the library checks cover the variables only.
 
 import { buildVariables } from "../core/variables";
 import { buildTextStyles } from "../core/textStyles";
@@ -48,8 +49,8 @@ export async function buildLibrary(): Promise<BuildResult> {
     }
   }
   // Documentation links point at Guidelines and Patterns frames, which were just redrawn; then check the library.
-  const componentsPage = pages.get(config.componentsPage!)!;
-  await applyDocLinks(componentsPage, pages);
+  const componentsPage = config.componentsPage === undefined ? undefined : pages.get(config.componentsPage)!;
+  if (componentsPage) await applyDocLinks(componentsPage, pages);
   checkLibrary(kit, componentsPage);
   // Link text inside instances must follow its component (and so the link text styles and their underline).
   for (const p of checks.linkPages.map((name) => pages.get(name)).filter((page): page is PageNode => !!page)) {

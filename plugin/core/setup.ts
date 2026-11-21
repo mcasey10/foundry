@@ -2,7 +2,7 @@
 // pages and examples. Set once per run, before anything is built. Read it only inside functions, never while modules
 // load: modules are evaluated before the entry calls runPlugin.
 
-import type { FoundryConfig } from "../../config/types";
+import type { FoundryConfig, Roles } from "../../config/types";
 import type { ComponentDef, PropertyDef } from "../../format/components";
 import type { ComponentDoc, IconDoc, ResolvedDoc } from "../../format/docs";
 import type { Kit } from "./helpers";
@@ -62,6 +62,8 @@ export interface PluginSetup {
   figma: FigmaConfig;
   /** The token file. */
   tokens: Record<string, unknown>;
+  /** The config's `roles`: the tokens and text styles Foundry's drawing helpers and documentation pages use (roles.ts). */
+  roles?: Roles;
   version: string;
   definitions: {
     /** The definitions table's file (the code target's `definitions`), named in the library checks' messages. */

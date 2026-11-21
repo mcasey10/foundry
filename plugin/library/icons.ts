@@ -5,11 +5,13 @@
 // Glyphs are only redrawn when their SVG source changes, keeping node IDs stable.
 
 // The glyphs (name → SVG body), the SVG wrapper, the prefix and the descriptions are the design system's (runPlugin).
+// The grid is drawn with the config's roles: text (the glyphs), spaceMd, textCaption and textMuted (each name).
 
-import { Kit, color, space, recolor, pluginKey, setDescription } from "../core/helpers";
+import { Kit, recolor, pluginKey, setDescription } from "../core/helpers";
 import { ensureFrame, ensureText, findComponent } from "../core/ensure";
 import { created, updated } from "../core/log";
 import { setup } from "../core/setup";
+import { roleVar, roleStyle } from "../core/roles";
 
 export type IconIndex = Map<string, ComponentNode>;
 
@@ -30,7 +32,7 @@ function drawGlyph(comp: ComponentNode, svg: string) {
 
 export async function buildIcons(kit: Kit, page: PageNode, grid: FrameNode): Promise<IconIndex> {
   const index: IconIndex = new Map();
-  const ink = color(kit, "text/primary");
+  const ink = roleVar(kit, "text");
   const { icons, docs } = setup();
   const glyphs = Object.entries(icons.glyphs);
   if (glyphs.length && !icons.prefix) throw new Error("icons.prefix is missing: the icon components need a name prefix");
@@ -38,7 +40,7 @@ export async function buildIcons(kit: Kit, page: PageNode, grid: FrameNode): Pro
   for (const [name, body] of glyphs) {
     const icon = `${icons.prefix}${name}`;
     const svg = icons.svgFor(body);
-    const cell = ensureFrame(grid, `Cell/${name}`, { gap: space(kit, "space/8"), align: "CENTER" }, i++);
+    const cell = ensureFrame(grid, `Cell/${name}`, { gap: roleVar(kit, "spaceMd"), align: "CENTER" }, i++);
     let comp = findComponent(page, icon);
     if (!comp) {
       comp = figma.createComponent();
@@ -58,7 +60,7 @@ export async function buildIcons(kit: Kit, page: PageNode, grid: FrameNode): Pro
 
     for (const g of comp.findAll((n) => n.name === "Glyph")) recolor(g as VectorNode, ink);
     if (comp.parent === cell) {
-      await ensureText(kit, cell, "Name", name, "Caption", "text/secondary", 1);
+      await ensureText(kit, cell, "Name", name, roleStyle("textCaption"), roleVar(kit, "textMuted"), 1);
     }
     index.set(name, comp);
   }

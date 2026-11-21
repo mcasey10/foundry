@@ -1,16 +1,23 @@
 // The design tokens in the Design Tokens (DTCG) format, version 2025.10: the token file as the config describes it.
 // The format has no modes, so each moded token's $value is its default mode and every mode is listed, with the
 // value it resolves to, under $extensions[<extensionKey>].modes. Group paths follow the token names
-// (surface/background is color.surface.background). Used by the AI export (ai/tokens.dtcg.json).
+// (surface/background is color.surface.background). Used by the AI export (ai/tokens.dtcg.json) and by
+// `foundry tokens:dtcg` (build-dtcg.ts), which writes the same file without a code target.
 
 import type { Collection, FoundryConfig } from "../config/types";
-import type { AiContent } from "../format/ai";
+import type { DtcgContent } from "../format/ai";
 import { namesFor } from "./names.mjs";
 
 type Json = Record<string, any>;
 const entries = (group: Json) => Object.entries(group).filter(([key]) => !key.startsWith("$"));
 const aliasOf = (raw: unknown) => /^\{(.+)\}$/.exec(String(raw))?.[1] ?? null;
 const WEIGHTS: Record<string, number> = { Thin: 100, Light: 300, Regular: 400, Medium: 500, "Semi Bold": 600, Bold: 700, "Extra Bold": 800 };
+/** A font style's weight and whether it is italic: "Bold Italic" → 700, italic; "Italic" → 400, italic. */
+function fontStyleParts(fontStyle: string) {
+  const italic = /(^|\s)Italic$/.test(fontStyle);
+  const weight = italic ? fontStyle.replace(/\s*Italic$/, "") || "Regular" : fontStyle;
+  return { weight: WEIGHTS[weight] ?? 400, italic };
+}
 const round = (n: number, places: number) => Math.round(n * 10 ** places) / 10 ** places;
 
 /** "#14181D80" → { colorSpace: "srgb", components: [r, g, b], alpha, hex } with components from 0 to 1. */
@@ -47,7 +54,7 @@ function place(group: Json, name: string, token: Json) {
  * collection's shape, type, modes and aliases. `words` are the design system's descriptions (its AI content's
  * `dtcg`); `extensionKey` is the key of its own data in each $extensions.
  */
-export function buildDtcg(tokens: Json, config: FoundryConfig, words: AiContent["dtcg"], extensionKey: string) {
+export function buildDtcg(tokens: Json, config: FoundryConfig, words: DtcgContent, extensionKey: string) {
   const { cssVar, cssClass } = namesFor(config.tokens.prefix);
   const collections = config.tokens.collections;
   const byGroup = new Map(collections.map((c) => [c.group, c]));
@@ -110,12 +117,13 @@ export function buildDtcg(tokens: Json, config: FoundryConfig, words: AiContent[
   const typography: Json = {};
   if (typographyGroup) typography.$description = words.groups[typographyGroup]({});
   for (const [name, style] of typographyGroup ? entries(tokens[typographyGroup].styles) : []) {
+    const { weight, italic } = fontStyleParts(style.fontStyle);
     typography[name] = {
       $type: "typography",
       $value: {
         fontFamily: style.fontFamily ?? tokens[typographyGroup!].fontFamily,
         fontSize: px(style.fontSize),
-        fontWeight: WEIGHTS[style.fontStyle] ?? 400,
+        fontWeight: weight,
         letterSpacing: px(style.letterSpacing),
         lineHeight: round(style.lineHeight / style.fontSize, 4),
       },
@@ -126,6 +134,9 @@ export function buildDtcg(tokens: Json, config: FoundryConfig, words: AiContent[
         lineHeightPx: style.lineHeight,
         ...(style.tabularFigures ? { tabularFigures: true } : {}),
         ...(style.textDecoration ? { textDecoration: style.textDecoration } : {}),
+        // The format's typography value has no font style or text case: an italic style and a text case are here.
+        ...(italic ? { fontStyle: "italic" } : {}),
+        ...(style.textCase && style.textCase !== "ORIGINAL" ? { textCase: style.textCase } : {}),
       }),
     };
   }

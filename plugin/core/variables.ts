@@ -110,7 +110,7 @@ function upsertVariable(
 }
 
 /** A variable's scopes: the first of the collection's rules whose `match` matches its name (no `match`: any name). */
-function scopesFor(c: Collection, name: string): VariableScope[] {
+export function scopesFor(c: Collection, name: string): VariableScope[] {
   const rule = (c.figmaScopes ?? []).find((r) => r.match === undefined || new RegExp(r.match).test(name));
   return rule ? ([...rule.scopes] as VariableScope[]) : [];
 }

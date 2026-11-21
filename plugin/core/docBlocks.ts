@@ -1,17 +1,19 @@
 // Building blocks for documentation frames (Read me page, "About this example"):
 // wrapping paragraphs, titled sections, definition lists, numbered steps, and a stage diagram.
-// Everything is bound to tokens like the rest of the library.
+// Everything is bound to tokens like the rest of the library: the tokens and text styles are the config's roles
+// (roles.ts). A color or style a caller passes is its own: a Color variable's name, or a text style's name.
 
-import { Kit, color, space, frame, append, text, recolor, solid } from "./helpers";
+import { Kit, frame, append, text, recolor, solid } from "./helpers";
+import { roleVar, roleStyle } from "./roles";
 
 /** Loads every font a text uses, which Figma needs before a hyperlink is set. */
 async function loadFonts(t: TextNode) {
   for (const font of t.getRangeAllFontNames(0, t.characters.length)) await figma.loadFontAsync(font);
 }
 
-/** A link on its own line: the Body-link text style (its underline is part of the style), in the accent color. */
+/** A link on its own line: the textLink role's style (its underline is part of the style), in the accent color. */
 export async function link(kit: Kit, parent: FrameNode, chars: string, url: string) {
-  const t = await text(kit, chars, "Body-link", "accent/default");
+  const t = await text(kit, chars, roleStyle("textLink"), roleVar(kit, "accent"));
   parent.appendChild(t);
   await loadFonts(t);
   t.hyperlink = { type: "URL", value: url };
@@ -23,17 +25,17 @@ export async function linkPart(kit: Kit, t: TextNode, part: string, url: string)
   const start = t.characters.indexOf(part);
   if (start < 0) throw new Error(`"${part}" isn't in "${t.characters}"`);
   const end = start + part.length;
-  const style = kit.styles.get("Body-link");
+  const style = kit.styles.get(roleStyle("textLink"));
   if (style) await t.setRangeTextStyleIdAsync(start, end, style.id);
-  const accent = color(kit, "accent/default");
+  const accent = roleVar(kit, "accent");
   if (accent) t.setRangeFills(start, end, [solid(accent)]);
   await loadFonts(t);
   t.setRangeHyperlink(start, end, { type: "URL", value: url });
 }
 
-/** Paragraph that wraps to its parent's width. */
-export async function para(kit: Kit, parent: FrameNode, chars: string, style = "Body", colorName = "text/secondary") {
-  const t = await text(kit, chars, style, colorName);
+/** Paragraph that wraps to its parent's width: in the textBody and textMuted roles unless a style and color are given. */
+export async function para(kit: Kit, parent: FrameNode, chars: string, style?: string, colorName?: string | Variable) {
+  const t = await text(kit, chars, style ?? roleStyle("textBody"), colorName ?? roleVar(kit, "textMuted"));
   parent.appendChild(t);
   t.layoutSizingHorizontal = "FILL";
   return t;
@@ -42,27 +44,27 @@ export async function para(kit: Kit, parent: FrameNode, chars: string, style = "
 /** Panel with a Title, stretched to its parent's width. */
 export async function docSection(kit: Kit, root: FrameNode, title: string): Promise<FrameNode> {
   const s = frame(title, {
-    gap: space(kit, "space/12"),
-    padding: space(kit, "space/24"),
-    fill: color(kit, "surface/panel"),
-    stroke: color(kit, "border/default"),
-    radius: space(kit, "radius/md"),
+    gap: roleVar(kit, "spaceLg"),
+    padding: roleVar(kit, "space2xl"),
+    fill: roleVar(kit, "panel"),
+    stroke: roleVar(kit, "border"),
+    radius: roleVar(kit, "radiusMd"),
   });
   root.appendChild(s);
   s.layoutSizingHorizontal = "FILL";
-  s.appendChild(await text(kit, title, "Title"));
+  s.appendChild(await text(kit, title, roleStyle("textTitle")));
   return s;
 }
 
 /** Two-column list: bold term + wrapping description. */
 export async function definitions(kit: Kit, parent: FrameNode, rows: [string, string][], termWidth = 200) {
   for (const [term, desc] of rows) {
-    const row = frame(`Row/${term}`, { direction: "HORIZONTAL", gap: space(kit, "space/16") });
+    const row = frame(`Row/${term}`, { direction: "HORIZONTAL", gap: roleVar(kit, "spaceXl") });
     parent.appendChild(row);
     row.layoutSizingHorizontal = "FILL";
     const label = frame("Term", { width: termWidth });
     row.appendChild(label);
-    const termText = await text(kit, term, "Body-strong");
+    const termText = await text(kit, term, roleStyle("textBodyStrong"));
     label.appendChild(termText);
     termText.layoutSizingHorizontal = "FILL"; // long terms wrap inside the column instead of overflowing
     const body = frame("Description", {});
@@ -75,38 +77,41 @@ export async function definitions(kit: Kit, parent: FrameNode, rows: [string, st
 /** Numbered steps. */
 export async function steps(kit: Kit, parent: FrameNode, items: string[]) {
   for (const [i, item] of items.entries()) {
-    const row = frame(`Step ${i + 1}`, { direction: "HORIZONTAL", gap: space(kit, "space/12") });
+    const row = frame(`Step ${i + 1}`, { direction: "HORIZONTAL", gap: roleVar(kit, "spaceLg") });
     parent.appendChild(row);
     row.layoutSizingHorizontal = "FILL";
     const n = frame("Number", { width: 24 });
-    n.appendChild(await text(kit, `${i + 1}.`, "Body-strong", "accent/default"));
+    n.appendChild(await text(kit, `${i + 1}.`, roleStyle("textBodyStrong"), roleVar(kit, "accent")));
     row.appendChild(n);
     const body = frame("Text", {});
     row.appendChild(body);
     body.layoutGrow = 1;
-    await para(kit, body, item, "Body", "text/primary");
+    await para(kit, body, item, roleStyle("textBody"), roleVar(kit, "text"));
   }
 }
 
-/** Stage diagram: tinted boxes (status tones) joined by arrows, each with a title and subtitle. */
+/**
+ * Stage diagram: tinted boxes joined by arrows, each with a title and subtitle. A stage's tone fills the "{tone}" in the
+ * toneSubtle (box) and toneStrong (text) roles.
+ */
 export async function stageDiagram(kit: Kit, parent: FrameNode, stages: [string, string, string][]) {
-  const row = frame("Stage diagram", { direction: "HORIZONTAL", align: "CENTER", gap: space(kit, "space/8"), wrap: true });
+  const row = frame("Stage diagram", { direction: "HORIZONTAL", align: "CENTER", gap: roleVar(kit, "spaceMd"), wrap: true });
   parent.appendChild(row);
   row.layoutSizingHorizontal = "FILL";
   for (const [i, [title, sub, tone]] of stages.entries()) {
     const box = frame(`Stage/${title}`, {
-      gap: space(kit, "space/2"),
-      padding: { x: space(kit, "space/12"), y: space(kit, "space/8") },
-      fill: color(kit, `status/${tone}-subtle`),
-      radius: space(kit, "radius/sm"),
+      gap: roleVar(kit, "space2xs"),
+      padding: { x: roleVar(kit, "spaceLg"), y: roleVar(kit, "spaceMd") },
+      fill: roleVar(kit, "toneSubtle", tone),
+      radius: roleVar(kit, "radiusSm"),
     });
     append(
       box,
-      await text(kit, title, "Body-strong", `status/${tone}-strong`),
-      await text(kit, sub, "Caption", `status/${tone}-strong`)
+      await text(kit, title, roleStyle("textBodyStrong"), roleVar(kit, "toneStrong", tone)),
+      await text(kit, sub, roleStyle("textCaption"), roleVar(kit, "toneStrong", tone))
     );
     row.appendChild(box);
-    if (i < stages.length - 1) row.appendChild(await text(kit, "→", "Heading", "text/secondary"));
+    if (i < stages.length - 1) row.appendChild(await text(kit, "→", roleStyle("textHeading"), roleVar(kit, "textMuted")));
   }
   return row;
 }
@@ -116,14 +121,14 @@ export async function stageDiagram(kit: Kit, parent: FrameNode, stages: [string,
  * last, which fills. An empty first cell continues the group above it (the group label appears once).
  */
 export async function docTable(kit: Kit, parent: FrameNode, name: string, headers: string[], rows: string[][], widths: number[]) {
-  const table = frame(name, { stroke: color(kit, "border/default"), radius: space(kit, "radius/sm"), clip: true });
+  const table = frame(name, { stroke: roleVar(kit, "border"), radius: roleVar(kit, "radiusSm"), clip: true });
   parent.appendChild(table);
   table.layoutSizingHorizontal = "FILL";
   const addRow = async (cells: string[], header: boolean, groupStart: boolean, i: number) => {
     const row = frame(header ? "Header" : `Row ${i + 1}`, {
       direction: "HORIZONTAL",
-      fill: color(kit, header ? "surface/hover" : "surface/panel"),
-      stroke: color(kit, "border/default"),
+      fill: roleVar(kit, header ? "hover" : "panel"),
+      stroke: roleVar(kit, "border"),
       // A full separator starts each group; rows inside a group only separate the Good / Bad columns.
       strokeSides: { top: header || i === 0 ? 0 : groupStart ? 1 : 0 },
     });
@@ -132,15 +137,15 @@ export async function docTable(kit: Kit, parent: FrameNode, name: string, header
     for (const [c, chars] of cells.entries()) {
       const last = c === cells.length - 1;
       const cell = frame(headers[c] || `Column ${c + 1}`, {
-        padding: { x: space(kit, "space/12"), y: space(kit, "space/8") },
+        padding: { x: roleVar(kit, "spaceLg"), y: roleVar(kit, "spaceMd") },
         width: last ? undefined : widths[c],
-        stroke: !header && !groupStart && c > 0 ? color(kit, "border/default") : undefined,
+        stroke: !header && !groupStart && c > 0 ? roleVar(kit, "border") : undefined,
         strokeSides: { top: 1 },
       });
       row.appendChild(cell);
       if (last) cell.layoutGrow = 1;
       if (cell.layoutAlign !== "STRETCH") cell.layoutAlign = "STRETCH";
-      if (chars) await para(kit, cell, chars, header || c === 0 ? "Body-strong" : "Body", "text/primary");
+      if (chars) await para(kit, cell, chars, roleStyle(header || c === 0 ? "textBodyStrong" : "textBody"), roleVar(kit, "text"));
     }
   };
   await addRow(headers, true, true, -1);
@@ -148,7 +153,11 @@ export async function docTable(kit: Kit, parent: FrameNode, name: string, header
   return table;
 }
 
-/** A labeled Do / Don't pair: each side has an icon plus the word, so it never relies on color alone. */
+/**
+ * A labeled Do / Don't pair: each side has an icon plus the word, so it never relies on color alone. Each side's edge
+ * is positiveBorder or criticalBorder, its icon and word positive or critical (roles). The icons are circle-check and
+ * circle-x from the design system's icons.
+ */
 export async function doDont(
   kit: Kit,
   parent: FrameNode,
@@ -157,40 +166,40 @@ export async function doDont(
   good: { node: SceneNode; note: string },
   bad: { node: SceneNode; note: string }
 ) {
-  const pair = frame(`Do and don't/${rule}`, { gap: space(kit, "space/8") });
+  const pair = frame(`Do and don't/${rule}`, { gap: roleVar(kit, "spaceMd") });
   parent.appendChild(pair);
   pair.layoutSizingHorizontal = "FILL";
-  pair.appendChild(await text(kit, rule, "Body-strong"));
-  const sides = frame("Sides", { direction: "HORIZONTAL", gap: space(kit, "space/16") });
+  pair.appendChild(await text(kit, rule, roleStyle("textBodyStrong")));
+  const sides = frame("Sides", { direction: "HORIZONTAL", gap: roleVar(kit, "spaceXl") });
   pair.appendChild(sides);
   sides.layoutSizingHorizontal = "FILL";
-  for (const [label, tone, icon, side] of [
-    ["Do", "positive", "circle-check", good],
-    ["Don't", "critical", "circle-x", bad],
+  for (const [label, edge, tone, icon, side] of [
+    ["Do", "positiveBorder", "positive", "circle-check", good],
+    ["Don't", "criticalBorder", "critical", "circle-x", bad],
   ] as const) {
     const col = frame(label, {
-      gap: space(kit, "space/8"),
-      padding: space(kit, "space/12"),
-      fill: color(kit, "surface/background"),
-      stroke: color(kit, `status/${tone}`),
+      gap: roleVar(kit, "spaceMd"),
+      padding: roleVar(kit, "spaceLg"),
+      fill: roleVar(kit, "surface"),
+      stroke: roleVar(kit, edge),
       strokeSides: { top: 2 },
-      radius: space(kit, "radius/sm"),
+      radius: roleVar(kit, "radiusSm"),
     });
     sides.appendChild(col);
     col.layoutGrow = 1;
-    const head = frame("Verdict", { direction: "HORIZONTAL", align: "CENTER", gap: space(kit, "space/4") });
+    const head = frame("Verdict", { direction: "HORIZONTAL", align: "CENTER", gap: roleVar(kit, "spaceXs") });
     col.appendChild(head);
     const glyph = icons.get(icon)!.createInstance();
     head.appendChild(glyph);
-    for (const g of glyph.findAll((n) => n.name === "Glyph")) recolor(g as VectorNode, color(kit, `status/${tone}-strong`));
-    head.appendChild(await text(kit, label, "Body-strong", `status/${tone}-strong`));
+    for (const g of glyph.findAll((n) => n.name === "Glyph")) recolor(g as VectorNode, roleVar(kit, tone));
+    head.appendChild(await text(kit, label, roleStyle("textBodyStrong"), roleVar(kit, tone)));
     col.appendChild(side.node);
-    await para(kit, col, side.note, "Caption");
+    await para(kit, col, side.note, roleStyle("textCaption"));
   }
   return pair;
 }
 
-/** Small numbered circle (accent on accent/subtle), shared by flow diagrams and their step lists. */
+/** Small numbered circle (accent on accentSubtle), shared by flow diagrams and their step lists. */
 async function badge(kit: Kit, n: string): Promise<FrameNode> {
   const b = frame(`Badge ${n}`, {
     direction: "HORIZONTAL",
@@ -198,10 +207,10 @@ async function badge(kit: Kit, n: string): Promise<FrameNode> {
     justify: "CENTER",
     width: 18,
     height: 18,
-    radius: space(kit, "radius/pill"),
-    fill: color(kit, "accent/subtle"),
+    radius: roleVar(kit, "radiusPill"),
+    fill: roleVar(kit, "accentSubtle"),
   });
-  b.appendChild(await text(kit, n, "Caption", "accent/default"));
+  b.appendChild(await text(kit, n, roleStyle("textCaption"), roleVar(kit, "accent")));
   return b;
 }
 
@@ -226,28 +235,28 @@ export async function flowDiagram(
   const row = frame(name, {
     direction: "HORIZONTAL",
     align: "CENTER",
-    gap: space(kit, "space/6"),
-    padding: hasHighlight ? { y: space(kit, "space/24") } : undefined,
+    gap: roleVar(kit, "spaceSm"),
+    padding: hasHighlight ? { y: roleVar(kit, "space2xl") } : undefined,
   });
   parent.appendChild(row);
   for (const [i, n] of nodes.entries()) {
     const box = frame(`Node/${n.title}`, {
       align: "CENTER",
-      gap: space(kit, "space/2"),
-      padding: { x: space(kit, "space/8"), y: space(kit, "space/6") },
+      gap: roleVar(kit, "space2xs"),
+      padding: { x: roleVar(kit, "spaceMd"), y: roleVar(kit, "spaceSm") },
       width: nodeWidth,
-      fill: opts.muted ? undefined : color(kit, "surface/panel"),
-      stroke: color(kit, n.highlight ? "accent/default" : "border/default"),
+      fill: opts.muted ? undefined : roleVar(kit, "panel"),
+      stroke: roleVar(kit, n.highlight ? "accent" : "border"),
       strokeSides: { top: n.highlight ? 2 : 1, right: n.highlight ? 2 : 1, bottom: n.highlight ? 2 : 1, left: n.highlight ? 2 : 1 },
-      radius: space(kit, "radius/sm"),
+      radius: roleVar(kit, "radiusSm"),
     });
     row.appendChild(box);
-    const title = await text(kit, n.title, opts.muted ? "Body" : "Body-strong", opts.muted ? "text/secondary" : "text/primary");
+    const title = await text(kit, n.title, roleStyle(opts.muted ? "textBody" : "textBodyStrong"), roleVar(kit, opts.muted ? "textMuted" : "text"));
     box.appendChild(title);
     title.layoutSizingHorizontal = "FILL";
     title.textAlignHorizontal = "CENTER";
     if (n.subtitle) {
-      const sub = await text(kit, n.subtitle, "Caption", "text/secondary");
+      const sub = await text(kit, n.subtitle, roleStyle("textCaption"), roleVar(kit, "textMuted"));
       box.appendChild(sub);
       sub.layoutSizingHorizontal = "FILL";
       sub.textAlignHorizontal = "CENTER";
@@ -259,10 +268,10 @@ export async function flowDiagram(
       n.highlight.y = -n.highlight.height - 4;
     }
     if (i < nodes.length - 1) {
-      const arrow = frame(`Arrow ${i + 1}`, { align: "CENTER", gap: space(kit, "space/2") });
+      const arrow = frame(`Arrow ${i + 1}`, { align: "CENTER", gap: roleVar(kit, "space2xs") });
       row.appendChild(arrow);
       if (edges[i]) arrow.appendChild(await badge(kit, edges[i]));
-      arrow.appendChild(await text(kit, "→", "Heading", "text/secondary"));
+      arrow.appendChild(await text(kit, "→", roleStyle("textHeading"), roleVar(kit, "textMuted")));
     }
   }
   return row;
@@ -271,13 +280,13 @@ export async function flowDiagram(
 /** Steps numbered with the same badges as a flow diagram, so step n matches badge n. */
 export async function badgeSteps(kit: Kit, parent: FrameNode, items: [string, string][]) {
   for (const [n, item] of items) {
-    const row = frame(`Step ${n}`, { direction: "HORIZONTAL", gap: space(kit, "space/8") });
+    const row = frame(`Step ${n}`, { direction: "HORIZONTAL", gap: roleVar(kit, "spaceMd") });
     parent.appendChild(row);
     row.layoutSizingHorizontal = "FILL";
     row.appendChild(await badge(kit, n));
     const body = frame("Text", {});
     row.appendChild(body);
     body.layoutGrow = 1;
-    await para(kit, body, item, "Body", "text/primary");
+    await para(kit, body, item, roleStyle("textBody"), roleVar(kit, "text"));
   }
 }

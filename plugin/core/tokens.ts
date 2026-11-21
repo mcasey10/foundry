@@ -9,11 +9,14 @@ export type ModeValues<T> = Record<string, T>;
 export interface TextStyleToken {
   fontSize: number;
   lineHeight: number;
+  /** The font's style name in Figma ("Regular", "Semi Bold", "Italic", "Bold Italic"). */
   fontStyle: string;
   letterSpacing: number;
   tabularFigures?: boolean;
   /** "underline" for link text styles: the underline is part of the style, never written on a layer. */
   textDecoration?: "underline";
+  /** Figma's text case: "UPPER", "LOWER" or "TITLE" (CSS text-transform uppercase, lowercase, capitalize); "ORIGINAL" or none leaves the text as written. */
+  textCase?: "ORIGINAL" | "UPPER" | "LOWER" | "TITLE";
   /** Extra text appended to the generated style description. */
   description?: string;
   /** Overrides typography.fontFamily for this style (e.g. a monospace Code style). */

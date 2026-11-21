@@ -3,7 +3,9 @@
 // `foundry tokens:css` writes dist/tokens.css, and `foundry tokens:site` inlines the same text.
 // What goes where comes from foundry.config.json: `css.header` (the first line, verbatim), `css.rootOrder` (the
 // groups inside :root), each group's CSS name and comment (`css.groups`), how each non-default mode is selected,
-// and the text style names and font fallbacks.
+// and the text style names and font fallbacks. A text style's class has its font (the weight from its font style),
+// letter spacing, and, when the style has them, tabular figures, its decoration, `font-style: italic` (an italic font
+// style: "Italic", "Bold Italic") and `text-transform` (its textCase: UPPER, LOWER or TITLE).
 
 import { DESIGN_SYSTEM, collectionOf, defaultModeOf, entries, flattenPrimitives, aliasOf, modesOf } from "./load.mjs";
 import { namesFor } from "./names.mjs";
@@ -16,6 +18,14 @@ export const PREFIX = config.tokens.prefix;
 export const { cssVar, cssClass } = namesFor(PREFIX);
 const CSS = config.css;
 const WEIGHTS = { Thin: 100, Light: 300, Regular: 400, Medium: 500, "Semi Bold": 600, Bold: 700, "Extra Bold": 800 };
+/** A font style's weight and whether it is italic: "Bold Italic" → 700, italic; "Italic" → 400, italic. */
+function fontStyleParts(fontStyle) {
+  const italic = /(^|\s)Italic$/.test(fontStyle);
+  const weight = italic ? fontStyle.replace(/\s*Italic$/, "") || "Regular" : fontStyle;
+  return { weight: WEIGHTS[weight] ?? 400, italic };
+}
+/** A text style's textCase (Figma's names) as CSS text-transform. */
+const TEXT_TRANSFORM = { UPPER: "uppercase", LOWER: "lowercase", TITLE: "capitalize" };
 
 /** A token's CSS name in its group: "text/primary" in color → "--stl-color-text-primary". */
 const varOf = (group, name) => cssVar(CSS.groups[group].name.replace("{name}", name));
@@ -96,10 +106,16 @@ export function buildTokenCss(tokens) {
   for (const [name, s] of entries(typography.styles)) {
     const family = s.fontFamily ? `"${s.fontFamily}", ${CSS.monoFallback}` : `var(${cssVar(CSS.fontFamilyVar)})`;
     lines.push(`.${cssClass(CSS.textClass.replace("{name}", name))} {`);
-    lines.push(`  font: ${WEIGHTS[s.fontStyle] ?? 400} ${s.fontSize}px/${s.lineHeight}px ${family};`);
+    const { weight, italic } = fontStyleParts(s.fontStyle);
+    lines.push(`  font: ${weight} ${s.fontSize}px/${s.lineHeight}px ${family};`);
+    if (italic) lines.push("  font-style: italic;");
     lines.push(`  letter-spacing: ${s.letterSpacing}px;`);
     if (s.tabularFigures) lines.push("  font-variant-numeric: tabular-nums;");
     if (s.textDecoration) lines.push(`  text-decoration: ${s.textDecoration};`);
+    if (s.textCase && s.textCase !== "ORIGINAL") {
+      if (!TEXT_TRANSFORM[s.textCase]) throw new Error(`Text style ${name}: textCase "${s.textCase}" isn't one of ${Object.keys(TEXT_TRANSFORM).join(", ")} or ORIGINAL`);
+      lines.push(`  text-transform: ${TEXT_TRANSFORM[s.textCase]};`);
+    }
     lines.push("}");
   }
   return lines.join("\n") + "\n";

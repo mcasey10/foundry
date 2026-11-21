@@ -88,12 +88,13 @@ function linkProblems(kit: Kit, components: (ComponentNode | ComponentSetNode)[]
   return problems;
 }
 
-export function checkLibrary(kit: Kit, componentsPage: PageNode) {
+/** The library checks; without a Components page (no components yet), the components part checks none. */
+export function checkLibrary(kit: Kit, componentsPage: PageNode | undefined) {
   const { docs, definitions, tokenModel, checks } = setup();
   const { docFor, components: COMPONENT_DOCS } = docs;
   const COMPONENTS = definitions.components;
   const failures: string[] = [];
-  const components = publishedComponents(componentsPage);
+  const components = componentsPage ? publishedComponents(componentsPage) : [];
   for (const comp of components) {
     const entry = docFor(comp.name);
     if (!entry) {

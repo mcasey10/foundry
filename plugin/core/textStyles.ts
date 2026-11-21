@@ -1,4 +1,5 @@
-// Creates or updates the text styles (the token file's typography group) by name.
+// Creates or updates the text styles (the token file's typography group) by name. An italic style is a font style
+// ("Italic", "Bold Italic"); a text case ("UPPER") is set on the style.
 //
 // API limitation: TextStyle has no setter for OpenType features, so tabular figures
 // ("tnum") cannot be enabled on the Numeric style from a plugin. The style description
@@ -10,6 +11,9 @@ import { created, updated, warn } from "./log";
 import { setup } from "./setup";
 
 export type TextStyleIndex = Map<string, TextStyle>;
+
+/** How a style's description names its text case. */
+const CASE_WORDS: Record<string, string> = { UPPER: "uppercase", LOWER: "lowercase", TITLE: "title case" };
 
 export async function buildTextStyles(): Promise<TextStyleIndex> {
   const index: TextStyleIndex = new Map();
@@ -48,8 +52,11 @@ export async function buildTextStyles(): Promise<TextStyleIndex> {
     }
     const decoration = spec.textDecoration === "underline" ? "UNDERLINE" : "NONE";
     if (style.textDecoration !== decoration) style.textDecoration = decoration;
+    const textCase: TextCase = spec.textCase ?? "ORIGINAL";
+    if (style.textCase !== textCase) style.textCase = textCase;
+    const caseWord = CASE_WORDS[textCase] ? `, ${CASE_WORDS[textCase]}` : "";
     const description =
-      `${spec.fontSize}/${spec.lineHeight} ${fontName.family} ${spec.fontStyle}${spec.textDecoration ? ", underlined" : ""}. Generated from ${fileName}.` +
+      `${spec.fontSize}/${spec.lineHeight} ${fontName.family} ${spec.fontStyle}${spec.textDecoration ? ", underlined" : ""}${caseWord}. Generated from ${fileName}.` +
       (spec.description ? ` ${spec.description}` : "");
     if (style.description !== description) style.description = description;
     index.set(name, style);

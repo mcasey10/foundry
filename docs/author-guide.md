@@ -154,6 +154,7 @@ Point the config at the schema so your editor checks it as you type:
 | `namesModule` | Optional: your own copy of the name rule, for code that can't import Foundry; `check:tokens` confirms it gives Foundry's names |
 | `collections` | One entry per collection, in build order: see [Tokens and collections](#tokens-and-collections) |
 | `typography` | Optional: `{ group }`, the text styles' group. Without it there are no text styles, font family or text classes |
+| `dtcg` | Optional, for `tokens:dtcg`: `out` (the file, `dist/tokens.dtcg.json` without it), `content` (the module of the file's words, a `DtcgContent`; without it, the AI export's content gives them) and `extensionKey` (without it, `ai.extensionKey`) |
 | `contrast` | Optional: `{ group, collection, levels }`: the group of contrast rules, the collection whose modes they're checked in, and each level's minimum ratio (`null` reports a pair without enforcing it) |
 
 ### `css` (required)
@@ -185,8 +186,9 @@ its Dark is on `[data-mode="dark"]` and under `(prefers-color-scheme: dark)`.
 
 The token each part of a generated page is styled with, as `"<group>/<name>"`; a text style as
 `"<typography group>/<style>"`. The website's page shell and token reference use them, so they look like the
-design system. Every role is optional until a page uses it: a page that needs one the config doesn't name stops and
-says which.
+design system, and so does Foundry's drawing in the Figma plugin (its documentation pages and helpers; the plugin's
+entry hands `roles` to `runPlugin`). Every role is optional until a page uses it: a page that needs one the config
+doesn't name stops and says which.
 
 | Role | Where the page uses it | Tinplate |
 |---|---|---|
@@ -199,6 +201,22 @@ says which.
 | `radiusXs`, `radiusSm`, `radiusMd` | Corner radii: code, controls, panels | `space/round` |
 | `textBody` | The text style whose class the body carries | — (no text styles) |
 | `mono` | The text style whose font code is set in; without it, `css.monoFallback` | — |
+
+The Figma plugin's documentation pages and drawing helpers use the roles above (`surface` is a page's background,
+`panel` a panel's, `hover` a table header's; `text`, `textMuted`, `accent`, `border`, `focus`, the radii and
+`textBody`) and these:
+
+| Role | Where Foundry's Figma drawing uses it | Tinplate |
+|---|---|---|
+| `accentSubtle` | Number badges; the size and radius samples | `theme/page` |
+| `note` | A note's text, such as the one under the type specimens | — |
+| `positiveBorder`, `criticalBorder` | The edge of a "do" and a "don't" example (their icon and word are `positive` and `critical`) | — |
+| `toneSubtle`, `toneStrong` | A stage's fill and text in a stage diagram, with `{tone}` for the stage's tone (`"color/status/{tone}-subtle"`) | — |
+| `radiusPill` | Number badges | `space/round` |
+| `space2xs`, `spaceXs`, `spaceSm`, `spaceMd`, `spaceLg`, `spaceXl`, `space2xl` | Gaps and paddings, smallest first (Sterling: 2, 4, 6, 8, 12, 16, 24) | `space/small` to `space/large` |
+| `pagePadding` | A documentation page's padding and the gap between its sections | `space/large` |
+| `barHeight` | The height of a spacing bar on the Foundations page | `space/large` |
+| `textDisplay`, `textTitle`, `textHeading`, `textBodyStrong`, `textLink`, `textLabel`, `textCaption` | A page's title, a section's title, a panel's heading, strong text, links, labels, captions | — (no text styles: text uses Figma's default font) |
 
 The pages' own CSS can name a role as `role(panel)`, and the body font as `role(font)` (the text styles' font
 family, or `css.fontFallback` without text styles).
@@ -367,7 +385,10 @@ Other parts of the file:
   `background` tokens. Each rule expands to every foreground × background pair, in every mode of the collection
   named in `tokens.contrast`. Add a rule whenever a component puts a new text color on a new background.
 - With `tokens.typography`, its group holds `fontFamily` and `styles` (each with `fontSize`, `lineHeight`,
-  `fontStyle` as Figma names it, and `letterSpacing`).
+  `fontStyle` as Figma names it, and `letterSpacing`; optionally `textDecoration: "underline"`, `textCase` as Figma
+  names it (`UPPER`, `LOWER`, `TITLE`), `tabularFigures`, its own `fontFamily` and a `description`). An italic style
+  is a font style: `"Italic"`, `"Bold Italic"`. The CSS text class gets `font-style: italic` and `text-transform`
+  from them, and the DTCG token `$extensions.fontStyle` and `$extensions.textCase`.
 
 After any token change, run `contrast` and `check:tokens`; both must exit 0.
 
@@ -434,6 +455,7 @@ format, whether or not the module declares its type.
 |---|---|---|
 | `ai.content` | `AiContent` ([`format/ai.ts`](../format/ai.ts)) | The sources the export is built from (definitions, contract, documentation, guidance, and the icons, if there are any), the addresses it links, and every description, note and llms.txt section |
 | `mcp.profile` | `McpProfile` ([`format/mcp.ts`](../format/mcp.ts)) | The instructions a client gets on connecting, each tool's title, description and argument descriptions, the `--version` label, and reply texts |
+| `tokens.dtcg.content` | `DtcgContent` ([`format/ai.ts`](../format/ai.ts)) | The DTCG token file's words: its description, each group's description and the CSS note (without the module, `tokens:dtcg` takes them from `ai.content`) |
 | `docs.sync` | `DocsFile[]` ([`docs/types.ts`](types.ts)) | For each document, its rules: `block` (replace what's between `<!-- generated: name -->` and `<!-- /generated: name -->`), `every` (replace every match, with a minimum count), `line` (replace the one matching line). Each rule gets the version, the counts and the addresses |
 | `site.pages` | `PageList` ([`site/types.ts`](../site/types.ts)) | Your pages, in order: each with an `id`, an `out` file and a `build(ctx)`, optionally `copies` and `excerpts`; and the `footer` every page shows (the label of the link to the repository, and the lines after it) |
 | `site.tokenSite` | `TokenSiteCopy` ([`site/types.ts`](../site/types.ts)) | The token reference's title, lead, type samples, and its sections in order, each with its menu label, heading and paragraph |
@@ -444,6 +466,10 @@ format, whether or not the module declares its type.
 an icons' category (the profile's `categories.last`) and the replies `messages.iconCount` and `messages.iconSnippet`.
 Without icons, leave all of these out: the export has no Icon entry, and the server no icons' category and no icon in
 any reply. Tinplate has none.
+
+The Figma documentation pages' words have a format too, `FigmaContent` ([`format/figma.ts`](../format/figma.ts)): the
+plugin's entry imports the module and passes it to Foundry's page builders, so no config field names it, and the
+plugin's own type-check checks it (see [The Figma plugin](#the-figma-plugin)).
 
 Two more formats are for words shown on pages and in documents: setup instructions
 ([`format/setup.ts`](../format/setup.ts): Where, You need, Do, Scope, It worked if, Next, If it didn't) and an
@@ -499,6 +525,7 @@ says what to run names a command as `foundry <command>`, or as [`commands`](#com
 | Command | Reads | Writes | Run it |
 |---|---|---|---|
 | `tokens:css [file]` | The token file, `css` | `dist/tokens.css`, or the file given (the React target writes its own copy this way) | Before anything that uses the token CSS |
+| `tokens:dtcg [file]` | The token file, `tokens.dtcg` (or `ai.content` and `ai.extensionKey`) | `tokens.dtcg.out` (`dist/tokens.dtcg.json` without it), or the file given: the tokens in the DTCG format, the same file as the AI export's `tokens.dtcg.json` | For JSON tokens without the AI export |
 | `contrast` | The token file's contrast rules | Nothing; exits 1 on a failure | After any color change |
 | `contrast:failures` | The same | Nothing; lists only failures | To see what failed |
 | `check:tokens [file]` | The token file, `versionFrom`, `versionedParts`, `namesModule` | Nothing | After any token change and any version change |
@@ -613,23 +640,43 @@ If Figma and code must differ (a property with no prop, a prop with no property)
 Each design system has its own plugin, built into one bundle (`plugin/dist/code.js`) with its own esbuild. Its
 entry, `src/main.ts`, calls Foundry's `runPlugin` with:
 
-- its config's `designSystem`, `tokens` and `figma` sections, its token file and version;
+- its config's `designSystem`, `tokens`, `figma` and `roles` sections, its token file and version;
 - its definitions, documentation registry and icon glyphs;
 - the builders of its library pages, in order, and of its examples;
 - its own rows of the library checks.
 
-Tinplate's [`plugin/src/main.ts`](../examples/tinplate/plugin/src/main.ts) shows every required argument. Its one
-page builder is a stand-in: drawing components and pages is the design system's own code, using Foundry's helpers
-(`plugin/core/helpers.ts`, `plugin/core/ensure.ts`, `plugin/core/docBlocks.ts`). Foundry builds the variables
-from `tokens.collections` and the text styles from `tokens.typography`. The helpers `color()`, `space()`,
+Tinplate's [`plugin/src/main.ts`](../examples/tinplate/plugin/src/main.ts) shows every required argument. Foundry
+builds the variables from `tokens.collections` and the text styles from `tokens.typography`, and draws the pages it
+has builders for; drawing components and the other pages is the design system's own code, using Foundry's helpers
+(`plugin/core/helpers.ts`, `plugin/core/ensure.ts`, `plugin/core/docBlocks.ts`). The helpers `color()`, `space()`,
 `density()` and `size()` find a variable in the collection of the token group `color`, `spacing`, `density` or
-`size`.
+`size`; Foundry's own drawing takes its tokens and text styles from the config's [`roles`](#roles)
+(`plugin/core/roles.ts`). `bindStroke` binds a stroke weight to the size collection's `stroke/*` variable with that
+value (`stroke/control` at 1.5 binds a 1.5px stroke), and leaves other weights literal.
 
-Optional arguments (Tinplate leaves them out):
+**The Foundations page** is Foundry's: `buildFoundations(kit, page, content, hooks)` from
+`plugin/library/pages/foundations.ts`, with the words from your `FigmaContent` (`format/figma.ts`). Its sections, in
+the order your words list them:
+
+| Section | What it draws |
+|---|---|
+| `colors` | A color collection's tokens as swatches, one panel per mode side by side (each pinned to its mode), each swatch with its value and the alias; grouped by name prefixes you give |
+| `ramps` | A ramps collection as rows of swatches |
+| `typography` | Every text style with its size, line height and font style (and text case) beside a sample; optional samples per style and a note |
+| `scales` | Panels of dimension tokens, each drawn as its Figma scopes say: a gap as a bar, a corner radius as a rounded square, a stroke width as an outlined sample, a width or height as a square (a bar when wider than 64), anything else as its value |
+| `modes` | A moded collection that aliases others (density), one panel per mode: each token with the name it aliases and its value, then your own sample (`hooks.modeSample`, by the collection's token group) |
+
+Tinplate's [`content/figma.ts`](../examples/tinplate/content/figma.ts) lists a `colors` and a `scales` section. Your own
+pages can use the same scaffold (`plugin/library/docPage.ts`): `docPage` starts a page (its root frame, drawn where the
+old one stood), `docHeader`, `section` and `panel` draw the parts, `docPageDone` logs it, and `trackedFrame` with
+`markTemplate` keeps a template's frame by node ID.
+
+Optional arguments (Tinplate leaves out all but `roles`):
 
 | Argument | What it gives |
 |---|---|
 | `definitions.file`, `docs.file` | The definitions table's and the documentation registry's files, as the target names them (`definitions`, `storybook.docs`). The library checks' messages name them; without them they say "the definitions table" and "the documentation registry" |
+| `roles` | The config's `roles`, for Foundry's drawing (Tinplate passes them). Without them, a builder that draws with a role stops and says which |
 | `icons.prefix` | The icon components' name prefix: a glyph `star` becomes the component `Icon/star` with `"Icon/"`. Needed when there are glyphs; the library checks skip the components it names |
 | `linkInstances` | Which instances hold link text, for `followLinkStyles` and the check after a build that link text in instances follows its component: `sets` (instances of a component set, `{ set, text }`) and `byLayers` (instances of a component with all of these layers among its direct children, `{ layers, text }`); `text` is the link text layer. The first rule that fits wins. Without it, no instance's text is a link |
 
@@ -646,8 +693,11 @@ no network access (`"networkAccess": { "allowedDomains": ["none"] }`).
 - To rename a component, variant value or property, use the rename support in `plugin/core/ensure.ts`
   (`previousNames`, `legacyVariantName`), which renames the existing node.
 - `figma.redrawnPages` lists the pages your builders delete and draw again on every build; the link check skips
-  them. Sterling's builders redraw a documentation frame at the spot where it stood, and track template and
-  example frames by node ID, so a duplicate a designer makes is never touched. Your builders should do the same.
+  them. Foundry's page scaffold redraws a documentation frame at the spot where it stood (`docPage`), and tracks
+  template and example frames by node ID (`trackedFrame`), so a duplicate a designer makes is never touched. Your
+  builders should do the same.
+- A design system with no components yet has no `figma.componentsPage`: "Build library" then applies no
+  documentation links, and its checks cover the variables.
 - A link check records every instance before the build and compares after: any instance that lost or changed its
   main component is reported.
 - Every fill, stroke, padding, gap and radius is bound to a variable. Bind a focus ring as an absolutely
