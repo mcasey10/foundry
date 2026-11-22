@@ -51,7 +51,7 @@ with Claude Code, under my direction. You can use it with or without one.
 - **Version 0.x.** The config format (format 1) and the content formats can still change between minor
   versions. Pin a tag, and read the changelog before you move to another.
 - **Two users so far.** Sterling, a design system for data-dense applications, and Tinplate, the small made-up
-  design system in `examples/tinplate/`. Nothing else has been built with it.
+  design system in this repository's `examples/tinplate/` (not in the package). Nothing else has been built with it.
 - **React is the only code target.** The contract format uses target-neutral names, but React's mapping is the
   only one there is.
 - **Tested on Windows, with Node 20, and on Linux only in CI, with Tinplate.** The
@@ -117,7 +117,8 @@ dependencies are resolved when you install, and your lockfile records them.
 
 `examples/tinplate/` is a complete, made-up design system: nine colors in Light and Dark, five sizes, a Button and
 a Badge, in React and as a Figma plugin with one stand-in page. Its addresses are on `example.com`. It reaches
-Foundry by relative paths (`../../bin/foundry.mjs`), so it runs from this repository without an install.
+Foundry by relative paths (`../../bin/foundry.mjs`), so it runs from this repository without an install. It isn't in
+the package (`files` in `package.json` leaves `examples/` out), so read it and run it from a clone of this repository.
 
 1. Install the dependencies, from the repository's root:
 

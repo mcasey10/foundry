@@ -5,7 +5,8 @@ tokens, definitions and words, running the commands, and adding components. It w
 every command yourself or work with an AI coding tool; where a step suits an AI tool well, the guide says so.
 
 Every example comes from Tinplate, the small made-up design system in [`examples/tinplate/`](../examples/tinplate/),
-or uses obviously made-up values. Read [the README](../README.md) first for what Foundry is, what it isn't, and its
+or uses obviously made-up values. Tinplate is in Foundry's repository, not in the installed package, so the links to
+its files open in the repository. Read [the README](../README.md) first for what Foundry is, what it isn't, and its
 limits today.
 
 ## Contents
@@ -73,7 +74,8 @@ Call Foundry from your npm scripts, which keep your own names:
 ```
 
 Tinplate lives inside Foundry's repository, so it calls `node ../../bin/foundry.mjs` instead of `foundry`, and its
-content modules import Foundry's formats by relative paths. Installed as a package, the same imports are
+content modules import Foundry's formats by relative paths. It isn't part of the package (`files` in Foundry's
+`package.json` leaves `examples/` out): read it in the repository. Installed as a package, the same imports are
 `@mcasey10/foundry/format/ai`, `@mcasey10/foundry/site/types` and so on.
 
 ## The folders a design system needs

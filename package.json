@@ -11,6 +11,28 @@
   "bin": {
     "foundry": "bin/foundry.mjs"
   },
+  "files": [
+    ".gitattributes",
+    ".github",
+    "CHANGELOG.md",
+    "LICENSE",
+    "LICENSE-docs.md",
+    "README.md",
+    "ai",
+    "bin",
+    "checks",
+    "config",
+    "docs",
+    "format",
+    "lib",
+    "mcp",
+    "plugin",
+    "release",
+    "site",
+    "targets",
+    "tokens",
+    "tsconfig.json"
+  ],
   "scripts": {
     "typecheck": "node bin/foundry.mjs typecheck",
     "check:config": "node bin/foundry.mjs check:config",
