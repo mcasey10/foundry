@@ -246,13 +246,16 @@ export interface FoundryConfig {
   };
 }
 
-/** One code target (React today), found by its kind. */
+/** One code target, found by its kind: "react" or "angular". */
 export interface Target {
   kind: string;
   folder: Path;
   /** The file whose exports are the package's API. */
   index?: Path;
-  /** The coded table: design-system component name → the target's component and its source file (exports CODED). */
+  /**
+   * The coded table: design-system component name → the target's component and its source file (exports CODED); for
+   * Angular, also the component's `nativeInputs`. check:parity reads the first target that has one.
+   */
   coded?: Path;
   /** The component definitions (exports COMPONENTS), which the coded components follow. */
   definitions?: Path;
@@ -322,7 +325,7 @@ export interface Target {
      */
     docsTitle?: string;
   };
-  /** check:css: the folder it scans, the token CSS it reads (and skips), other files it skips. */
+  /** check:css: the folder it scans, the token CSS it reads (and skips), other files it skips. check:css reads the first target that has one. */
   css?: { scan: Path; tokens: Path; skip?: Path[] };
   /** check:examples: the examples' folder; the imports allowed (exact, or "name/*"); the code-prefixed class names allowed. */
   examples?: { folder: Path; allowImports: string[]; allowClassPrefixes: string[] };

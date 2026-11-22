@@ -14,7 +14,9 @@ const list = (items: string[]) => (items.length < 3 ? items.join(" and ") : `${i
 
 /** A component's Docs description, from its documentation registry entry, with how its states work in code. */
 export function docsText(def: ComponentDef, doc: Pick<ComponentDoc, "description" | "details" | "use" | "dont">): string {
-  const states = def.variants.State ?? [];
+  // Bracket access: a design system's stories compile this file, with settings that may include
+  // noPropertyAccessFromIndexSignature (Angular's strict settings do).
+  const states = def.variants["State"] ?? [];
   const parts = new Set(states.flatMap(stateParts));
   const css = Object.keys(CSS_STATES).filter((part) => parts.has(part));
   const inCode = [

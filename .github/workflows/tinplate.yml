@@ -3,6 +3,7 @@
 # No secrets: check:terms and check:paths are skipped, since their lists never leave the maintainer's computer.
 # The diagrams aren't re-rendered (DIAGRAMS=check): Linux draws their text with other fonts, so only check:diagrams runs.
 # In place on Node 20.20.2 and again on Node 24.22.2 (a design system may run Foundry on either); as a package on 20.
+# The in-place jobs also run the Angular target's tests (npm run test:angular), which need no design system.
 # Actions are pinned by full commit SHA: actions/checkout v7.0.1, actions/setup-node v7.1.0,
 # actions/upload-artifact v7.0.2.
 name: Tinplate
@@ -39,6 +40,7 @@ jobs:
       - name: Node 20.20.2 and npm 10.8.2
         run: node --version && npm --version && test "$(node --version)" = v20.20.2 && test "$(npm --version)" = 10.8.2
       - run: npm ci --no-audit --no-fund
+      - run: npm run test:angular
       - run: npm --prefix examples/tinplate/react ci --no-audit --no-fund
       - run: npm --prefix examples/tinplate/plugin ci --no-audit --no-fund
       - run: examples/tinplate/run/runall.sh --expect examples/tinplate/run/expected.tsv "$RUNNER_TEMP/tinplate-logs"
@@ -69,6 +71,7 @@ jobs:
       - name: Node 24.22.2 and npm 11.19.1
         run: node --version && npm --version && test "$(node --version)" = v24.22.2 && test "$(npm --version)" = 11.19.1
       - run: npm ci --no-audit --no-fund
+      - run: npm run test:angular
       - run: npm --prefix examples/tinplate/react ci --no-audit --no-fund
       - run: npm --prefix examples/tinplate/plugin ci --no-audit --no-fund
       - run: examples/tinplate/run/runall.sh --expect examples/tinplate/run/expected.tsv "$RUNNER_TEMP/tinplate-logs"

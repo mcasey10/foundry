@@ -20,10 +20,11 @@ limits today.
 7. [Content modules](#content-modules)
 8. [Commands](#commands)
 9. [The React target](#the-react-target)
-10. [The Figma plugin](#the-figma-plugin)
-11. [The checks](#the-checks)
-12. [Releases](#releases)
-13. [Designing a new component](#designing-a-new-component)
+10. [The Angular target](#the-angular-target)
+11. [The Figma plugin](#the-figma-plugin)
+12. [The checks](#the-checks)
+13. [Releases](#releases)
+14. [Designing a new component](#designing-a-new-component)
 
 ## How it fits together
 
@@ -273,13 +274,15 @@ module.
 
 ### `targets`
 
-One entry per code target, by name; React is the only kind today. See [The React target](#the-react-target).
+One entry per code target, by name, of the kind `"react"` or `"angular"`. See [The React target](#the-react-target) and
+[The Angular target](#the-angular-target). `check:parity` reads the first target with a coded table, and `check:css`
+the first with a `css` section, each by that target's kind; the Storybook checks read the first with a `storybook`.
 
 | Field | What it says |
 |---|---|
-| `kind`, `folder` | `"react"`, and the target's folder |
+| `kind`, `folder` | `"react"` or `"angular"`, and the target's folder |
 | `index` | The file whose exports are the package's public API |
-| `coded` | The coded table (exports `CODED`) |
+| `coded` | The coded table (exports `CODED`; an Angular entry may also list `nativeInputs`) |
 | `definitions`, `contract` | The definitions and contract the components follow |
 | `package` | What `package` builds: `name`, `description`, `readme`, `license`, `types`, `peerDependencies`, `dependenciesFromTarget`, `out`, `prepare` (the target's npm scripts run first), `vite`, `declarations`, `styles`, `builtCss`, and optional `fonts` (`{ css, from, license }`) |
 | `storybook` | `static` (the built Storybook), `colorCollection`, `colorGlobal` (the Storybook global that sets the color mode, `theme` unless it says otherwise), `densityCollection` (optional: `check:a11y` also runs every density mode; see [The React target](#the-react-target)), `densityGlobal` (the global that sets it, `density` unless it says otherwise), `viewport`, `a11y` (`disabledRules`, `report`), `interactionsTag`, `docs` (the documentation registry), `docsTarget` (`"figma"` or `"storybook"`: where documentation links point) and `docsUrl` (the name of the address constant in `addresses.module` they point into), both optional (see [Definitions and the contract](#definitions-and-the-contract)), `iconDocs`, `docsTitle` (the title the components' Docs pages sit under, e.g. `"Components/"`; the registry passes it to `storybookDocs`) |
@@ -433,7 +436,9 @@ reports in code beyond its Figma definition, under target-neutral names:
 
 Tinplate's Button reports an event, `press`, and takes a slot, `label`; its Badge takes an input, `tone`. The React
 mapping ([`targets/react/mapping.ts`](../targets/react/mapping.ts)) turns these into props: an event `press` is
-`onPress`, the default slot is `children`, and a State part in `stateInputs` is the input it names.
+`onPress`, the default slot is `children`, and a State part in `stateInputs` is the input it names. The Angular
+mapping ([`targets/angular/mapping.ts`](../targets/angular/mapping.ts)) keeps the event's name (`press` is an
+`output()`), makes an input `x` with an event `xChange` one `model()`, and turns slots into `<ng-content>`.
 
 **The documentation registry** (format: [`format/docs.ts`](../format/docs.ts)) gives each component a
 `description` (exactly one sentence), `details`, `use` and `dont`, and `related` guidance (a guideline section, a
@@ -566,14 +571,15 @@ says what to run names a command as `foundry <command>`, or as [`commands`](#com
 | `docs:sync` | `docs.sync`, the version, the counts, the addresses | The generated parts of the listed documents | After a change that alters a count or the version |
 | `check:docs-sync` | The same | Nothing | Before committing |
 
-### React target
+### Code targets
 
 | Command | Reads | Writes | Run it |
 |---|---|---|---|
-| `check:parity` | `targets.react`: the coded table, definitions, contract, the components' sources | Nothing | After changing a definition, the contract or a component |
-| `check:css` | `targets.react.css` | Nothing | After changing component CSS |
+| `check:parity` | The code target (the first with `coded`): the coded table, definitions, contract, the components' sources (and, for Angular, their templates) | Nothing | After changing a definition, the contract or a component |
+| `check:css` | The code target's `css` (React: `.css` files and inline styles; Angular: `.css` files, inline `styles` and templates) | Nothing | After changing component CSS or a template |
+| `angular:stub "<Figma name>" [--out <folder>]` | `targets.angular`: the definitions, contract, `storybook.docs` and `docsTitle` | A new component's `.ts`, `.html`, `.css` and `.stories.ts` (never over an existing file) | When you start coding a defined component in Angular |
 | `check:examples` | `targets.react.examples` | Nothing | After changing an example screen |
-| `check:a11y [part of a story id]` (*Chrome*) | The built Storybook | The accessibility report | After building Storybook |
+| `check:a11y [part of a story id]` (*Chrome*) | The built Storybook (React or Angular) | The accessibility report | After building Storybook |
 | `check:interactions` (*Chrome*) | The built Storybook, stories with the interactions tag (none: one line, exit 0) | Nothing | After building Storybook |
 | `check:docs` | The built Storybook's index, `storybook.docsTarget` and `docsUrl`, the documentation registry | Nothing | After building Storybook |
 | `package` | `targets.react.package` | The package folder and its tarball (runs the `prepare` scripts, Vite and the declaration config first) | Before a release, and to test an install |
@@ -660,6 +666,71 @@ You write the components. Foundry checks that they follow the definitions and co
 
 If Figma and code must differ (a property with no prop, a prop with no property), record it in the contract
 (`notInCode`, `members`) with the reason, and say why in your documentation.
+
+## The Angular target
+
+The same rules as React's, in Angular's forms: you write standalone components with signal inputs, Foundry checks that
+they follow the definitions and contract, and its story helpers build their stories from the same tables. There is no
+Angular package yet (`package` and `check:examples` are React's).
+
+**The mapping** ([`targets/angular/mapping.ts`](../targets/angular/mapping.ts)):
+
+| From | In Angular |
+|---|---|
+| A variant property except State (`Kind`) | `input()` typed `VariantValue<"Controls/Button", "Kind">`, named in camelCase (`kind`) |
+| State: hover, pressed, focus | CSS (`:hover`, `:active`, `:focus-visible` or `:focus-within`), never an input |
+| State: disabled | The input `disabled`, declared with `transform: booleanAttribute` |
+| State: another part (`error`) | The input `stateInputs` names (`invalid`) |
+| A text, boolean or instance-swap property (`Show label`) | `input()` (`showLabel`) |
+| A slot property, or the contract's default slot | `<ng-content>` in the template |
+| The contract's named slot (`emptyState`) | `<ng-content select="[empty-state]">` |
+| The contract's input | `input()` |
+| The contract's event (`press`) | `output()` under its own name (`press`, not `onPress`) |
+| An input `x` with the event `xChange` | One `model()`, bound as `[(x)]` |
+| The component | The selector `<prefix>-<last segment in kebab case>` (`cu-text-field`), the class in PascalCase (`TextField`), and the files `text-field.ts`, `.html`, `.css` and `.stories.ts` |
+
+- **The coded table** maps each component's Figma name to its class and source file, like React's. An entry may list
+  `nativeInputs`: inputs that pass a native attribute to the element inside (`name`, `autocomplete`), allowed without a
+  definition or contract entry.
+- **`check:parity`** reads each component's own declarations from its source and its template (React's compares the
+  props the mapping derives): the exported class, the selector, each expected member in its form, every variant input
+  typed `VariantValue<…>`, `disabled` with `booleanAttribute`, the slots' `<ng-content>`, no `state` input, no
+  `@Input()` or `@Output()` decorator (declare members with `input()`, `model()` and `output()`, which it reads), and
+  nothing declared beyond the definition, the contract and `nativeInputs`. The contract's rules are checked as for
+  React.
+- **`check:css`** applies the stylesheet rules to `.css` files, each string of a component's inline `styles`, and each
+  static `style="…"` in a template (a `.html` file, or a `template` string in a component or a story). It also fails on
+  a fixed unit in a style binding (`[style.width.px]`) and on a quoted raw value in `[style.…]`, `[style]`, `[ngStyle]`
+  or `[attr.style]`.
+- **`angular:stub "<Figma name>"`** starts a component: the four files in `src/<file name>/` of the target's folder (or
+  under `--out`), every member typed from the definition and contract (a contract input as `input<unknown>()`, for you
+  to type), a template with the component's class and its text inputs, and stories with the Docs text, controls, a
+  Default story and "All variants". As written, they pass `check:parity`, `check:css` and a strict template
+  type-check once the component is in the coded table. It never overwrites a file: if any of the four exists, it writes
+  none.
+- **Type-check** with `ngc -p <tsconfig>` and `strict`, `strictTemplates` and `noEmit`, the stories too. Foundry's
+  story helpers are TypeScript in the package: list `targets/angular/stories.ts`, `targets/angular/mapping.ts`,
+  `targets/storybook/stories.ts` and `targets/react/mapping.ts` under `node_modules/@mcasey10/foundry/` in the
+  Storybook tsconfig's `include`, with your `definitions/`, so Angular's webpack build compiles them.
+- **Storybook for Angular** (`@storybook/angular`, through `angular.json`'s builders, with `compodoc: false`) needs
+  three settings, which the story helpers ([`targets/angular/stories.ts`](../targets/angular/stories.ts)) give:
+  1. **Docs extractors off:** spread `ANGULAR_PREVIEW` into the options of `storybookPreview` (it sets
+     `docsExtractors: false`). Without compodoc, Storybook's extractor reads the component's class name, which a
+     production build minifies away, and every story throws. The Docs text comes from the registry (`docsText`).
+  2. **An action for every event:** `angularArgTypes(def, contract)` gives the controls and declares each `output()`
+     and each model's `<name>Change` an action. Storybook's Angular renderer binds only args that have a control or an
+     action, so without one a handler (a play function's `fn()`) never reaches the component.
+  3. **Forced states one level down:** `FORCED_STATES` names the host's first child (`[data-state~="hover"] > *`),
+     because the pseudo-states addon forces a state only on the element its selector matches, and the host carries
+     `data-state`. Focus forces both `:focus-visible` and `:focus-within` there, so a component whose focusable element
+     sits inside that child (a field's `<input>`) styles its focus from the child with `:focus-within`.
+- **"All variants"**: `variantsTemplate({ grid: angularVariantGrid(def, contract), selector, inputs })` returns a
+  story's `{ template, props }`: one column per State and one row per combination of the other variant properties,
+  each cell's inputs bound from the story's props, and `data-state` as an attribute. Map axes that aren't inputs in
+  `inputs` (a Content axis of `"placeholder"` becomes an empty `value`, for instance).
+- **Density in stories.** The opt-in density loop sets the density global on every story. A story that pins its own
+  `density` global overrides it and fails the loop's check; to show a density inside a story, put that density's class
+  on an element in the story's template instead.
 
 ## The Figma plugin
 
@@ -771,7 +842,8 @@ Foundry's checks fall into four groups:
   `check:demo-session`.
 
 Run them all before every commit, and in CI on every push. The ones marked *Chrome* need a browser. Foundry's
-own CI runs Tinplate on Linux with Node 20.20.2 and Node 24.22.2.
+own CI runs Tinplate on Linux with Node 20.20.2 and Node 24.22.2, and the Angular target's tests
+(`npm run test:angular`, on Pewter, a made-up design system written to a temporary folder).
 
 **Term and path lists stay outside the repository.** `check:terms` fails if a banned term appears anywhere, or a
 restricted term outside the files allowed to hold it, in every text file and the built site. `check:paths` fails
@@ -833,8 +905,8 @@ A Figma-first flow designs in Figma and then rebuilds the result in code. With F
 sides follow the definition. Either way an AI tool can do much of the building: an AI coding tool on the
 definitions and code, or an AI assistant inside Figma in a Figma-first flow. The difference is where the source
 lives. A Figma-first flow keeps the Figma file as the source and keeps code in step by hand. With Foundry the
-design system keeps one set of definitions, its plugin builds the Figma library from them, its React components
-follow them, and checks fail when the two drift.
+design system keeps one set of definitions, its plugin builds the Figma library from them, its React or Angular
+components follow them, and checks fail when the two drift.
 
 The strongest version combines both: shape the component in Figma, by hand or with an AI assistant there, capture
 the result as the definition, then build both sides from it and check them.
@@ -875,7 +947,8 @@ possibly at some cost to visual quality: review its renders closely.
    Figma's MCP server and draft the definition, the plugin spec and the code from it; the designer reviews the
    draft.
 6. **Build both sides.** The Figma component through the plugin, built in a duplicate file and fingerprinted; the
-   React component with stories for every state and its entry in the coded table and the public API. Then
+   coded component (React, or Angular from `angular:stub`) with stories for every state and its entry in the coded
+   table and the public API. Then
    regenerate: `export:ai`, `mcp:build`, `docs:sync`.
 7. **Check.** `check:parity`, `contrast`, `check:css`, `check:a11y` in every color mode, `check:interactions`,
    `check:docs`, `check:ai`, `mcp:test`, and the plugin's library checks. Compare the plugin's component with the

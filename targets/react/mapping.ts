@@ -72,7 +72,9 @@ export function reactProps(def: ComponentDef, contract: ComponentContract = {}):
   for (const property of def.properties) {
     if (!(property.name in notInCode)) props.push(property.type === "SLOT" ? "children" : propName(property.name));
   }
-  const parts = new Set((def.variants.State ?? []).flatMap(stateParts));
+  // Bracket access: a design system's stories compile this file, with settings that may include
+  // noPropertyAccessFromIndexSignature (Angular's strict settings do).
+  const parts = new Set((def.variants["State"] ?? []).flatMap(stateParts));
   const stateInputs = contract.stateInputs ?? {};
   const inputs: string[] = [];
   for (const [part, input] of Object.entries(stateInputs)) {

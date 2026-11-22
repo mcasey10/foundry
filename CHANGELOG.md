@@ -141,6 +141,19 @@ All notable changes to Foundry are recorded here. The format follows
   (`tsconfig.plugin.json`, the devDependency `@figma/plugin-typings`); an installed copy skips it with one line
   (0.1.0-pre.8).
 - A second in-place Tinplate job in CI, on Node 24.22.2 and npm 11.19.1 (0.1.0-pre.8).
+- The Angular target (`targets/angular/`): the mapping (`mapping.ts`: camelCase inputs, State as CSS, `disabled` with
+  `booleanAttribute` and `stateInputs`, events as `output()` under their own names, an input with its `<x>Change`
+  event as one `model()`, slots as `<ng-content>`, the selector `<prefix>-<kebab leaf>`); `check:parity` for Angular
+  (`parity.ts`, `check-parity.ts`), which reads each component's declarations and template; `check:css` for Angular
+  (`check-css.mjs`): `.css` files, inline `styles`, and templates' style attributes and bindings; `foundry
+  angular:stub "<Figma name>"` (`stub.ts`), which writes a component's `.ts`, `.html`, `.css` and `.stories.ts`, typed
+  from its definition and contract, and never overwrites a file; the story helpers (`stories.ts`): `ANGULAR_PREVIEW`
+  (Storybook's Docs extractors off), `angularArgTypes` (an action for every event), `angularDefaultArgs`,
+  `FORCED_STATES` (one level down, with `:focus-within`), `angularVariantGrid` and `variantsTemplate` (the "All
+  variants" grid as an Angular template and its props). A coded-table entry may list `nativeInputs` (0.1.0-pre.8).
+- The Angular target's tests (`targets/angular/test/`, `npm run test:angular`): every mapping rule, every parity rule,
+  `check:css`, the story helpers and `angular:stub`, on Pewter, a made-up design system; and a CI step that runs them in
+  both in-place jobs (0.1.0-pre.8).
 
 ### Changed
 
@@ -252,6 +265,11 @@ All notable changes to Foundry are recorded here. The format follows
 - `check:tokens` fails on a raw value in a collection with `aliasesRequired`, with one line naming the token (only
   `tokens:dtcg` used to catch it). Its passing summary is unchanged (0.1.0-pre.8).
 - `runall.sh --package` pins only the scratch copy's non-dev entries to Foundry's lockfile (0.1.0-pre.8).
+- `check:parity` and `check:css` run the check of the design system's code target by its kind (`targets/check-parity.ts`,
+  `targets/check-css.mjs`): React's as before, or Angular's. The stylesheet rules are shared (`targets/css-rules.mjs`);
+  React's results are unchanged (0.1.0-pre.8).
+- The shared story helpers read `def.variants["State"]` with brackets, so a design system's stories compile them with
+  `noPropertyAccessFromIndexSignature` (Angular's strict settings) (0.1.0-pre.8).
 
 ### Deprecated
 

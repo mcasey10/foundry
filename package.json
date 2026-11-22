@@ -36,7 +36,8 @@
   "scripts": {
     "typecheck": "node bin/foundry.mjs typecheck",
     "check:config": "node bin/foundry.mjs check:config",
-    "declarations": "node lib/declarations.mjs --write"
+    "declarations": "node lib/declarations.mjs --write",
+    "test:angular": "node targets/angular/test/run.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.1",

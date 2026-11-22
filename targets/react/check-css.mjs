@@ -12,14 +12,16 @@
 //
 // Allowed: tokens, 0, percentages, viewport and fr units, unitless multipliers inside calc(), and keywords
 // (transparent, currentColor, inherit, none, …). Those size things relative to their container; they aren't
-// design values.
+// design values. The rules for a stylesheet are shared with the other targets (../css-rules.mjs).
 //
-// Usage: foundry check:css   (needs the token CSS: run foundry tokens:css with the target's css.tokens first)
+// Usage: foundry check:css   (it runs this for a design system whose code target is of kind "react"; needs the token
+// CSS: run foundry tokens:css with the target's css.tokens first)
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { reactTarget } from "./target.mjs";
 import { commandLine } from "../../config/load.mjs";
+import { customPropertyStart, definedProperties, stylesheetProblems } from "../css-rules.mjs";
 
 const { config, target, folder: ui, path, fromFolder } = reactTarget();
 const src = path(target.css.scan);
@@ -29,11 +31,9 @@ if (!existsSync(tokensFile)) {
   console.error(`${fromFolder(target.css.tokens)} is missing. Run \`${commandLine(config, "tokens:css", `foundry tokens:css ${fromFolder(target.css.tokens)}`)}\` first.`);
   process.exit(1);
 }
-const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** The start of every token's custom property ("--stl-"), as a pattern. */
-const VAR = `--${escape(config.tokens.prefix)}-`;
-const defined = (css) => new Set([...css.matchAll(new RegExp(`(${VAR}[a-z0-9-]+)\\s*:`, "g"))].map((m) => m[1]));
-const tokens = defined(readFileSync(tokensFile, "utf8"));
+const VAR = customPropertyStart(config.tokens.prefix);
+const tokens = definedProperties(readFileSync(tokensFile, "utf8"), VAR);
 const skipped = new Set([tokensFile, ...(target.css.skip ?? []).map(path)]);
 
 function files(dir, ext) {
@@ -41,14 +41,6 @@ function files(dir, ext) {
     entry.isDirectory() ? files(join(dir, entry.name), ext) : entry.name.endsWith(ext) ? [join(dir, entry.name)] : []
   );
 }
-
-const RULES = [
-  [/#[0-9a-fA-F]{3,8}\b/, "a hex color"],
-  [/\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\(/, "a color function"],
-  [/(?<![\w.-])\d*\.?\d+(?:px|rem|em|pt|ms|s)\b/, "a fixed length or time"],
-];
-/** Properties whose plain numbers are design values. */
-const NUMERIC = /^(font-weight|font-size|line-height|z-index|letter-spacing)$/;
 
 // Custom properties that components and stories set themselves, e.g. style={{ "--stl-variant-columns": 6 }}.
 const setInCode = new Set(files(src, ".tsx").flatMap((file) => [...readFileSync(file, "utf8").matchAll(new RegExp(`["'\`](${VAR}[a-z0-9-]+)["'\`]\\s*:`, "g"))].map((m) => m[1])));
@@ -58,32 +50,9 @@ let declarations = 0;
 for (const file of files(src, ".css")) {
   if (skipped.has(file)) continue;
   const name = relative(ui, file).replace(/\\/g, "/");
-  const css = readFileSync(file, "utf8");
-  const local = defined(css);
-  // Blank out comments, keeping line breaks so line numbers stay right.
-  const code = css.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
-  // Every "property: value" inside a rule, wherever it sits on its line. (A selector such as a:hover isn't
-  // matched: its "value" would run into the rule's opening brace.)
-  for (const declaration of code.matchAll(/(?<=[{;]\s*)(--[a-z0-9-]+|[a-z-]+)\s*:\s*([^;{}]+?)\s*(?=[;}])/g)) {
-    declarations++;
-    const [, property, value] = declaration;
-    const where = `${name}:${code.slice(0, declaration.index).split("\n").length}`;
-    // What is left once every var(--…) reference is taken out is what the file wrote by hand.
-    const rest = value.replace(/var\(\s*--[a-z0-9-]+\s*\)/g, "");
-    for (const [pattern, what] of RULES) {
-      const found = pattern.exec(rest);
-      if (found) problems.push(`${where}  ${property}: ${value}  — "${found[0]}" is ${what}, not a token`);
-    }
-    if (NUMERIC.test(property) && /(?<![\w.-])\d*\.?\d+(?![\w%.-])/.test(rest)) {
-      problems.push(`${where}  ${property}: ${value}  — a plain number where a token belongs`);
-    }
-    if (property === "opacity" && !/^(0|1)$/.test(rest.trim())) {
-      problems.push(`${where}  ${property}: ${value}  — an opacity other than 0 or 1`);
-    }
-    for (const [, used] of value.matchAll(/var\(\s*(--[a-z0-9-]+)/g)) {
-      if (!tokens.has(used) && !local.has(used) && !setInCode.has(used)) problems.push(`${where}  ${property}: ${value}  — ${used} is not a token, nor a property defined here or set in code`);
-    }
-  }
+  const found = stylesheetProblems(readFileSync(file, "utf8"), { name, VAR, tokens, setInCode });
+  problems.push(...found.problems);
+  declarations += found.declarations;
 }
 
 for (const file of files(src, ".tsx")) {
