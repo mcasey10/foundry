@@ -38,6 +38,7 @@ export const docFor = (name: string) => {
   return doc && { ...doc, docs: { url: storybookDocsUrl(name), label: "Storybook" } };
 };
 
-// check:docs reads these: where documentation links point, and the Storybook they point into.
+// Where documentation links point, and the Storybook they point into. check:docs reads foundry.config.json first
+// (docsTarget, docsUrl), these only where the config says nothing, and checks that DOCS_TARGET agrees with docsTarget.
 export { STORYBOOK_URL };
 export const DOCS_TARGET = "storybook";

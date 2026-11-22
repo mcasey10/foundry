@@ -124,6 +124,23 @@ All notable changes to Foundry are recorded here. The format follows
   `docFacts`, `words` and `shownUrl`, and `docPage` takes a width, a gap role, a layout and pinned modes of its own;
   `pinModes()` takes modes by token group. `roles` gains `space3xl` (the gap beside a pattern's composition)
   (0.1.0-pre.7).
+- Storybook helpers (`targets/storybook/`): `storybookMain` (`main.mjs`: the shared addons and settings),
+  `storybookPreview` (`preview.mjs`: the color and density toolbars from the config's collections, the shared
+  parameters, and `applyModes`), `storybookManager` (`manager.mjs`: the sidebar and tab title), and the stories'
+  shared parts (`stories.ts`: `docsText`, `argTypes`, `defaultArgs`, `stateProps`, `FORCED_STATES`, `variantGrid`).
+  React's "All variants" table is `variantsTable` (`targets/react/stories.ts`), which takes React's `createElement`
+  from the caller. `tokens/modes.mjs` holds the mode helpers a browser can load (`classModes` is new) (0.1.0-pre.8).
+- `codeTarget(kind)` and `storybookTarget()` (`targets/target.mjs`) find a code target by its kind, and the target
+  that has a Storybook; `reactTarget()` uses the first (0.1.0-pre.8).
+- The opt-in density loop: with `targets.<target>.storybook.densityCollection` (and `densityGlobal`, `density` unless
+  it says otherwise), `check:a11y` runs every story in every color mode × every density mode, confirms each density
+  was applied, and adds `density` to each report entry. Without the field nothing changes (0.1.0-pre.8).
+- `targets.<target>.storybook.docsTarget` and `docsUrl`: where documentation links point and the address constant
+  they point into, for `check:docs` (0.1.0-pre.8).
+- `typecheck` in Foundry's own checkout also checks every `.ts` file under `plugin/` with Figma's typings
+  (`tsconfig.plugin.json`, the devDependency `@figma/plugin-typings`); an installed copy skips it with one line
+  (0.1.0-pre.8).
+- A second in-place Tinplate job in CI, on Node 24.22.2 and npm 11.19.1 (0.1.0-pre.8).
 
 ### Changed
 
@@ -223,6 +240,18 @@ All notable changes to Foundry are recorded here. The format follows
   too), instead of reading the width from a name `stroke/<integer>` (0.1.0-pre.7).
 - "Build library" works without `figma.componentsPage` (a design system with no components yet): there are no
   documentation links to apply, and the library checks cover the variables (0.1.0-pre.7).
+- `examples/` is no longer in the package: `files` in `package.json` lists what is. Tinplate is read and run from a
+  clone of the repository (0.1.0-pre.8).
+- `check:a11y`, `check:interactions` and `check:docs` moved to `targets/storybook/` and read the target that has a
+  Storybook, instead of `targets.react` (0.1.0-pre.8).
+- `check:docs` reads where documentation links point from `storybook.docsTarget`, else the registry's `DOCS_TARGET`,
+  and the address from the constant `storybook.docsUrl` names, else the registry's `STORYBOOK_URL`; when both give
+  where the links point, they must agree (0.1.0-pre.8).
+- `check:interactions` prints one line and exits 0 when no story has the interactions tag (it used to fail). Tinplate's
+  `run/expected.tsv` says so (0.1.0-pre.8).
+- `check:tokens` fails on a raw value in a collection with `aliasesRequired`, with one line naming the token (only
+  `tokens:dtcg` used to catch it). Its passing summary is unchanged (0.1.0-pre.8).
+- `runall.sh --package` pins only the scratch copy's non-dev entries to Foundry's lockfile (0.1.0-pre.8).
 
 ### Deprecated
 

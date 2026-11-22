@@ -1,11 +1,12 @@
 // Shared token helpers for Foundry's token tools (token CSS, contrast check, token check, diagrams) and the design
 // system's token site. No dependencies. Reads the token file named in foundry.config.json, resolves color aliases
 // to hex per mode, and evaluates the WCAG contrast rules in its contrast group. Every path comes from the config's
-// folder, the design system's root.
+// folder, the design system's root. How a page shows modes is in tokens/modes.mjs, which browser code shares.
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadConfig } from "../config/load.mjs";
+import { classModes, collectionIn, colorModes, defaultModeIn, modesIn } from "./modes.mjs";
 
 /** The design system: { file, root, config }, from the nearest foundry.config.json (or FOUNDRY_CONFIG). */
 export const DESIGN_SYSTEM = loadConfig();
@@ -23,44 +24,20 @@ export function loadTokens(path = DEFAULT_TOKENS_PATH) {
 export const entries = (group) => Object.entries(group).filter(([k]) => !k.startsWith("$"));
 
 /** A collection of the config, by its group in the token file. */
-export function collectionOf(group) {
-  const found = config.tokens.collections.find((c) => c.group === group);
-  if (!found) throw new Error(`foundry.config.json has no collection for the token group "${group}"`);
-  return found;
-}
+export const collectionOf = (group) => collectionIn(config, group);
 /** A collection's modes: its group's $modes, or the fixed list the config gives. */
-export const modesOf = (tokens, collection) => (collection.modes === "$modes" ? tokens[collection.group].$modes : collection.modes);
+export const modesOf = modesIn;
 /** The mode a collection's values default to. */
-export const defaultModeOf = (tokens, collection) => (collection.defaultMode === "first" ? modesOf(tokens, collection)[0] : collection.defaultMode);
+export const defaultModeOf = defaultModeIn;
 /**
  * How a page shows a moded collection's modes (its `css.groups` selectors), for code that sets or reads the color
  * mode: the attribute every mode sets on the root element (`data-theme`), and per mode, in order, the attribute's
  * value, its media query (if any), and the color scheme (`prefers-color-scheme`) that selects it when the attribute
- * isn't set. A mode with no media query is "light", or "dark" when another mode's query is the light one.
- * @returns {{ attribute: string, modes: { mode: string, value: string, media: string | null, scheme: string }[], current: string }}
- *   `current` is a browser expression for the value of the mode a page is in: the attribute's, else that of the mode
- *   whose media query matches, else the default mode's.
+ * isn't set (tokens/modes.mjs, colorModes).
  */
-export function colorModesOf(tokens, collection) {
-  const selectors = config.css.groups[collection.group]?.modes ?? {};
-  const names = modesOf(tokens, collection);
-  for (const mode of names) {
-    if (!selectors[mode]?.attribute) throw new Error(`foundry.config.json has no css.groups.${collection.group}.modes.${mode}.attribute: the color switch sets one on the page`);
-  }
-  const attributes = [...new Set(names.map((mode) => selectors[mode].attribute.name))];
-  if (attributes.length > 1) throw new Error(`css.groups.${collection.group}.modes set ${attributes.join(" and ")}: every mode needs the same attribute`);
-  const schemeOf = (media) => /prefers-color-scheme:\s*(\w+)/.exec(media ?? "")?.[1] ?? null;
-  const claimed = names.map((mode) => schemeOf(selectors[mode].media));
-  const modes = names.map((mode, i) => ({
-    mode,
-    value: selectors[mode].attribute.value,
-    media: selectors[mode].media ?? null,
-    scheme: claimed[i] ?? (claimed.includes("light") ? "dark" : "light"),
-  }));
-  const fallback = JSON.stringify(modes.find((m) => m.mode === defaultModeOf(tokens, collection))?.value ?? modes[0].value);
-  const byMedia = modes.filter((m) => m.media).reduceRight((rest, m) => `(matchMedia(${JSON.stringify(m.media)}).matches ? ${JSON.stringify(m.value)} : ${rest})`, fallback);
-  return { attribute: attributes[0], modes, current: `(document.documentElement.getAttribute(${JSON.stringify(attributes[0])}) || ${byMedia})` };
-}
+export const colorModesOf = (tokens, collection) => colorModes(config, tokens, collection);
+/** Per mode of a collection shown with classes (a density), the class an ancestor carries, or null on :root (classModes). */
+export const classModesOf = (tokens, collection) => classModes(config, tokens, collection);
 /** The collection the contrast rules test, and whose aliases resolveColor follows. */
 export const COLOR = collectionOf(config.tokens.contrast.collection);
 

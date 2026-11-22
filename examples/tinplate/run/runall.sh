@@ -103,7 +103,7 @@ else
         const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8")), here = lock.packages;
         let n = 0;
         for (const [key, entry] of Object.entries(foundry)) {
-          if (!key) continue;
+          if (!key || entry.dev) continue; // Foundry'"'"'s own devDependencies aren'"'"'t installed with it
           if (!(key in here)) throw new Error(`package-lock.json has no ${key}`);
           const pinned = { ...entry };
           if (here[key].dev) pinned.dev = true; // everything under a devDependency is dev here

@@ -282,7 +282,7 @@ One entry per code target, by name; React is the only kind today. See [The React
 | `coded` | The coded table (exports `CODED`) |
 | `definitions`, `contract` | The definitions and contract the components follow |
 | `package` | What `package` builds: `name`, `description`, `readme`, `license`, `types`, `peerDependencies`, `dependenciesFromTarget`, `out`, `prepare` (the target's npm scripts run first), `vite`, `declarations`, `styles`, `builtCss`, and optional `fonts` (`{ css, from, license }`) |
-| `storybook` | `static` (the built Storybook), `colorCollection`, `colorGlobal` (the Storybook global that sets the color mode, `theme` unless it says otherwise), `viewport`, `a11y` (`disabledRules`, `report`), `interactionsTag`, `docs` (the documentation registry), `iconDocs`, `docsTitle` (the title the components' Docs pages sit under, e.g. `"Components/"`; the registry passes it to `storybookDocs`) |
+| `storybook` | `static` (the built Storybook), `colorCollection`, `colorGlobal` (the Storybook global that sets the color mode, `theme` unless it says otherwise), `densityCollection` (optional: `check:a11y` also runs every density mode; see [The React target](#the-react-target)), `densityGlobal` (the global that sets it, `density` unless it says otherwise), `viewport`, `a11y` (`disabledRules`, `report`), `interactionsTag`, `docs` (the documentation registry), `docsTarget` (`"figma"` or `"storybook"`: where documentation links point) and `docsUrl` (the name of the address constant in `addresses.module` they point into), both optional (see [Definitions and the contract](#definitions-and-the-contract)), `iconDocs`, `docsTitle` (the title the components' Docs pages sit under, e.g. `"Components/"`; the registry passes it to `storybookDocs`) |
 | `css` | `{ scan, tokens, skip }`: what `check:css` scans, the token CSS it reads, and files it skips |
 | `examples` | `{ folder, allowImports, allowClassPrefixes }`: what `check:examples` allows |
 
@@ -376,7 +376,8 @@ colors alias them. With made-up names:
 ```
 
 Here `theme`'s entry in the config has `"aliases": ["palette"]`. A collection with `aliasesRequired` takes only
-aliases: add a step to the scale it aliases rather than a raw value.
+aliases: add a step to the scale it aliases rather than a raw value. `check:tokens` fails on a raw value there, with
+one line naming the token.
 
 Other parts of the file:
 
@@ -436,8 +437,12 @@ mapping ([`targets/react/mapping.ts`](../targets/react/mapping.ts)) turns these 
 
 **The documentation registry** (format: [`format/docs.ts`](../format/docs.ts)) gives each component a
 `description` (exactly one sentence), `details`, `use` and `dont`, and `related` guidance (a guideline section, a
-pattern, or a URL). It also exports where documentation links point (`DOCS_TARGET`), the Storybook address, and
-`storybookDocsId`, the id of a component's Docs page. To make it, pass the target's `storybook.docsTitle` and
+pattern, or a URL). It also exports `storybookDocsId`, the id of a component's Docs page, and it may export where
+documentation links point (`DOCS_TARGET`, `"figma"` or `"storybook"`) and the Storybook address (`STORYBOOK_URL`).
+`check:docs` reads where the links point from the config first, `storybook.docsTarget`, else the registry's
+`DOCS_TARGET`; and the address from the config first, the constant `storybook.docsUrl` names in `addresses.module`,
+else the registry's `STORYBOOK_URL`. When the config and the registry both give where the links point, they must
+agree. Tinplate sets both in its config. To make it, pass the target's `storybook.docsTitle` and
 `iconDocs` to `storybookDocs` (`format/docs.ts`): each component's page is titled `docsTitle` and its name, and every
 name in `iconDocs`'s folder shares that one page. Foundry has no default title. Every published component needs an
 entry. Descriptions are for people: no check or build reads meaning from them.
@@ -523,7 +528,7 @@ says what to run names a command as `foundry <command>`, or as [`commands`](#com
 | Command | Reads | Writes | Run it |
 |---|---|---|---|
 | `check:config` | The config | Nothing | After editing the config |
-| `typecheck` | Foundry's code and declarations; your content modules | Nothing | After changing a content module, and before committing |
+| `typecheck` | Foundry's code and declarations; your content modules (in Foundry's own checkout, also every `.ts` file under `plugin/`, with Figma's typings) | Nothing | After changing a content module, and before committing |
 
 ### Tokens
 
@@ -569,8 +574,8 @@ says what to run names a command as `foundry <command>`, or as [`commands`](#com
 | `check:css` | `targets.react.css` | Nothing | After changing component CSS |
 | `check:examples` | `targets.react.examples` | Nothing | After changing an example screen |
 | `check:a11y [part of a story id]` (*Chrome*) | The built Storybook | The accessibility report | After building Storybook |
-| `check:interactions` (*Chrome*) | The built Storybook, stories with the interactions tag | Nothing | After building Storybook |
-| `check:docs` | The built Storybook's index, the documentation registry | Nothing | After building Storybook |
+| `check:interactions` (*Chrome*) | The built Storybook, stories with the interactions tag (none: one line, exit 0) | Nothing | After building Storybook |
+| `check:docs` | The built Storybook's index, `storybook.docsTarget` and `docsUrl`, the documentation registry | Nothing | After building Storybook |
 | `package` | `targets.react.package` | The package folder and its tarball (runs the `prepare` scripts, Vite and the declaration config first) | Before a release, and to test an install |
 
 ### Figma plugin
@@ -629,9 +634,25 @@ You write the components. Foundry checks that they follow the definitions and co
 - **The public API** is the file `targets.react.index` names. Example screens import only the package's name and
   React (`check:examples`), never a component's internal class names.
 - **Storybook** is the target's own (its version and config are yours). Foundry's checks read the built
-  Storybook: `check:a11y` runs axe on every story in every mode of the color collection, `check:interactions` runs
-  every story with a play function, and `check:docs` checks that each component has its Docs page. See the
-  README's limits for what they still assume.
+  Storybook of the target that has `storybook` in the config: `check:a11y` runs axe on every story in every mode of
+  the color collection, `check:interactions` runs every story with a play function (with none, it says so in one
+  line and exits 0), and `check:docs` checks that each component has its Docs page.
+- **The density loop** is opt-in. With `storybook.densityCollection` (a collection whose modes are classes in
+  `css.groups`), `check:a11y` runs every story in every color mode × every density mode, sets each with the
+  `densityGlobal` global, confirms the story rendered with that mode's class (or none, for the mode on `:root`), and
+  adds `density` to each entry of the report. Without the field, the jobs, the report and the summary are as before.
+- **Storybook helpers.** Your `.storybook/` files can be short calls to Foundry's:
+  - `main.ts` spreads `storybookMain` (`@mcasey10/foundry/targets/storybook/main.mjs`): the Docs, Accessibility and
+    pseudo-states addons, telemetry and onboarding off.
+  - `preview.tsx` calls `storybookPreview({ config, tokens })` (`targets/storybook/preview.mjs`): the color and
+    density toolbars from the config's collections, the shared parameters, and `applyModes(globals)`, which sets the
+    color attribute, the body text class and the density class the way an application would.
+  - `manager.ts` calls `storybookManager({ addons, create, designSystem, version })`
+    (`targets/storybook/manager.mjs`): the sidebar title `<name> <version>`, kept as the browser tab's title.
+  - The stories' shared module takes the Docs text, controls, defaults and forced states from
+    `targets/storybook/stories.ts` (`docsText`, `argTypes`, `defaultArgs`, `stateProps`, `FORCED_STATES`,
+    `variantGrid`), and React's "All variants" table from `targets/react/stories.ts` (`variantsTable`, given React's
+    `createElement`, so Foundry needs no React of its own).
 - **The package** (`package`) runs the target's Vite and declaration configs in its folder, joins the token CSS
   and the components' CSS into `dist/styles.css`, copies web fonts when `package.fonts` names them, writes
   `package.json`, and packs a tarball. Install it from the tarball or a release address; Foundry doesn't publish
@@ -749,7 +770,8 @@ Foundry's checks fall into four groups:
 - **What you publish:** `check:urls`, `check:terms`, `check:paths`, `check:decks`, `check:release-date`,
   `check:demo-session`.
 
-Run them all before every commit, and in CI on every push. The ones marked *Chrome* need a browser.
+Run them all before every commit, and in CI on every push. The ones marked *Chrome* need a browser. Foundry's
+own CI runs Tinplate on Linux with Node 20.20.2 and Node 24.22.2.
 
 **Term and path lists stay outside the repository.** `check:terms` fails if a banned term appears anywhere, or a
 restricted term outside the files allowed to hold it, in every text file and the built site. `check:paths` fails

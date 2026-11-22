@@ -3,6 +3,8 @@
 //   • Every published token (the collections foundry.config.json marks published: color, spacing, size,
 //     density) has a description in its group's "$descriptions".
 //   • No description is left over for a token that no longer exists.
+//   • In a collection whose values must be aliases (aliasesRequired: true, as a density is), every value is one
+//     ("{size/32}"), never a raw value: a missing step is added to the scale instead.
 //   • tokens.json "$meta.version" matches the version in package.json (designSystem.versionFrom), and so does
 //     every part released with it (designSystem.versionedParts).
 //   • The design system's own copy of the name rule (tokens.namesModule), if it has one, uses tokens.prefix and gives
@@ -11,7 +13,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { DESIGN_SYSTEM, flattenPrimitives, loadTokens, entries, modesOf } from "./load.mjs";
+import { DESIGN_SYSTEM, aliasOf, flattenPrimitives, loadTokens, entries, modesOf } from "./load.mjs";
 import { namesFor } from "./names.mjs";
 
 const { root, config } = DESIGN_SYSTEM;
@@ -32,6 +34,15 @@ for (const group of PUBLISHED_GROUPS) {
   }
   for (const name of Object.keys(descriptions)) {
     if (!names.includes(name)) failures.push(`${group}: "$descriptions" has an entry for "${name}", which isn't a token`);
+  }
+}
+
+// Aliases only: a token's value, or each mode's, must be an alias. One line per token, naming its raw values.
+for (const collection of config.tokens.collections.filter((c) => c.aliasesRequired)) {
+  for (const [name, value] of entries(tokens[collection.group] ?? {})) {
+    const byMode = value !== null && typeof value === "object" ? Object.entries(value) : [[null, value]];
+    const raw = byMode.filter(([, v]) => !aliasOf(v)).map(([mode, v]) => (mode ? `${mode} ${JSON.stringify(v)}` : JSON.stringify(v)));
+    if (raw.length) failures.push(`${collection.group}: "${name}" has a raw value (${raw.join(", ")}) — ${collection.name} takes aliases only ("{size/32}"): add the step to the scale and alias it`);
   }
 }
 

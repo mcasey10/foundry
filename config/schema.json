@@ -524,6 +524,11 @@
             "static": { "$ref": "#/$defs/path" },
             "colorCollection": { "$ref": "#/$defs/text" },
             "colorGlobal": { "$ref": "#/$defs/text" },
+            "densityCollection": {
+              "description": "Opt-in: check:a11y also runs every story in every mode of this collection (a density, whose modes are classes in css.groups), each color mode × each density mode.",
+              "$ref": "#/$defs/text"
+            },
+            "densityGlobal": { "description": "The Storybook global that sets the density: \"density\" unless it says otherwise.", "$ref": "#/$defs/text" },
             "viewport": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 1 } },
             "a11y": {
               "type": "object",
@@ -536,6 +541,8 @@
             },
             "interactionsTag": { "$ref": "#/$defs/text" },
             "docs": { "$ref": "#/$defs/path" },
+            "docsTarget": { "description": "Where the documentation links point: the Figma file or the published Storybook (check:docs). Without it, check:docs reads DOCS_TARGET from the documentation registry (docs).", "enum": ["figma", "storybook"] },
+            "docsUrl": { "description": "The name of the address constant in addresses.module that the documentation links point into, when they point to Storybook. Without it, check:docs reads STORYBOOK_URL from the documentation registry (docs).", "$ref": "#/$defs/text" },
             "iconDocs": { "$ref": "#/$defs/text" },
             "docsTitle": { "$ref": "#/$defs/text" }
           }

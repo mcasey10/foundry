@@ -46,6 +46,6 @@ figma:fingerprint-compare	1	1	compares two fingerprints that differ, on purpose
 check:terms	0|-	0|-	skipped without BANNED_TERMS or RESTRICTED_TERMS (as in CI)
 check:paths	0|-	0|-	skipped without ALLOWED_FOLDERS and USER_NAME (as in CI)
 check:a11y	0	0	no stories: one line, exit 0
-check:interactions	1	1	a limit today: fails when no story has a play function
+check:interactions	0	0	no story has a play function: one line, exit 0
 check:site	0	0
 committed-unchanged	0	0	every tracked Tinplate file regenerates byte for byte

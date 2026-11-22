@@ -1,13 +1,20 @@
-// Accessibility run: opens every story of the React target's built Storybook in headless Chrome, in every color
-// mode, and runs axe-core on it. Exits 1 if any story has a violation, or doesn't render.
+// Accessibility run: opens every story of the code target's built Storybook in headless Chrome, in every color
+// mode (and, if the config asks, every density), and runs axe-core on it. Exits 1 if any story has a violation, or
+// doesn't render.
 //
 // It checks what the Accessibility panel checks, on every story at once: the story itself (#storybook-root),
 // against axe's default rules. Rules about whole pages are off, because a story is a fragment (Sterling: region,
 // landmark-one-main, and page-has-heading-one). Docs pages aren't run; they show the same stories.
-// From foundry.config.json (targets.react.storybook): the built Storybook (static), the collection whose modes are
-// the color modes (colorCollection), the Storybook global that sets one (colorGlobal, "theme" unless it says
-// otherwise), the browser size (viewport), the rules turned off and the report (a11y). The attribute a story's page
-// sets for a mode, its values and the color scheme that selects each come from `css` (colorModesOf).
+// From foundry.config.json (targets.<id>.storybook, of the target that has one): the built Storybook (static), the
+// collection whose modes are the color modes (colorCollection), the Storybook global that sets one (colorGlobal,
+// "theme" unless it says otherwise), the browser size (viewport), the rules turned off and the report (a11y). The
+// attribute a story's page sets for a mode, its values and the color scheme that selects each come from `css`
+// (colorModesOf).
+// The density loop, opt-in: with densityCollection (a collection whose modes are classes in `css`), every story runs
+// in every color mode × every density mode, set by the global densityGlobal ("density" unless it says otherwise). Each
+// run confirms the density was applied (the mode's class on an ancestor of the story, or none for the mode on :root),
+// and each report entry gains its `density`. Without densityCollection, the runs, the report and the summary are a
+// color-only run's.
 //
 // Usage: foundry check:a11y [part of a story id]   (needs the built Storybook: run the target's Storybook build first)
 // Chrome: CHROME_PATH, or the usual install location. The run writes the report (not committed).
@@ -18,31 +25,39 @@ import { createRequire } from "node:module";
 import { extname, join, normalize } from "node:path";
 import WebSocket from "ws";
 import { startChrome } from "../../lib/chrome.mjs";
-import { reactTarget } from "./target.mjs";
+import { storybookTarget } from "../target.mjs";
 import { commandLine } from "../../config/load.mjs";
-import { collectionOf, colorModesOf, loadTokens } from "../../tokens/load.mjs";
+import { classModesOf, collectionOf, colorModesOf, loadTokens } from "../../tokens/load.mjs";
 
-const { config, target, path, fromFolder } = reactTarget();
-if (!target.storybook) {
-  console.error("foundry.config.json has no targets.react.storybook: there is no Storybook to check.");
+const found = storybookTarget();
+if (!found) {
+  console.error("foundry.config.json has no target with a Storybook (targets.<id>.storybook): there is no Storybook to check.");
   process.exit(1);
 }
+const { config, target, path, fromFolder } = found;
 const STORYBOOK = target.storybook;
 const site = path(STORYBOOK.static);
 if (!existsSync(join(site, "index.json"))) {
   console.error(`${fromFolder(STORYBOOK.static)}/ is missing. Run \`${commandLine(config, "build-storybook", "storybook build")}\` first.`);
   process.exit(1);
 }
-const COLOR_MODES = colorModesOf(loadTokens(), collectionOf(STORYBOOK.colorCollection));
+const TOKENS = loadTokens();
+const COLOR_MODES = colorModesOf(TOKENS, collectionOf(STORYBOOK.colorCollection));
 const THEMES = COLOR_MODES.modes.map((m) => m.mode);
 const GLOBAL = STORYBOOK.colorGlobal ?? "theme";
+// The density loop (opt-in): each density mode and its class (null for the mode on :root).
+const DENSITY_MODES = STORYBOOK.densityCollection ? classModesOf(TOKENS, collectionOf(STORYBOOK.densityCollection)) : null;
+const DENSITY_GLOBAL = STORYBOOK.densityGlobal ?? "density";
+const DENSITY_CLASSES = (DENSITY_MODES ?? []).map((m) => m.className).filter(Boolean);
 const PAGE_RULES_OFF = STORYBOOK.a11y.disabledRules;
 const [WIDTH, HEIGHT] = STORYBOOK.viewport;
 const TABS = 4;
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const stories = Object.values(JSON.parse(readFileSync(join(site, "index.json"), "utf8")).entries).filter((entry) => entry.type === "story");
 const only = process.argv[2]; // optional: a part of a story id, to run a few stories
-const jobs = stories.filter((story) => !only || story.id.includes(only)).flatMap((story) => THEMES.map((theme) => ({ story, theme })));
+const jobs = stories
+  .filter((story) => !only || story.id.includes(only))
+  .flatMap((story) => THEMES.flatMap((theme) => (DENSITY_MODES ? DENSITY_MODES.map(({ mode: density }) => ({ story, theme, density })) : [{ story, theme }])));
 
 // ------------------------------------------------------------ a static server for the built Storybook
 
@@ -97,13 +112,14 @@ async function openTab() {
   throw new Error("Chrome didn't start");
 }
 
-/** Opens one story in one theme and returns its violations, or an error if it didn't render. */
-async function check(tab, { story, theme }) {
+/** Opens one story in one theme (and density) and returns its violations, or an error if it didn't render. */
+async function check(tab, { story, theme, density }) {
   // The system preference matches the theme too, so a story that follows the system (an example screen with its
   // own color-mode setting) is checked in the mode asked for, not in the browser's default Light.
   const { value, scheme } = COLOR_MODES.modes.find((m) => m.mode === theme);
   await tab.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
-  await tab.send("Page.navigate", { url: `${origin}/iframe.html?id=${story.id}&viewMode=story&globals=${GLOBAL}:${theme}` });
+  const globals = `${GLOBAL}:${theme}${density ? `;${DENSITY_GLOBAL}:${density}` : ""}`;
+  await tab.send("Page.navigate", { url: `${origin}/iframe.html?id=${story.id}&viewMode=story&globals=${globals}` });
   // Confirm the mode: the root's attribute (data-theme) if something set it, otherwise the system preference.
   const modeCheck = COLOR_MODES.current;
   let state = "";
@@ -121,6 +137,15 @@ async function check(tab, { story, theme }) {
   await tab.evaluate("document.fonts.ready.then(() => new Promise((done) => setTimeout(done, 350)))");
   const mode = await tab.evaluate(modeCheck);
   if (mode !== value) return { error: `rendered in ${mode}, not ${theme}: something on the page overrode the color mode` };
+  if (density) {
+    // Confirm the density: the density classes on the story's ancestors, from #storybook-root up to the root element.
+    const want = DENSITY_MODES.find((m) => m.mode === density).className;
+    const shown = await tab.evaluate(
+      `(() => { const all = ${JSON.stringify(DENSITY_CLASSES)}, on = new Set(); for (let el = document.getElementById("storybook-root"); el; el = el.parentElement) for (const c of all) if (el.classList.contains(c)) on.add(c); return [...on]; })()`
+    );
+    const ok = want ? shown.length === 1 && shown[0] === want : shown.length === 0;
+    if (!ok) return { error: `rendered with ${shown.length ? shown.join(" and ") : "no density class"}, not ${density} (${want ?? "no class"}): the density wasn't applied` };
+  }
   await tab.evaluate(axeSource);
   const run = `axe.run(document.getElementById("storybook-root"), { rules: ${JSON.stringify(Object.fromEntries(PAGE_RULES_OFF.map((rule) => [rule, { enabled: false }])))} })
     .then((results) => results.violations.map((v) => ({ rule: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map((n) => ({ target: n.target.join(" "), summary: (n.failureSummary || "").split("\\n").slice(1).join(" ").trim() })) })))`;
@@ -144,7 +169,7 @@ try {
       const tab = await openTab();
       for (let job = queue.shift(); job; job = queue.shift()) {
         const outcome = await check(tab, job).catch((error) => ({ error: String(error.message ?? error).split("\n")[0] }));
-        results.push({ story: job.story.id, title: `${job.story.title} › ${job.story.name}`, theme: job.theme, ...outcome });
+        results.push({ story: job.story.id, title: `${job.story.title} › ${job.story.name}`, theme: job.theme, ...(job.density ? { density: job.density } : {}), ...outcome });
       }
       tab.close();
     })
@@ -154,19 +179,22 @@ try {
   server.close();
 }
 
-results.sort((a, b) => a.story.localeCompare(b.story) || a.theme.localeCompare(b.theme));
+const densityOrder = (result) => (DENSITY_MODES ? DENSITY_MODES.findIndex((m) => m.mode === result.density) : 0);
+results.sort((a, b) => a.story.localeCompare(b.story) || a.theme.localeCompare(b.theme) || densityOrder(a) - densityOrder(b));
 for (const result of results) {
+  const where = result.density ? `${result.theme}, ${result.density}` : result.theme;
   if (result.error) {
     failed++;
-    console.error(`  ✗ ${result.title} (${result.theme}): ${result.error}`);
+    console.error(`  ✗ ${result.title} (${where}): ${result.error}`);
   }
   for (const violation of result.violations ?? []) {
     failed++;
-    console.error(`  ✗ ${result.title} (${result.theme}): ${violation.rule} [${violation.impact}] — ${violation.help}, ${violation.nodes.length} element(s)`);
+    console.error(`  ✗ ${result.title} (${where}): ${violation.rule} [${violation.impact}] — ${violation.help}, ${violation.nodes.length} element(s)`);
     for (const node of violation.nodes.slice(0, 3)) console.error(`      ${node.target}${node.summary ? ` — ${node.summary}` : ""}`);
   }
 }
 writeFileSync(path(STORYBOOK.a11y.report), JSON.stringify(results, null, 2));
 const clean = results.filter((result) => !result.error && !result.violations?.length).length;
-console.log(`${stories.length} stories × ${THEMES.length} color modes (${THEMES.join(", ")}): ${clean} of ${results.length} clean — ${failed} problem(s).`);
+const densities = DENSITY_MODES ? ` × ${DENSITY_MODES.length} density modes (${DENSITY_MODES.map((m) => m.mode).join(", ")})` : "";
+console.log(`${stories.length} stories × ${THEMES.length} color modes (${THEMES.join(", ")})${densities}: ${clean} of ${results.length} clean — ${failed} problem(s).`);
 process.exit(failed ? 1 : 0);

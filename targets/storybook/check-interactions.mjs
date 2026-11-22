@@ -1,7 +1,8 @@
-// Interaction tests: opens every story with a play function (tagged with targets.react.storybook.interactionsTag in
-// foundry.config.json, "play-fn" for Sterling, in the built Storybook's index) in headless Chrome and fails if its
-// play function throws, a story errors, or it doesn't finish in time. The same play functions run in Storybook's
-// Interactions panel, step by step.
+// Interaction tests: opens every story with a play function (tagged with targets.<id>.storybook.interactionsTag in
+// foundry.config.json, of the target that has a Storybook: "play-fn" for Sterling, in the built Storybook's index) in
+// headless Chrome and fails if its play function throws, a story errors, or it doesn't finish in time. The same play
+// functions run in Storybook's Interactions panel, step by step. With no such story, it says so in one line and
+// passes.
 //
 // It listens on Storybook's own channel from before the page loads, so it sees how each play function ended:
 // storyFinished (with its status), playFunctionThrewException, or storyThrewException.
@@ -14,14 +15,15 @@ import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 import WebSocket from "ws";
 import { startChrome } from "../../lib/chrome.mjs";
-import { reactTarget } from "./target.mjs";
+import { storybookTarget } from "../target.mjs";
 import { commandLine } from "../../config/load.mjs";
 
-const { config, target, path, fromFolder } = reactTarget();
-if (!target.storybook) {
-  console.error("foundry.config.json has no targets.react.storybook: there is no Storybook to check.");
+const found = storybookTarget();
+if (!found) {
+  console.error("foundry.config.json has no target with a Storybook (targets.<id>.storybook): there is no Storybook to check.");
   process.exit(1);
 }
+const { config, target, path, fromFolder } = found;
 const STORYBOOK = target.storybook;
 const site = path(STORYBOOK.static);
 if (!existsSync(join(site, "index.json"))) {
@@ -33,6 +35,10 @@ const [WIDTH, HEIGHT] = STORYBOOK.viewport;
 const stories = Object.values(JSON.parse(readFileSync(join(site, "index.json"), "utf8")).entries).filter(
   (entry) => entry.type === "story" && entry.tags?.includes(STORYBOOK.interactionsTag)
 );
+if (!stories.length) {
+  console.log(`No story has an interaction test (the tag "${STORYBOOK.interactionsTag}"): nothing to run.`);
+  process.exit(0);
+}
 
 // ------------------------------------------------------------ a static server for the built Storybook
 
@@ -129,4 +135,4 @@ try {
 
 for (const problem of problems) console.error(`  ✗ ${problem}`);
 console.log(`${stories.length} stories with interaction tests — ${problems.length} failed.`);
-process.exit(problems.length || !stories.length ? 1 : 0);
+process.exit(problems.length ? 1 : 0);

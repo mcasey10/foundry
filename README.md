@@ -53,10 +53,12 @@ with Claude Code, under my direction. You can use it with or without one.
 - **Two users so far.** Sterling, a design system for data-dense applications, and Tinplate, the small made-up
   design system in this repository's `examples/tinplate/` (not in the package). Nothing else has been built with it.
 - **React is the only code target.** The contract format uses target-neutral names, but React's mapping is the
-  only one there is.
+  only one there is. The Storybook checks and helpers (`targets/storybook/`) read whichever target has a Storybook,
+  and the React target's "All variants" table is the only React-specific part of them.
 - **Tested on Windows, with Node 20, and on Linux only in CI, with Tinplate.** The
-  [CI workflow](.github/workflows/tinplate.yml) runs Tinplate's `run/runall.sh` on Ubuntu 24.04 with Node 20.20.2
-  on pushes, tags and pull requests (with Foundry installed as a package too, on tags and manual runs). It passes
+  [CI workflow](.github/workflows/tinplate.yml) runs Tinplate's `run/runall.sh` on Ubuntu 24.04 on pushes, tags and
+  pull requests, in place with Node 20.20.2 and again with Node 24.22.2 (and with Foundry installed as a package
+  too, with Node 20.20.2, on tags and manual runs). It passes
   only when every command has the exit code `run/expected.tsv` gives it and every tracked Tinplate file regenerates
   byte for byte. It doesn't cover `foundry diagrams` on Linux: Tinplate's diagram font isn't on the runner, so it
   keeps the committed diagrams and runs only `check:diagrams`. It skips `check:terms` and `check:paths`, whose lists
@@ -69,8 +71,6 @@ with Claude Code, under my direction. You can use it with or without one.
   - The token reference's lead names two color modes (light and dark), from the contrast collection.
   - A token reference needs a page list (`site.pages`), even for a design system with no other pages: its footer
     comes from there.
-  - `check:docs` reads `DOCS_TARGET` and `STORYBOOK_URL` from the documentation registry, and
-    `check:interactions` fails when no story has a play function.
   - A token collection has one type (color or dimension), so colors and sizes can't share a collection.
   - A do / don't pair (`doDont` in `plugin/core/docBlocks.ts`, and so the Guidelines page's pairs) takes its two
     icons by the names `circle-check` and `circle-x`. The rest of Foundry's drawing styles with the config's `roles`.

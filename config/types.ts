@@ -246,7 +246,7 @@ export interface FoundryConfig {
   };
 }
 
-/** One code target (React today). */
+/** One code target (React today), found by its kind. */
 export interface Target {
   kind: string;
   folder: Path;
@@ -296,13 +296,24 @@ export interface Target {
     colorCollection?: string;
     /** The Storybook global that sets the color mode (globals=theme:Dark): "theme" unless it says otherwise. */
     colorGlobal?: string;
+    /**
+     * Opt-in: the collection (a density, whose modes are classes in `css.groups`) whose modes check:a11y also runs
+     * every story in, each color mode × each density mode. Without it, check:a11y runs the color modes only.
+     */
+    densityCollection?: string;
+    /** The Storybook global that sets the density (globals=density:Compact): "density" unless it says otherwise. */
+    densityGlobal?: string;
     /** The browser's width and height for the Storybook checks. */
     viewport?: [number, number];
     a11y?: { disabledRules: string[]; report: Path };
     /** The tag of stories whose play functions check:interactions runs. */
     interactionsTag?: string;
-    /** The documentation registry (exports DOCS_TARGET, STORYBOOK_URL, storybookDocsId: see `docsTitle`). */
+    /** The documentation registry (exports storybookDocsId: see `docsTitle`; check:docs reads its DOCS_TARGET and STORYBOOK_URL where docsTarget and docsUrl are not set). */
     docs?: Path;
+    /** Where the documentation links point: the Figma file or the published Storybook (check:docs). Without it, check:docs reads the registry's DOCS_TARGET. */
+    docsTarget?: "figma" | "storybook";
+    /** The name of the address constant in `addresses.module` that the links point into, when they point to Storybook. Without it, check:docs reads the registry's STORYBOOK_URL. */
+    docsUrl?: string;
     /** The name whose Docs page documents the icons. */
     iconDocs?: string;
     /**

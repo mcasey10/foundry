@@ -51,5 +51,8 @@
   },
   "optionalDependencies": {
     "@napi-rs/canvas": "0.1.100"
+  },
+  "devDependencies": {
+    "@figma/plugin-typings": "1.139.0"
   }
 }

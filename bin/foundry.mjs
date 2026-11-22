@@ -7,7 +7,7 @@
 // through Foundry's own tsx. Exit code: the command's, or 1 if the config can't be used.
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
@@ -58,13 +58,13 @@ const COMMANDS = {
   "check:parity": { file: "targets/react/check-parity.ts", tsx: true, about: "The React target's coded components follow their definitions and contract; every defined component is coded" },
   "check:css": { file: "targets/react/check-css.mjs", about: "Every design value in the React target's CSS and inline styles is a token" },
   "check:examples": { file: "targets/react/check-examples.mjs", about: "The React target's examples import only what targets.react.examples allows and use no internal class names" },
-  "check:a11y": { file: "targets/react/check-a11y.mjs", about: "axe on every story of the built Storybook, in every color mode (a part of a story id: only those)" },
-  "check:interactions": { file: "targets/react/check-interactions.mjs", about: "Every story with a play function, in headless Chrome: fails if one throws or doesn't finish" },
-  "check:docs": { file: "targets/react/check-docs.ts", tsx: true, about: "Every defined component (and the icons) has the Storybook Docs page its documentation link opens" },
+  "check:a11y": { file: "targets/storybook/check-a11y.mjs", about: "axe on every story of the built Storybook, in every color mode (and density, if asked; a part of a story id: only those)" },
+  "check:interactions": { file: "targets/storybook/check-interactions.mjs", about: "Every story with a play function, in headless Chrome: fails if one throws or doesn't finish" },
+  "check:docs": { file: "targets/storybook/check-docs.ts", tsx: true, about: "Every defined component (and the icons) has the Storybook Docs page its documentation link opens" },
   package: { file: "targets/react/package.mjs", about: "Build and pack the React target's package (its Vite and tsc run in the target's folder)" },
   "check:plugin": { file: "plugin/check.mjs", about: "The Figma plugin's manifest matches figma.plugin; pages, examples, pinned modes and aliases agree with the config" },
   "check:config": { builtIn: checkConfig, about: "Validate foundry.config.json against Foundry's schema" },
-  typecheck: { builtIn: typecheck, config: false, about: "Type-check Foundry's own code and declarations, then the design system's content modules against their formats" },
+  typecheck: { builtIn: typecheck, config: false, about: "Type-check Foundry's own code and declarations (and, in Foundry's checkout, its plugin code), then the design system's content modules" },
 };
 
 function usage() {
@@ -114,8 +114,11 @@ function specifier(from, file) {
 }
 
 /**
- * Foundry's own code, and its declarations of the .mjs modules TypeScript imports (lib/declarations.mjs); then, when
- * run inside a design system, the content modules its config names (the AI export's words, the MCP profile, the DTCG
+ * Foundry's own code, and its declarations of the .mjs modules TypeScript imports (lib/declarations.mjs); in Foundry's
+ * own checkout, its plugin code (every .ts file under plugin/) with Figma's typings, as a design system's plugin build
+ * compiles it (tsconfig.plugin.json and the devDependency @figma/plugin-typings, neither in the package: an installed
+ * copy says in one line that it skips this); then, when run inside a design system, the content modules its config
+ * names (the AI export's words, the MCP profile, the DTCG
  * file's words, the site's page list and token reference words, the docs-sentence table, the replay record's words),
  * with Foundry's compiler settings: each module's default export is checked against its format, whether or not the
  * module declares its type.
@@ -131,6 +134,20 @@ function typecheck() {
     return 1;
   }
   console.log("Foundry type-checks — 0 problem(s).");
+  const pluginProject = join(foundry, "tsconfig.plugin.json");
+  if (!existsSync(pluginProject)) {
+    console.log("Foundry's plugin code is type-checked in Foundry's own checkout, with Figma's typings: skipped here.");
+  } else {
+    try {
+      require.resolve("@figma/plugin-typings/package.json");
+    } catch {
+      console.error("  ✗ Figma's typings (@figma/plugin-typings, a devDependency) aren't installed: run npm ci in Foundry.");
+      return 1;
+    }
+    const plugin = run(pluginProject);
+    if (plugin !== 0) return plugin;
+    console.log("Foundry's plugin code type-checks with Figma's typings (every .ts file under plugin/) — 0 problem(s).");
+  }
   let loaded = null;
   try {
     loaded = loadConfig({ config: configOption });

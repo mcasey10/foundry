@@ -305,7 +305,9 @@
           "report": "react/a11y-report.json"
         },
         "interactionsTag": "play-fn",
-        "docs": "definitions/docs.ts"
+        "docs": "definitions/docs.ts",
+        "docsTarget": "storybook",
+        "docsUrl": "STORYBOOK_URL"
       }
     }
   },
