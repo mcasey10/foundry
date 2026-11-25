@@ -22,9 +22,10 @@ limits today.
 9. [The React target](#the-react-target)
 10. [The Angular target](#the-angular-target)
 11. [The Figma plugin](#the-figma-plugin)
-12. [The checks](#the-checks)
-13. [Releases](#releases)
-14. [Designing a new component](#designing-a-new-component)
+12. [Composites](#composites)
+13. [The checks](#the-checks)
+14. [Releases](#releases)
+15. [Designing a new component](#designing-a-new-component)
 
 ## How it fits together
 
@@ -433,6 +434,10 @@ reports in code beyond its Figma definition, under target-neutral names:
 - `notInCode`: Figma properties with no counterpart in code, each with the reason.
 - `members`: inputs (data or settings the application passes), events (what the component reports, named for
   what happened), and slots (content placed inside), each with a note.
+- `host`: the native element the component must be, when its meaning depends on it (`"tr"` for a table row,
+  `"table"` for a table). The Angular target puts the component's selector on that element (see
+  [Composites](#composites)); React ignores it. A design system that keeps its own copy of the contract's types adds
+  `host?: string` to its copy.
 
 Tinplate's Button reports an event, `press`, and takes a slot, `label`; its Badge takes an input, `tone`. The React
 mapping ([`targets/react/mapping.ts`](../targets/react/mapping.ts)) turns these into props: an event `press` is
@@ -580,7 +585,7 @@ says what to run names a command as `foundry <command>`, or as [`commands`](#com
 | `angular:stub "<Figma name>" [--out <folder>]` | `targets.angular`: the definitions, contract, `storybook.docs` and `docsTitle` | A new component's `.ts`, `.html`, `.css` and `.stories.ts` (never over an existing file) | When you start coding a defined component in Angular |
 | `check:examples` | `targets.react.examples` | Nothing | After changing an example screen |
 | `check:a11y [part of a story id]` (*Chrome*) | The built Storybook (React or Angular) | The accessibility report | After building Storybook |
-| `check:interactions` (*Chrome*) | The built Storybook, stories with the interactions tag (none: one line, exit 0) | Nothing | After building Storybook |
+| `check:interactions` (*Chrome*) | The built Storybook, stories with the interactions tag (none: one line, exit 0), run with the window's focus emulated | Nothing | After building Storybook |
 | `check:docs` | The built Storybook's index, `storybook.docsTarget` and `docsUrl`, the documentation registry | Nothing | After building Storybook |
 | `package` | `targets.react.package` | The package folder and its tarball (runs the `prepare` scripts, Vite and the declaration config first) | Before a release, and to test an install |
 
@@ -588,7 +593,7 @@ says what to run names a command as `foundry <command>`, or as [`commands`](#com
 
 | Command | Reads | Writes | Run it |
 |---|---|---|---|
-| `check:plugin` | `figma`, the committed manifest, the token file | Nothing | After changing the manifest, the pages or the collections |
+| `check:plugin` | `figma`, the committed manifest, the token file, and where documentation links point (`docsTarget`, else the registry's `DOCS_TARGET`): links into the Figma file need the manifest's `enablePrivatePluginApi` | Nothing | After changing the manifest, the pages, the collections or where links point |
 | `figma:fingerprint <file key>` | `figma.pages` | Nothing; prints a call for an AI tool connected to Figma's MCP server, whose read-only code fingerprints every library page, variable and text style | Before and after a build in a duplicate file |
 | `figma:fingerprint compare <before.json> <after.json>` | Two saved fingerprints | Nothing | To compare them |
 
@@ -642,7 +647,10 @@ You write the components. Foundry checks that they follow the definitions and co
 - **Storybook** is the target's own (its version and config are yours). Foundry's checks read the built
   Storybook of the target that has `storybook` in the config: `check:a11y` runs axe on every story in every mode of
   the color collection, `check:interactions` runs every story with a play function (with none, it says so in one
-  line and exits 0), and `check:docs` checks that each component has its Docs page.
+  line and exits 0), and `check:docs` checks that each component has its Docs page. `check:interactions` emulates
+  the window's focus: a headless page doesn't have it, so without the emulation the browser fires no blur, focusout
+  or change when the focus moves, and a field that formats its value when it loses focus couldn't be tested as a
+  person uses it.
 - **The density loop** is opt-in. With `storybook.densityCollection` (a collection whose modes are classes in
   `css.groups`), `check:a11y` runs every story in every color mode × every density mode, sets each with the
   `densityGlobal` global, confirms the story rendered with that mode's class (or none, for the mode on `:root`), and
@@ -688,6 +696,7 @@ Angular package yet (`package` and `check:examples` are React's).
 | The contract's event (`press`) | `output()` under its own name (`press`, not `onPress`) |
 | An input `x` with the event `xChange` | One `model()`, bound as `[(x)]` |
 | The component | The selector `<prefix>-<last segment in kebab case>` (`cu-text-field`), the class in PascalCase (`TextField`), and the files `text-field.ts`, `.html`, `.css` and `.stories.ts` |
+| The contract's `host` (`"tr"`) | The selector as an attribute on that element (`tr[cu-fund-row]`), used as `<tr cu-fund-row>` |
 
 - **The coded table** maps each component's Figma name to its class and source file, like React's. An entry may list
   `nativeInputs`: inputs that pass a native attribute to the element inside (`name`, `autocomplete`), allowed without a
@@ -705,9 +714,10 @@ Angular package yet (`package` and `check:examples` are React's).
 - **`angular:stub "<Figma name>"`** starts a component: the four files in `src/<file name>/` of the target's folder (or
   under `--out`), every member typed from the definition and contract (a contract input as `input<unknown>()`, for you
   to type), a template with the component's class and its text inputs, and stories with the Docs text, controls, a
-  Default story and "All variants". As written, they pass `check:parity`, `check:css` and a strict template
-  type-check once the component is in the coded table. It never overwrites a file: if any of the four exists, it writes
-  none.
+  Default story and "All variants". With the contract's `host`, the selector is `tr[cu-fund-row]` and the template
+  starts with what that element may hold (a row's `<td>`). As written, they pass `check:parity`, `check:css` and a
+  strict template type-check once the component is in the coded table. It never overwrites a file: if any of the
+  four exists, it writes none.
 - **Type-check** with `ngc -p <tsconfig>` and `strict`, `strictTemplates` and `noEmit`, the stories too. Foundry's
   story helpers are TypeScript in the package: list `targets/angular/stories.ts`, `targets/angular/mapping.ts`,
   `targets/storybook/stories.ts` and `targets/react/mapping.ts` under `node_modules/@mcasey10/foundry/` in the
@@ -727,7 +737,9 @@ Angular package yet (`package` and `check:examples` are React's).
 - **"All variants"**: `variantsTemplate({ grid: angularVariantGrid(def, contract), selector, inputs })` returns a
   story's `{ template, props }`: one column per State and one row per combination of the other variant properties,
   each cell's inputs bound from the story's props, and `data-state` as an attribute. Map axes that aren't inputs in
-  `inputs` (a Content axis of `"placeholder"` becomes an empty `value`, for instance).
+  `inputs` (a Content axis of `"placeholder"` becomes an empty `value`, for instance). Pass a host component's
+  selector as it is (`"tr[cu-fund-row]"`): each cell then wraps the row in `<table><tbody>`, so the grid is valid
+  HTML and passes axe.
 - **Density in stories.** The opt-in density loop sets the density global on every story. A story that pins its own
   `density` global overrides it and fails the loop's check; to show a density inside a story, put that density's class
   on an element in the story's template instead.
@@ -799,6 +811,14 @@ Before anything is built, `runPlugin` checks that every page the registry builds
 The manifest is yours: give the plugin its own name and id (`check:plugin` compares them with `figma.plugin`) and
 no network access (`"networkAccess": { "allowedDomains": ["none"] }`).
 
+**Documentation links.** "Build library" gives each published component a documentation link: to its Storybook Docs
+page, or, when the links point into the Figma file, to its entry on the Guidelines page. In Figma a component's
+documentation link shows in Dev Mode, not in Design mode's properties panel; Design mode shows the component's
+description in Assets, when you click it. A link into the file needs the file's key, and Figma gives a plugin the
+key only when its manifest sets `"enablePrivatePluginApi": true`, so `check:plugin` fails without it. Guidelines is
+redrawn on every build, so its entries get new node ids and every link into it changes with them: compare two
+builds' fingerprints with each file's key and node ids normalized.
+
 **How builds stay safe.** Rerunning a build updates everything by name and never duplicates it:
 
 - Components, variants, layers and properties are found by name and updated in place, so every instance stays
@@ -828,6 +848,69 @@ read the notification (its checks must pass and the link check must report no ch
 what changed in every mode. When a change should leave the Figma output alone but changes the bundle, prove it:
 fingerprint the duplicate before and after the build (`figma:fingerprint`) and compare; every row must match.
 Only then build the published file.
+
+## Composites
+
+A composite is a component built from others: a table row that holds a checkbox, an amount input and a badge, or a
+dialog that holds buttons. Nothing about nesting goes in the definitions: each component's definition lists only its
+own variants and properties, and the library checks compare each set's own properties. Nesting lives in the plugin
+specs and in the code templates.
+
+**In the plugin specs.** Build the leaves first and pass their sets to the composite (Sterling's Dialog takes
+Button's and Icon button's). In the composite's spec:
+
+- **Nested instances.** Place one with `ensureInstance(parent, name, variantOf(set, props))`: the next build finds it
+  by its layer name, so keep the name stable. Set its properties with `setProps`, which writes only values that
+  differ. Values set on a nested instance inside the component reach every instance of the composite as their
+  defaults, not as those instances' overrides.
+- **Exposed instances.** Mark a nested instance a designer should set from the composite's instances with
+  `isExposedInstance = true`: its properties then show in the properties panel under the composite's own. Exposure
+  is only about the panel; a plugin can set any nested instance's properties.
+- **What a property can reference.** A component property can reference a layer of the component itself, or a
+  nested instance itself (its `visible`, or its `mainComponent` for an instance-swap property), but never a layer
+  inside a nested instance: Figma refuses ("Cannot set component property references on instance sublayer"). To
+  change something inside a nested instance from the composite, expose the nested instance, so its own properties do
+  it, or show, hide or swap the nested instance whole. `reference()` finds its layer by name anywhere in the
+  component, so give it the name of a layer of the component or of a nested instance, never of a layer inside one.
+- **Slots.** `createSlot()` makes a `SLOT` layer, 100 × 100 and fixed, with no auto layout until you give it some,
+  and Figma adds a slot property for it by itself, with no default. Name the layer and give it its default content
+  (Sterling's Dialog body). Content a designer places in an instance's slot isn't one of its overrides.
+- **Variants and modes reach inside.** A variant property set on a nested instance swaps its layers for the other
+  variant's, and a text override on it survives the swap. An explicit variable mode on an instance (Density
+  Compact, say) reaches every nested instance, and their sizes follow.
+- **Ids.** A layer inside an instance has a composite id (`I<instance id>;<the layer's id in its main>`, one part per
+  level), and a slot's default content is given new ids once the slot is edited. Never store or compare these ids
+  across builds.
+
+**In code (Angular).** A composite's template uses its children's selectors. `check:parity` reads each component on
+its own, so a composite's parity covers only its own members. When a composite's meaning depends on its element, as
+a row's does in a table, give its contract a `host`:
+
+- `host: "tr"` makes the selector `tr[cu-fund-row]`: the application writes `<tr cu-fund-row>` in its own `<tbody>`,
+  and the browser and screen readers see one real table, with its row and column headers. `host: "table"` does the
+  same for a table (`table[cu-lot-details-table]`): its template starts with its `<thead>` or `<tbody>`, and it can
+  take its rows through `<ng-content>`.
+- `check:parity` wants that selector, and `angular:stub` writes it, with a template that starts with what the
+  element may hold (a row's `<td>`; a table's `<tbody><tr><td>`) and no `display` on the host, which keeps its own.
+- The "All variants" story wraps each row in `<table><tbody>` in its cell (pass the host selector to
+  `variantsTemplate`), so each cell is valid HTML and passes axe.
+- A component without a host keeps its element selector (`cu-button`), and every output is as before. React ignores
+  `host`.
+
+**Testing plugin code without Figma.** Foundry ships no mock of Figma's plugin API. If you test your plugin against
+one, trust it only on paths a real Figma run has exercised: a mock easily differs from Figma on exactly what
+composites use. A mock written for one design system, for instance, at first:
+
+- always gave a file key, so a manifest without `enablePrivatePluginApi` passed;
+- copied nested instances as plain layers with plain ids, with no exposed instances, no slots and no overrides;
+- accepted a property reference on a layer inside a nested instance, which Figma refuses;
+- stored a variant change on a nested instance without swapping its layers;
+- resolved no variable modes, laid nothing out and had no font metrics, so sizes and widths came from formulas;
+- kept documentation links' targets fixed, where Figma's change with every redrawn Guidelines page;
+- didn't copy a text property's default onto the layers bound to it.
+
+When a spec does something new, run a small probe plugin in a throwaway duplicate of a file first (one such probe
+built a single composite with each of these), and read what Figma did before teaching the mock.
 
 ## The checks
 

@@ -283,6 +283,10 @@ All notable changes to Foundry are recorded here. The format follows
 - `check:interactions` runs every story with the window's focus emulated, so blur, focusout and change fire when the
   focus moves, as in a focused browser (a headless page has no window focus, and they never fired). A field that
   formats its value on blur can now be tested by leaving it (0.1.0-pre.9).
+- The author guide: a Composites section (nesting in plugin specs, exposed instances, what a component property can
+  and can't reference, slots, the contract's `host` in Angular, and what a mock of Figma's plugin API can't show);
+  documentation links show in Dev Mode, and links into the Figma file need `enablePrivatePluginApi`; the contract's
+  `host`, `check:plugin`'s flag rule and `check:interactions`' focus emulation where each is described (0.1.0-pre.9).
 
 ### Deprecated
 
