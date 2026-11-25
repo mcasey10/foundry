@@ -1,6 +1,10 @@
 // Plugin check: the design system's Figma plugin agrees with its config. The manifest (checks.plugin.manifest) stays
 // a committed file, so this checks it against figma.plugin: its name, its id, and its menu commands (name and command,
-// in order). Then the parts of the config the plugin reads at run time:
+// in order), and, when the documentation links point into the Figma file, that the manifest sets
+// enablePrivatePluginApi: Figma gives the file's key (figma.fileKey) only to such a plugin, and a link into the file
+// can't be made without it. Where the links point is read as check:docs reads it: the docsTarget of the target that
+// has a Storybook, else its documentation registry's DOCS_TARGET. Then the parts of the config the plugin reads at
+// run time:
 //   • figma.pages has no repeats; redrawnPages and componentsPage are among them;
 //   • every example's command is a menu command, and its page isn't a library page;
 //   • figma.pinModes names collections that have that mode;
@@ -12,6 +16,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { loadConfig } from "../config/load.mjs";
 
 const { root, config } = loadConfig();
@@ -23,8 +28,9 @@ const manifestPath = config.checks?.plugin?.manifest;
 if (!plugin) problems.push("figma.plugin is missing");
 if (!manifestPath) problems.push("checks.plugin.manifest is missing");
 let commands = 0;
+let manifest;
 if (plugin && manifestPath) {
-  const manifest = JSON.parse(readFileSync(join(root, manifestPath), "utf8"));
+  manifest = JSON.parse(readFileSync(join(root, manifestPath), "utf8"));
   if (manifest.name !== plugin.name) problems.push(`${manifestPath}: name is "${manifest.name}", figma.plugin.name is "${plugin.name}"`);
   if (manifest.id !== plugin.id) problems.push(`${manifestPath}: id is "${manifest.id}", figma.plugin.id is "${plugin.id}"`);
   const menu = (manifest.menu ?? []).map((m) => `${m.name} → ${m.command}`);
@@ -33,6 +39,20 @@ if (plugin && manifestPath) {
   if (JSON.stringify(menu) !== JSON.stringify(expected)) {
     problems.push(`${manifestPath}: menu is [${menu.join(", ")}], figma.plugin.commands is [${expected.join(", ")}]`);
   }
+}
+
+// Documentation links into the Figma file need the file's key.
+const withStorybook = Object.values(config.targets ?? {}).find((target) => target.storybook);
+let docsTarget = withStorybook?.storybook.docsTarget;
+const docsFrom = docsTarget !== undefined ? "docsTarget in foundry.config.json" : `DOCS_TARGET in ${withStorybook?.storybook.docs}`;
+if (docsTarget === undefined && withStorybook?.storybook.docs) {
+  docsTarget = (await import(pathToFileURL(join(root, withStorybook.storybook.docs)).href)).DOCS_TARGET;
+}
+if (manifest && docsTarget === "figma" && manifest.enablePrivatePluginApi !== true) {
+  problems.push(
+    `${manifestPath}: documentation links point into the Figma file (${docsFrom} is "figma"), so the manifest needs ` +
+      `"enablePrivatePluginApi": true; without it the plugin can't read the file's key to make them`
+  );
 }
 
 const pages = figma.pages ?? [];

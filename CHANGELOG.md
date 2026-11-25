@@ -276,6 +276,10 @@ All notable changes to Foundry are recorded here. The format follows
   React's results are unchanged (0.1.0-pre.8).
 - The shared story helpers read `def.variants["State"]` with brackets, so a design system's stories compile them with
   `noPropertyAccessFromIndexSignature` (Angular's strict settings) (0.1.0-pre.8).
+- `check:plugin` fails, with one line, when the documentation links point into the Figma file (`docsTarget` "figma",
+  or the registry's `DOCS_TARGET` where the config has none) and the manifest doesn't set `enablePrivatePluginApi`:
+  without it Figma gives the plugin no file key, so the links can't be made. It runs through tsx, to read a
+  TypeScript registry; its summary line is unchanged (0.1.0-pre.9).
 
 ### Deprecated
 

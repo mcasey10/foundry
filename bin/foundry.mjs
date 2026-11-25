@@ -63,7 +63,7 @@ const COMMANDS = {
   "check:docs": { file: "targets/storybook/check-docs.ts", tsx: true, about: "Every defined component (and the icons) has the Storybook Docs page its documentation link opens" },
   "angular:stub": { file: "targets/angular/stub.ts", tsx: true, about: "Write a new Angular component's .ts, .html, .css and .stories.ts from its definition and contract (never overwrites)" },
   package: { file: "targets/react/package.mjs", about: "Build and pack the React target's package (its Vite and tsc run in the target's folder)" },
-  "check:plugin": { file: "plugin/check.mjs", about: "The Figma plugin's manifest matches figma.plugin; pages, examples, pinned modes and aliases agree with the config" },
+  "check:plugin": { file: "plugin/check.mjs", tsx: true, about: "The Figma plugin's manifest matches figma.plugin (and enables the private API for links into the file); pages, examples, pinned modes and aliases agree with the config" },
   "check:config": { builtIn: checkConfig, about: "Validate foundry.config.json against Foundry's schema" },
   typecheck: { builtIn: typecheck, config: false, about: "Type-check Foundry's own code and declarations (and, in Foundry's checkout, its plugin code), then the design system's content modules" },
 };
