@@ -280,6 +280,9 @@ All notable changes to Foundry are recorded here. The format follows
   or the registry's `DOCS_TARGET` where the config has none) and the manifest doesn't set `enablePrivatePluginApi`:
   without it Figma gives the plugin no file key, so the links can't be made. It runs through tsx, to read a
   TypeScript registry; its summary line is unchanged (0.1.0-pre.9).
+- `check:interactions` runs every story with the window's focus emulated, so blur, focusout and change fire when the
+  focus moves, as in a focused browser (a headless page has no window focus, and they never fired). A field that
+  formats its value on blur can now be tested by leaving it (0.1.0-pre.9).
 
 ### Deprecated
 

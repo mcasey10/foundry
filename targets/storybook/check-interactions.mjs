@@ -7,6 +7,11 @@
 // It listens on Storybook's own channel from before the page loads, so it sees how each play function ended:
 // storyFinished (with its status), playFunctionThrewException, or storyThrewException.
 //
+// The page runs with the window's focus emulated. A headless page doesn't have the window's focus, so the browser fires
+// no blur, focusout or change event when the focus moves (input.blur() or Tab moves document.activeElement, and
+// nothing hears it); with the focus emulated it fires them as a focused window would, and a component that formats a
+// value when the field loses focus can be tested as a person uses it.
+//
 // Usage: foundry check:interactions   (needs the built Storybook: run the target's Storybook build first)
 // Chrome: CHROME_PATH, or the usual install location.
 
@@ -84,6 +89,7 @@ async function openTab() {
         return result?.result?.value;
       };
       await send("Page.enable");
+      await send("Emulation.setFocusEmulationEnabled", { enabled: true });
       return { send, evaluate, close: () => socket.close() };
     } catch {
       await sleep(250);
