@@ -13,6 +13,13 @@ export interface ComponentContract {
   notInCode?: Record<string, string>;
   /** Inputs, events and slots with no Figma property, in the order a target lists them. */
   members?: readonly Member[];
+  /**
+   * The native element the component must be, when its meaning depends on it: "tr" for a table row, "table" for a
+   * table. A target whose components are custom elements puts its selector on that element as an attribute
+   * (Angular: tr[cu-fund-row]), so a row stays a row inside its table. Targets whose components render their own
+   * elements (React) ignore it.
+   */
+  host?: string;
 }
 
 export type Member =

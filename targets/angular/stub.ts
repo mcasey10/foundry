@@ -6,8 +6,11 @@
 //     mapping gives (mapping.ts), each typed: variant inputs as VariantValue<"Name", "Axis">, text and instance-swap
 //     inputs as strings and booleans as booleans, with the definition's defaults; `disabled` with booleanAttribute;
 //     two-way pairs as model(); events as output<void>(); contract inputs as input<unknown>() for you to type.
-//   • .html: a root element with the component's class and its text inputs, and an <ng-content> for each slot.
-//   • .css: the host's display, and the root element's rule, empty.
+//   • .html: a root element with the component's class and its text inputs, and an <ng-content> for each slot. With
+//     the contract's host, the selector is an attribute on that element (tr[cu-fund-row]) and the template starts
+//     with what the element may hold: a row's a cell, a table's a body, a row and a cell (mapping.ts, hostContent).
+//   • .css: the host's display (left alone for a host element, which keeps its own), and the root element's rule,
+//     empty.
 //   • .stories.ts: the Docs text from the documentation registry (targets.<id>.storybook.docs, its docFor), the
 //     controls, defaults and actions, a Default story and "All variants" with forced hover, pressed and focus, all from
 //     Foundry's Angular story helpers (stories.ts).
@@ -19,7 +22,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ComponentDef } from "../../format/components";
 import type { ComponentContract } from "../../format/contract";
-import { angularMembers, classNameFor, fileNameFor, inputName, selectorFor, type AngularMember } from "./mapping";
+import { angularMembers, classNameFor, fileNameFor, hostContent, inputName, selectorFor, type AngularMember } from "./mapping";
 import { angularTarget } from "./target.mjs";
 
 const args = process.argv.slice(2);
@@ -44,7 +47,7 @@ const contract = CONTRACT[name] ?? {};
 
 const file = fileNameFor(name);
 const className = classNameFor(name);
-const selector = selectorFor(config.tokens.prefix, name);
+const selector = selectorFor(config.tokens.prefix, name, contract.host);
 const dir = resolve(out ?? join(folder, "src"), file);
 const files = ["ts", "html", "css", "stories.ts"].map((ext) => join(dir, `${file}.${ext}`));
 const existing = files.filter((f) => existsSync(f));
@@ -130,14 +133,16 @@ ${declarations.join("\n")}
 }
 `;
 
-const html = `<div class="${root}">${textInputs.map((m) => `<span>{{ ${m.name}() }}</span>`).join("")}${slots
+// The root element (the first of hostContent's) has the component's class; the innermost holds the text and slots.
+const [outer, ...inner] = hostContent(contract.host);
+const content = `${textInputs.map((m) => `<span>{{ ${m.name}() }}</span>`).join("")}${slots
   .map((m) => (m.select ? `<ng-content select="${m.select}" />` : "<ng-content />"))
-  .join("")}</div>
+  .join("")}`;
+const html = `<${outer} class="${root}">${inner.map((e) => `<${e}>`).join("")}${content}${[...inner].reverse().map((e) => `</${e}>`).join("")}</${outer}>
 `;
 
-const css = `:host {
-  display: inline-block;
-}
+const hostRule = contract.host ? `/* The host is a native <${contract.host}>: it keeps its own display. */` : ":host {\n  display: inline-block;\n}";
+const css = `${hostRule}
 
 .${root} {
 }

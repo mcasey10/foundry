@@ -62,6 +62,9 @@ export function contractProblems(name: string, def: ComponentDef, contract: Comp
   if (seen.slot.has("default") && def.properties.some((p) => p.type === "SLOT")) {
     problems.push(`${name}: a default slot member, but its Figma slot property is already the default slot`);
   }
+  if (contract.host !== undefined && !/^[a-z][a-z0-9]*$/.test(contract.host)) {
+    problems.push(`${name}: host "${contract.host}" isn't an element name ("tr", "table")`);
+  }
   return problems;
 }
 

@@ -4,7 +4,8 @@
 // (mapping.ts). Unlike React's check, which compares the props the mapping derives, it reads what the source
 // declares:
 //
-//   • the class the coded table names is exported, and its selector is <prefix>-<kebab leaf> (cu-button);
+//   • the class the coded table names is exported, and its selector is <prefix>-<kebab leaf> (cu-button), or, with
+//     the contract's host, that name as an attribute on the host element (tr[cu-fund-row]);
 //   • each expected member is declared in its form: input(), model() for a two-way pair, output() under the event's
 //     own name, and <ng-content> (select="[name]" for a named slot) in the template;
 //   • each variant input is typed VariantValue<"Name", "Axis">, and `disabled` uses transform: booleanAttribute;
@@ -157,7 +158,7 @@ export function parityProblems(
   const problems: string[] = [];
   const at = entry.source;
   if (!source.classes.includes(entry.component)) problems.push(`${name}: ${at} doesn't export the class ${entry.component}`);
-  const selector = selectorFor(prefix, name);
+  const selector = selectorFor(prefix, name, contract?.host);
   if (source.selector !== selector) {
     problems.push(`${name}: ${at} has ${source.selector === undefined ? "no selector" : `the selector "${source.selector}"`}, not "${selector}"`);
   }

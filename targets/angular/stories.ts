@@ -10,13 +10,15 @@
 //      first child, the element its :hover rule styles ([data-state~="hover"] > *). Focus forces :focus-within on that
 //      child too, for a component whose focusable element sits inside it (a text field's <input> inside its field).
 // `variantsTemplate` draws the "All variants" grid (../storybook/stories.ts, variantGrid) as an Angular template, with
-// each cell's inputs bound from the story's props. Nothing here imports Angular or Storybook: the design system's
-// stories pass in what they need, and the results are plain objects a story spreads.
+// each cell's inputs bound from the story's props; a component with a host element (tr[cu-fund-row]) sits in the
+// elements that host needs (a row in a table and a body), so the grid stays valid HTML and passes axe. Nothing here
+// imports Angular or Storybook: the design system's stories pass in what they need, and the results are plain objects
+// a story spreads.
 
 import type { ComponentDef } from "../../format/components";
 import type { ComponentContract } from "../../format/contract";
 import { argTypes, defaultArgs, forcedStates, variantGrid, type VariantGrid } from "../storybook/stories";
-import { angularEvents, angularMembers, stateInputProps } from "./mapping";
+import { angularEvents, angularMembers, hostParents, selectorParts, stateInputProps } from "./mapping";
 
 export { docsText, stateProps, variantGrid, type StateProps, type VariantGrid } from "../storybook/stories";
 
@@ -61,7 +63,11 @@ export interface VariantsTemplate {
 export interface VariantsTemplateOptions {
   /** The grid to draw: variantGrid(def, stateInputProps(contract)), or `angularVariantGrid`. */
   grid: VariantGrid;
-  /** The component's selector (selectorFor(prefix, name): "cu-button"). */
+  /**
+   * The component's selector (selectorFor(prefix, name, contract.host)): "cu-button", or "tr[cu-fund-row]" for a
+   * component whose contract names a host. A row's cell holds <table><tbody><tr cu-fund-row …>; a table's,
+   * <table cu-lot-details-table …>.
+   */
   selector: string;
   /**
    * Each cell's inputs, from its grid props (variant props in camelCase, `disabled`, state inputs and data-state).
@@ -86,6 +92,7 @@ const attribute = (name: string, value: string | undefined) => (value ? ` ${name
  * "data-" (data-state, for the forced states) are written as attributes. A story returns it from `render`.
  */
 export function variantsTemplate({ grid, selector, inputs = (props) => props, className, captionClass }: VariantsTemplateOptions): VariantsTemplate {
+  const { host, name: tag } = selectorParts(selector);
   const variants: Record<string, unknown>[] = [];
   const cell = (props: Record<string, unknown>) => {
     const all = inputs(props);
@@ -97,7 +104,9 @@ export function variantsTemplate({ grid, selector, inputs = (props) => props, cl
     }
     const index = variants.push(bound) - 1;
     const bindings = Object.keys(bound).map((name) => ` [${name}]="variants[${index}].${name}"`).join("");
-    return `<td><${selector}${bindings}${attributes}></${selector}></td>`;
+    const element = host ? `<${host} ${tag}${bindings}${attributes}></${host}>` : `<${tag}${bindings}${attributes}></${tag}>`;
+    const parents = hostParents(host);
+    return `<td>${parents.map((p) => `<${p}>`).join("")}${element}${[...parents].reverse().map((p) => `</${p}>`).join("")}</td>`;
   };
   const head = (text: string, scope: "col" | "row") => `<th scope="${scope}"${attribute("class", captionClass)}>${escapeHtml(text)}</th>`;
   const template = [

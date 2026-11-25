@@ -154,6 +154,12 @@ All notable changes to Foundry are recorded here. The format follows
 - The Angular target's tests (`targets/angular/test/`, `npm run test:angular`): every mapping rule, every parity rule,
   `check:css`, the story helpers and `angular:stub`, on Pewter, a made-up design system; and a CI step that runs them in
   both in-place jobs (0.1.0-pre.8).
+- A contract's `host` (`format/contract.ts`): the native element a component must be (`"tr"`, `"table"`). In Angular
+  the selector becomes an attribute on that element (`tr[cu-fund-row]`), so a row stays a row inside its table:
+  `check:parity` wants that selector, `angular:stub` writes it with a template that starts with what the element may
+  hold (a row's cell; a table's body, row and cell) and leaves the host's display alone, and `variantsTemplate` puts a
+  row inside a table and a body in its "All variants" cell. React ignores the field; the contract rules check that it
+  is an element name (0.1.0-pre.9).
 
 ### Changed
 

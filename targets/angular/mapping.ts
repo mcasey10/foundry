@@ -16,6 +16,8 @@
 //   • The component's selector is <prefix>-<the name's last segment in kebab case> (tokens.prefix "cu":
 //     "Input/Text field" → cu-text-field), its class the last segment in PascalCase (TextField), and its files the
 //     selector without the prefix (text-field.ts, .html, .css, .stories.ts).
+//   • A contract `host` makes the component that native element, with the selector as its attribute ("tr":
+//     tr[cu-fund-row]), so a row is a real <tr> inside its table and screen readers announce the table as one.
 
 import type { ComponentDef, PropertyType } from "../../format/components";
 import type { ComponentContract, Member } from "../../format/contract";
@@ -61,8 +63,74 @@ export function kebab(name: string): string {
 /** The last segment of a slash name: "Input/Text field" → "Text field". */
 export const leafName = (componentName: string): string => componentName.split("/").pop()!.trim();
 
-/** The component's selector: tokens.prefix and the last segment in kebab case ("cu", "Input/Text field" → "cu-text-field"). */
-export const selectorFor = (prefix: string, componentName: string): string => `${prefix}-${kebab(leafName(componentName))}`;
+/**
+ * The component's selector: tokens.prefix and the last segment in kebab case ("cu", "Input/Text field" →
+ * "cu-text-field"); with a host element, that name as an attribute on it ("tr", "Data/Fund row" → "tr[cu-fund-row]").
+ */
+export const selectorFor = (prefix: string, componentName: string, host?: string): string => {
+  const name = `${prefix}-${kebab(leafName(componentName))}`;
+  return host ? `${host}[${name}]` : name;
+};
+
+/**
+ * A selector's host element and name: "tr[cu-fund-row]" → { host: "tr", name: "cu-fund-row" }; "cu-button" →
+ * { name: "cu-button" }.
+ */
+export function selectorParts(selector: string): { host?: string; name: string } {
+  const match = /^([a-z][a-z0-9]*)\[([^\]=\s]+)\]$/.exec(selector);
+  return match ? { host: match[1], name: match[2] } : { name: selector };
+}
+
+/**
+ * The elements a host needs around it to mean what it means, outermost first: a row needs a table and a body, a
+ * cell a row too, a list item a list. Empty for any other host, and for a component without one.
+ */
+export function hostParents(host: string | undefined): string[] {
+  switch (host) {
+    case "tr":
+      return ["table", "tbody"];
+    case "td":
+    case "th":
+      return ["table", "tbody", "tr"];
+    case "thead":
+    case "tbody":
+    case "tfoot":
+    case "caption":
+      return ["table"];
+    case "li":
+      return ["ul"];
+    case "dt":
+    case "dd":
+      return ["dl"];
+    default:
+      return [];
+  }
+}
+
+/**
+ * The elements a host's own template starts with, outermost first, so its content is allowed there: a row's content
+ * is a cell; a table's a body, a row and a cell; a list's an item. A <div> for a component without a host (or with any
+ * other host).
+ */
+export function hostContent(host: string | undefined): string[] {
+  switch (host) {
+    case "tr":
+      return ["td"];
+    case "thead":
+    case "tbody":
+    case "tfoot":
+      return ["tr", "td"];
+    case "table":
+      return ["tbody", "tr", "td"];
+    case "ul":
+    case "ol":
+      return ["li"];
+    case "dl":
+      return ["dd"];
+    default:
+      return ["div"];
+  }
+}
 
 /** The component's class: the last segment in PascalCase ("Input/Text field" → "TextField"). */
 export const classNameFor = (componentName: string): string =>
