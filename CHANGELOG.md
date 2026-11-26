@@ -292,6 +292,11 @@ All notable changes to Foundry are recorded here. The format follows
   `hostTemplate` (`targets/angular/stories.ts`, new), which gives one element in what its host needs and which
   `variantsTemplate` now uses for its cells. Without a host, or with a table, the stub's files are byte for byte as
   before (0.1.0-pre.9).
+- A property name that doesn't convert to a code name (a period, a hyphen, a first word that starts with a digit:
+  "Sell amount read-only" would be `sellAmountRead-only`) fails first, with one line naming the property, in
+  `check:parity` (both targets; it then stops), `export:ai` and `angular:stub` (`codeNameProblems`,
+  `targets/react/parity.ts`). In a React target it used to pass `check:parity` unnoticed. Variant properties count,
+  except State; slots are exempt. Valid names give the same output as before (0.1.0-pre.9).
 
 ### Deprecated
 

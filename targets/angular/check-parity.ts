@@ -2,7 +2,8 @@
 // the target of kind "angular") with the component definitions (targets.<id>.definitions) and exits 1 if a coded
 // component doesn't follow its definition and contract, or if a defined component has no coded counterpart. Each
 // component's own declarations are read from its source and template (parity.ts); the contract
-// (targets.<id>.contract) is also checked against the format's rules.
+// (targets.<id>.contract) is also checked against the format's rules, and every definition's property names against
+// the code name rule (codeNameProblems), first: a name that doesn't convert stops it.
 //
 // Usage: foundry check:parity   (it runs this for a design system whose code target is of kind "angular")
 
@@ -12,13 +13,21 @@ import { pathToFileURL } from "node:url";
 import type { ComponentDef } from "../../format/components";
 import type { ComponentContract } from "../../format/contract";
 import { angularTarget } from "./target.mjs";
-import { contractProblems, parityProblems, readSource, type AngularComponent } from "./parity";
+import { codeNameProblems, contractProblems, parityProblems, readSource, type AngularComponent } from "./parity";
 
 const { config, target, folder, path, fromFolder } = angularTarget();
 const importFrom = async (file: string) => import(pathToFileURL(path(file)).href);
 const COMPONENTS: Record<string, ComponentDef> = (await importFrom(target.definitions)).COMPONENTS;
 const CONTRACT: Record<string, ComponentContract> = (await importFrom(target.contract)).CONTRACT;
 const CODED: Record<string, AngularComponent> = (await importFrom(target.coded)).CODED;
+
+// A property name that doesn't convert to a code name stops the check first, one line per property: every rule
+// below converts names, so it would only add lines that follow from it.
+const badNames = Object.entries(COMPONENTS).flatMap(([name, def]) => codeNameProblems(name, def));
+if (badNames.length) {
+  for (const problem of badNames) console.error(`  ✗ ${problem}`);
+  process.exit(1);
+}
 
 const problems: string[] = [];
 for (const [name, entry] of Object.entries(CODED)) {

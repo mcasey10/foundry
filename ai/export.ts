@@ -21,6 +21,7 @@ import { variantCount, type PropertyDef } from "../format/components";
 import type { DocTarget } from "../format/docs";
 import { TOOL_NAMES } from "../mcp/src/tool-names";
 import { CSS_STATES, DISABLED, REST, codedComponent, propName, stateParts, type CodedComponent, type ReactComponent } from "../targets/react/mapping";
+import { codeNameProblems } from "../targets/react/parity";
 import { buildDtcg } from "../tokens/dtcg";
 
 const loaded = loadConfig();
@@ -40,6 +41,12 @@ function missing(message: string): never {
   process.exit(1);
 }
 const CODED: Record<string, ReactComponent> = (await importFrom(TARGET.coded!)).CODED;
+// A property name that doesn't convert to a code name stops the export first, one line per property.
+const badNames = Object.entries(COMPONENTS).flatMap(([name, def]) => codeNameProblems(name, def));
+if (badNames.length) {
+  for (const problem of badNames) console.error(`The AI export can't be built: ${problem}.`);
+  process.exit(1);
+}
 
 /** Where the export is published. */
 export const AI_URL = CONTENT.urls.export;

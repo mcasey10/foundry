@@ -17,7 +17,8 @@
 //     cell, a list item), the Default story renders the component inside them (stories.ts, hostTemplate), as "All
 //     variants" does, never as a bare <tr> in Storybook's root.
 // As written, the four files pass check:parity, check:css and a strict template type-check, once the component is in
-// the coded table. It never overwrites a file: if any of the four exists, it writes none and exits 1.
+// the coded table. It never overwrites a file: if any of the four exists, it writes none and exits 1; nor does it write
+// for a component with a property name that doesn't convert to a code name (../react/parity.ts, codeNameProblems).
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -25,6 +26,7 @@ import { pathToFileURL } from "node:url";
 import type { ComponentDef } from "../../format/components";
 import type { ComponentContract } from "../../format/contract";
 import { angularMembers, classNameFor, fileNameFor, hostContent, hostParents, inputName, selectorFor, type AngularMember } from "./mapping";
+import { codeNameProblems } from "../react/parity";
 import { angularTarget } from "./target.mjs";
 
 const args = process.argv.slice(2);
@@ -46,6 +48,11 @@ if (!def) {
   process.exit(1);
 }
 const contract = CONTRACT[name] ?? {};
+const badNames = codeNameProblems(name, def);
+if (badNames.length) {
+  for (const problem of badNames) console.error(`  ✗ ${problem}`);
+  process.exit(1);
+}
 
 const file = fileNameFor(name);
 const className = classNameFor(name);

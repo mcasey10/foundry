@@ -12,13 +12,14 @@
 //   • no `state` input; no @Input() / @Output() decorators (signal inputs only, so this check can read them);
 //   • nothing is declared that the definition and contract don't give, except the native inputs the coded table
 //     lists for the component (`nativeInputs`: attributes of the element inside, such as name or autocomplete).
-// The contract's own rules are React's (contractProblems, ../react/parity.ts): they are target-neutral.
+// The contract's own rules and the code name rule are React's (contractProblems, codeNameProblems, ../react/parity.ts):
+// they are target-neutral.
 
 import type { ComponentDef } from "../../format/components";
 import type { ComponentContract } from "../../format/contract";
 import { angularMembers, selectorFor } from "./mapping";
 
-export { contractProblems } from "../react/parity";
+export { codeNameProblems, contractProblems } from "../react/parity";
 
 /** A coded component's entry in the design system's coded table (angular/src/coded.ts, exports CODED). */
 export interface AngularComponent {
