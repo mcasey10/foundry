@@ -715,7 +715,9 @@ Angular package yet (`package` and `check:examples` are React's).
   under `--out`), every member typed from the definition and contract (a contract input as `input<unknown>()`, for you
   to type), a template with the component's class and its text inputs, and stories with the Docs text, controls, a
   Default story and "All variants". With the contract's `host`, the selector is `tr[cu-fund-row]` and the template
-  starts with what that element may hold (a row's `<td>`). As written, they pass `check:parity`, `check:css` and a
+  starts with what that element may hold (a row's `<td>`); for a host that needs elements around it (a row, a row
+  group, a cell, a list item), the Default story renders the component inside them (`hostTemplate`), as "All variants"
+  does. As written, they pass `check:parity`, `check:css` and a
   strict template type-check once the component is in the coded table. It never overwrites a file: if any of the
   four exists, it writes none.
 - **Type-check** with `ngc -p <tsconfig>` and `strict`, `strictTemplates` and `noEmit`, the stories too. Foundry's
@@ -893,7 +895,9 @@ a row's does in a table, give its contract a `host`:
 - `check:parity` wants that selector, and `angular:stub` writes it, with a template that starts with what the
   element may hold (a row's `<td>`; a table's `<tbody><tr><td>`) and no `display` on the host, which keeps its own.
 - The "All variants" story wraps each row in `<table><tbody>` in its cell (pass the host selector to
-  `variantsTemplate`), so each cell is valid HTML and passes axe.
+  `variantsTemplate`), so each cell is valid HTML and passes axe. Any other story of the component does the same with
+  `hostTemplate(selector, argsToTemplate(args))` (`argsToTemplate` is Storybook's): `<table><tbody><tr cu-fund-row …>`
+  for a row, and a row group (`host: "tbody"`) in a `<table>`. `angular:stub`'s Default story is written that way.
 - A component without a host keeps its element selector (`cu-button`), and every output is as before. React ignores
   `host`.
 

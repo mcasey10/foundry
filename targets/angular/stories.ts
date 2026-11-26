@@ -11,7 +11,8 @@
 //      child too, for a component whose focusable element sits inside it (a text field's <input> inside its field).
 // `variantsTemplate` draws the "All variants" grid (../storybook/stories.ts, variantGrid) as an Angular template, with
 // each cell's inputs bound from the story's props; a component with a host element (tr[cu-fund-row]) sits in the
-// elements that host needs (a row in a table and a body), so the grid stays valid HTML and passes axe. Nothing here
+// elements that host needs (a row in a table and a body), so the grid stays valid HTML and passes axe. `hostTemplate`
+// gives one element in those elements, for any other story of such a component (angular:stub's Default). Nothing here
 // imports Angular or Storybook: the design system's stories pass in what they need, and the results are plain objects
 // a story spreads.
 
@@ -80,6 +81,20 @@ export interface VariantsTemplateOptions {
   captionClass?: string;
 }
 
+/**
+ * A component's element with its attributes, inside the elements its host needs (mapping.ts, hostParents): for
+ * "tr[cu-fund-row]", `<table><tbody><tr cu-fund-row …></tr></tbody></table>`. The element alone for a component
+ * without a host, or with a host that needs nothing around it (a table). A story of a host component renders it with
+ * Storybook's own bindings: `render: (args) => ({ props: args, template: hostTemplate(selector, argsToTemplate(args)) })`.
+ */
+export function hostTemplate(selector: string, attributes = ""): string {
+  const { host, name } = selectorParts(selector);
+  const rest = attributes ? ` ${attributes}` : "";
+  const element = host ? `<${host} ${name}${rest}></${host}>` : `<${name}${rest}></${name}>`;
+  const parents = hostParents(host);
+  return `${parents.map((p) => `<${p}>`).join("")}${element}${[...parents].reverse().map((p) => `</${p}>`).join("")}`;
+}
+
 /** Text made safe for an Angular template: HTML's characters, and the braces and @ that Angular's own syntax uses. */
 const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/{/g, "&#123;").replace(/}/g, "&#125;").replace(/@/g, "&#64;");
@@ -92,7 +107,6 @@ const attribute = (name: string, value: string | undefined) => (value ? ` ${name
  * "data-" (data-state, for the forced states) are written as attributes. A story returns it from `render`.
  */
 export function variantsTemplate({ grid, selector, inputs = (props) => props, className, captionClass }: VariantsTemplateOptions): VariantsTemplate {
-  const { host, name: tag } = selectorParts(selector);
   const variants: Record<string, unknown>[] = [];
   const cell = (props: Record<string, unknown>) => {
     const all = inputs(props);
@@ -104,9 +118,7 @@ export function variantsTemplate({ grid, selector, inputs = (props) => props, cl
     }
     const index = variants.push(bound) - 1;
     const bindings = Object.keys(bound).map((name) => ` [${name}]="variants[${index}].${name}"`).join("");
-    const element = host ? `<${host} ${tag}${bindings}${attributes}></${host}>` : `<${tag}${bindings}${attributes}></${tag}>`;
-    const parents = hostParents(host);
-    return `<td>${parents.map((p) => `<${p}>`).join("")}${element}${[...parents].reverse().map((p) => `</${p}>`).join("")}</td>`;
+    return `<td>${hostTemplate(selector, `${bindings}${attributes}`.trimStart())}</td>`;
   };
   const head = (text: string, scope: "col" | "row") => `<th scope="${scope}"${attribute("class", captionClass)}>${escapeHtml(text)}</th>`;
   const template = [

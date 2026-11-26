@@ -13,7 +13,9 @@
 //     empty.
 //   • .stories.ts: the Docs text from the documentation registry (targets.<id>.storybook.docs, its docFor), the
 //     controls, defaults and actions, a Default story and "All variants" with forced hover, pressed and focus, all from
-//     Foundry's Angular story helpers (stories.ts).
+//     Foundry's Angular story helpers (stories.ts). With a host that needs elements around it (a row, a row group, a
+//     cell, a list item), the Default story renders the component inside them (stories.ts, hostTemplate), as "All
+//     variants" does, never as a bare <tr> in Storybook's root.
 // As written, the four files pass check:parity, check:css and a strict template type-check, once the component is in
 // the coded table. It never overwrites a file: if any of the four exists, it writes none and exits 1.
 
@@ -22,7 +24,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ComponentDef } from "../../format/components";
 import type { ComponentContract } from "../../format/contract";
-import { angularMembers, classNameFor, fileNameFor, hostContent, inputName, selectorFor, type AngularMember } from "./mapping";
+import { angularMembers, classNameFor, fileNameFor, hostContent, hostParents, inputName, selectorFor, type AngularMember } from "./mapping";
 import { angularTarget } from "./target.mjs";
 
 const args = process.argv.slice(2);
@@ -152,15 +154,26 @@ const notInCode = Object.keys(contract.notInCode ?? {}).filter((axis) => axis in
 const dropped = notInCode.map(inputName);
 const storybook = target.storybook ?? {};
 const title = `${storybook.docsTitle ?? ""}${name}`;
+// A host that needs elements around it (a row needs a table and a body): the Default story renders it inside them.
+const parents = hostParents(contract.host);
+const wrapped = parents.length > 0;
+const around = parents.map((p) => `a <${p}>`);
+const aroundText = around.length > 1 ? `${around.slice(0, -1).join(", ")} and ${around[around.length - 1]}` : around[0];
+const defaultStory = wrapped
+  ? `/** A <${contract.host}> means what it means only inside ${aroundText}: the story renders it there, as "All variants" does. */
+export const Default: Story = {
+  render: (args) => ({ props: args, template: hostTemplate(${quote(selector)}, argsToTemplate(args)) }),
+};`
+  : "export const Default: Story = {};";
 const stories = `// ${name}'s stories: started by \`foundry angular:stub\`. The Docs text, controls, defaults and actions come from the
 // definitions, the contract and the documentation registry, through Foundry's Angular story helpers.
-import { moduleMetadata, type Meta, type StoryObj } from "@storybook/angular";
+import { ${wrapped ? "argsToTemplate, " : ""}moduleMetadata, type Meta, type StoryObj } from "@storybook/angular";
 import {
   FORCED_STATES,
   angularArgTypes,
   angularDefaultArgs,
   angularVariantGrid,
-  docsText,
+  docsText,${wrapped ? "\n  hostTemplate," : ""}
   variantsTemplate,
 } from "@mcasey10/foundry/targets/angular/stories";
 import { COMPONENTS } from ${quote(from(target.definitions))};
@@ -182,7 +195,7 @@ const meta: Meta<${className}> = {
 export default meta;
 type Story = StoryObj<${className}>;
 
-export const Default: Story = {};
+${defaultStory}
 
 /** Every variant, laid out like the Figma variant set, with hover, pressed and focus forced. */
 export const AllVariants: Story = {

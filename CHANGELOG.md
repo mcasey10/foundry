@@ -287,6 +287,11 @@ All notable changes to Foundry are recorded here. The format follows
   and can't reference, slots, the contract's `host` in Angular, and what a mock of Figma's plugin API can't show);
   documentation links show in Dev Mode, and links into the Figma file need `enablePrivatePluginApi`; the contract's
   `host`, `check:plugin`'s flag rule and `check:interactions`' focus emulation where each is described (0.1.0-pre.9).
+- `angular:stub`'s Default story renders a component whose host needs elements around it (a row, a row group, a cell,
+  a list item) inside them, as "All variants" does, never as a bare `<tr>` in Storybook's root: `render` with
+  `hostTemplate` (`targets/angular/stories.ts`, new), which gives one element in what its host needs and which
+  `variantsTemplate` now uses for its cells. Without a host, or with a table, the stub's files are byte for byte as
+  before (0.1.0-pre.9).
 
 ### Deprecated
 
