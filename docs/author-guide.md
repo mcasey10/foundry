@@ -854,6 +854,15 @@ what changed in every mode. When a change should leave the Figma output alone bu
 fingerprint the duplicate before and after the build (`figma:fingerprint`) and compare; every row must match.
 Only then build the published file.
 
+**Reading a file through Figma's MCP server.** Code an AI tool runs through Figma's MCP server (a fingerprint, a
+read-only check) runs with `figma.skipInvisibleInstanceChildren` set to `true`. A hidden layer inside an instance
+is then out of reach by every route: `children`, `findOne`, `findAll`, `findAllWithCriteria` and `getNodeByIdAsync`
+all skip it. A main component's own hidden layers are still there, and a plugin run (Build library, its checks)
+sees every layer. A read that needs the hidden layers inside instances sets `figma.skipInvisibleInstanceChildren =
+false` first: the setting belongs to that call, not to the file, and changes nothing in it. `figma:fingerprint`'s
+code leaves it as the server sets it, so its rows have no hidden layers inside instances; compare fingerprints made
+the same way.
+
 ## Composites
 
 A composite is a component built from others: a table row that holds a checkbox, an amount input and a badge, or a
