@@ -24,7 +24,7 @@ const CODED: Record<string, ReactComponent> = (await importFrom(target.coded)).C
 
 // A property name that doesn't convert to a code name stops the check first, one line per property: every rule
 // below converts names, so it would only add lines that follow from it.
-const badNames = Object.entries(COMPONENTS).flatMap(([name, def]) => codeNameProblems(name, def));
+const badNames = Object.entries(COMPONENTS).flatMap(([name, def]) => codeNameProblems(name, def, CONTRACT[name]));
 if (badNames.length) {
   for (const problem of badNames) console.error(`  ✗ ${problem}`);
   process.exit(1);

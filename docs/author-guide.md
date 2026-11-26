@@ -425,8 +425,8 @@ the table by shape.
 Name properties the way they'll read in Figma, in sentence case; each maps to a camelCase prop in code
 (`Show icon` ↔ `showIcon`). So a name holds only letters, digits and spaces, and starts with a letter: `Sell amount
 read-only` would become `sellAmountRead-only`, which isn't a code name. `check:parity`, `export:ai` and `angular:stub`
-fail first on such a name, with one line naming the property (State and slots aren't converted, so they're exempt).
-A useful vocabulary: Kind for the visual style, Tone for a semantic color, Size for
+fail first on such a name, with one line naming the property. State, slots and a property the contract marks
+`notInCode` (a Figma-only property) aren't converted, so their names are exempt. A useful vocabulary: Kind for the visual style, Tone for a semantic color, Size for
 dimensions, State for the element's UI state, Status for a condition of the data, and `Show …` for every boolean.
 
 **The contract** (format: [`format/contract.ts`](../format/contract.ts)) says what each component takes and

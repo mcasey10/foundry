@@ -296,7 +296,8 @@ All notable changes to Foundry are recorded here. The format follows
   "Sell amount read-only" would be `sellAmountRead-only`) fails first, with one line naming the property, in
   `check:parity` (both targets; it then stops), `export:ai` and `angular:stub` (`codeNameProblems`,
   `targets/react/parity.ts`). In a React target it used to pass `check:parity` unnoticed. Variant properties count,
-  except State; slots are exempt. Valid names give the same output as before (0.1.0-pre.9).
+  except State; slots, and properties the contract marks `notInCode` (they have no code name), are exempt. Valid names
+  give the same output as before (0.1.0-pre.9).
 - The author guide: code run through Figma's MCP server has `figma.skipInvisibleInstanceChildren` on, so hidden layers
   inside instances can't be read until the call turns it off; `figma:fingerprint`'s rows leave them out (0.1.0-pre.9).
 

@@ -42,7 +42,7 @@ function missing(message: string): never {
 }
 const CODED: Record<string, ReactComponent> = (await importFrom(TARGET.coded!)).CODED;
 // A property name that doesn't convert to a code name stops the export first, one line per property.
-const badNames = Object.entries(COMPONENTS).flatMap(([name, def]) => codeNameProblems(name, def));
+const badNames = Object.entries(COMPONENTS).flatMap(([name, def]) => codeNameProblems(name, def, CONTRACT[name]));
 if (badNames.length) {
   for (const problem of badNames) console.error(`The AI export can't be built: ${problem}.`);
   process.exit(1);

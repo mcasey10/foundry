@@ -48,7 +48,7 @@ if (!def) {
   process.exit(1);
 }
 const contract = CONTRACT[name] ?? {};
-const badNames = codeNameProblems(name, def);
+const badNames = codeNameProblems(name, def, contract);
 if (badNames.length) {
   for (const problem of badNames) console.error(`  ✗ ${problem}`);
   process.exit(1);

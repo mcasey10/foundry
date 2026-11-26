@@ -34,11 +34,16 @@ const CODE_NAME = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
  * Where a definition has a property whose Figma name doesn't convert to a valid code name (propName): a period, a
  * hyphen, a first word that starts with a digit, or any other character the conversion keeps ("Sell amount
  * read-only" → "sellAmountRead-only"). One line per property; empty when every name converts. Variant properties
- * count, except State, which is never a prop; a slot is `children` (React) or content (Angular), so its name isn't
- * converted. check:parity, export:ai and angular:stub run it before anything else that converts names.
+ * count, except State, which is never a prop; a slot is `children` (React) or content (Angular), and a property the
+ * contract marks notInCode has no code name at all, so their names aren't converted. check:parity, export:ai and
+ * angular:stub run it before anything else that converts names.
  */
-export function codeNameProblems(name: string, def: ComponentDef): string[] {
-  const names = [...Object.keys(def.variants).filter((axis) => axis !== "State"), ...def.properties.filter((p) => p.type !== "SLOT").map((p) => p.name)];
+export function codeNameProblems(name: string, def: ComponentDef, contract: ComponentContract = {}): string[] {
+  const notInCode = contract.notInCode ?? {};
+  const names = [
+    ...Object.keys(def.variants).filter((axis) => axis !== "State"),
+    ...def.properties.filter((p) => p.type !== "SLOT").map((p) => p.name),
+  ].filter((figmaName) => !(figmaName in notInCode));
   return names
     .filter((figmaName) => !CODE_NAME.test(propName(figmaName)))
     .map((figmaName) => `${name}: the property "${figmaName}" doesn't convert to a code name ("${propName(figmaName)}"); name it with letters, digits and spaces, starting with a letter`);
