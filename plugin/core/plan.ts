@@ -325,3 +325,8 @@ export function headerCard(input: HeaderInput, words: HeaderWords): { lines: [st
   lines.push(["Guidance link", `${words.guidance}: ${input.guidance}`]);
   return { lines, problems };
 }
+
+/** Where a header card's guidance link points: the annotations' `guideline`, else the entry's `docs` target. */
+export function guidanceTarget<T>(doc: { docs: T; annotations?: { guideline?: T } }): T {
+  return doc.annotations?.guideline ?? doc.docs;
+}

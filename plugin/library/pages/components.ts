@@ -26,7 +26,7 @@ import { ensureFrame, ensureText, prune, type FrameMove } from "../../core/ensur
 import { created, updated, warn } from "../../core/log";
 import { roleVar, roleStyle } from "../../core/roles";
 import { setup } from "../../core/setup";
-import { categoryOf, headerCard } from "../../core/plan";
+import { categoryOf, guidanceTarget, headerCard } from "../../core/plan";
 import { noteProblem } from "../../core/problems";
 import { drawAnnotations } from "./annotations";
 
@@ -196,7 +196,7 @@ async function headerNote(kit: Kit, content: ComponentsContent, section: FrameNo
         builtFrom: comp ? await builtFrom(comp) : [],
         variants: def?.variants ?? {},
         doc: entry,
-        guidance: targetLabel(entry.docs),
+        guidance: targetLabel(guidanceTarget(entry)),
         statuses: content.statuses,
       },
       { ...words, use: content.usage.use, dont: content.usage.dont, guidance: content.usage.guidance }

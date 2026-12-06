@@ -6,6 +6,7 @@ import { test } from "node:test";
 import {
   annotationProblems,
   categoryOf,
+  guidanceTarget,
   headerCard,
   markerEdges,
   parseStep,
@@ -18,6 +19,7 @@ import {
   type LayoutItem,
   type TreeNode,
 } from "../core/plan";
+import type { DocTarget } from "../../format/docs";
 
 // ------------------------------------------------------------ Page planning
 
@@ -352,4 +354,12 @@ test("header card: an unknown status, and no status words at all", () => {
   assert.deepEqual(card({ ...DOC, annotations: { status: "Beta", summary: "One." } }).problems, [
     'Button: status "Beta" isn\'t one of the status words (content.components.statuses has none)',
   ]);
+});
+
+test("header card: the guidance link follows the annotations' guideline, else the entry's docs target", () => {
+  const docs: DocTarget = { page: "Guidelines", component: "Button" };
+  const guideline: DocTarget = { page: "Patterns", pattern: "Forms" };
+  assert.equal(guidanceTarget<DocTarget>({ docs }), docs);
+  assert.equal(guidanceTarget<DocTarget>({ docs, annotations: {} }), docs);
+  assert.equal(guidanceTarget<DocTarget>({ docs, annotations: { guideline } }), guideline);
 });

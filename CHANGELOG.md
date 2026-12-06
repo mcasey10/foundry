@@ -175,7 +175,8 @@ All notable changes to Foundry are recorded here. The format follows
   `annotations`, `test`, all optional) (0.1.0-pre.10).
 - `annotations` in the documentation registry (`ComponentDoc.annotations`, `format/docs.ts`): status, a summary of at
   most two sentences, the example, 3–6 markers (a layer path and a note), 2–3 settings (a property and a note), a do /
-  don't pair, 1–3 accessibility and 1–3 wording lines, each note one line of at most 120 characters. `check:docs`
+  don't pair, 1–3 accessibility and 1–3 wording lines, each note one line of at most 120 characters, and an optional
+  `guideline` (where the header card's guidance link points; the entry's `docs` target by default). `check:docs`
   checks the shape and that each setting names a property of the component; the library checks walk every marker's
   path through the built example and name the step that fails (0.1.0-pre.10).
 - A test page (`figma.testPage`): the last library page, never redrawn, holding the scaffold's `test` frames of

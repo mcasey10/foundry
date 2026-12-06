@@ -50,6 +50,8 @@ export interface ComponentAnnotations {
   accessibility: string[];
   /** 1 to 3 lines. */
   wording: string[];
+  /** Where the header card's guidance link points. Default: the entry's `docs` target. */
+  guideline?: DocTarget;
 }
 
 /** A component's documentation with its link target resolved. */

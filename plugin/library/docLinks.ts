@@ -5,6 +5,7 @@
 
 import { isPublished, targetFrameName, targetLabel, type DocTarget } from "../../format/docs";
 import { warn } from "../core/log";
+import { guidanceTarget } from "../core/plan";
 import { setup } from "../core/setup";
 
 /** Published components on a page: component sets and standalone components (not variants), without a "_" or "." prefix. */
@@ -57,13 +58,16 @@ export async function applyDocLinks(componentPages: PageNode[], pages: Map<strin
       }
     }
 
-    // The "Full guidance" line in each usage note (or header card) links to the same place.
+    // The "Full guidance" line in each usage note links to the same place; a header card's, to its annotations'
+    // guideline when they name one.
     for (const [note, name] of notes(componentsPage)) {
       const entry = docFor(name);
-      const link = entry && resolve(entry.docs, pages, key);
+      const target = entry && (note.name.startsWith("Header/") ? guidanceTarget(entry) : entry.docs);
+      const link = target && resolve(target, pages, key);
       const text = note.findChild((n) => n.type === "TEXT" && n.name === "Guidance link") as TextNode | null;
-      if (!link || !text) continue;
-      await setHyperlink(text, link.hyperlink);
+      if (!text) continue;
+      if (link) await setHyperlink(text, link.hyperlink);
+      else if (target && target !== entry.docs) warn(`${name}: the annotations' guideline "${targetLabel(target)}" has no target frame.`);
     }
   }
 
