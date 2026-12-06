@@ -13,6 +13,7 @@
 // Allowed: tokens, 0, percentages, viewport and fr units, unitless multipliers inside calc(), and keywords
 // (transparent, currentColor, inherit, none, …). Those size things relative to their container; they aren't
 // design values. The rules for a stylesheet are shared with the other targets (../css-rules.mjs).
+// With css.containerQueries, every length in an @container condition must be a container token's width in px.
 //
 // Usage: foundry check:css   (it runs this for a design system whose code target is of kind "react"; needs the token
 // CSS: run foundry tokens:css with the target's css.tokens first)
@@ -21,7 +22,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { reactTarget } from "./target.mjs";
 import { commandLine } from "../../config/load.mjs";
-import { customPropertyStart, definedProperties, stylesheetProblems } from "../css-rules.mjs";
+import { containerCount, containerWidths, customPropertyStart, definedProperties, stylesheetProblems } from "../css-rules.mjs";
 
 const { config, target, folder: ui, path, fromFolder } = reactTarget();
 const src = path(target.css.scan);
@@ -45,14 +46,21 @@ function files(dir, ext) {
 // Custom properties that components and stories set themselves, e.g. style={{ "--stl-variant-columns": 6 }}.
 const setInCode = new Set(files(src, ".tsx").flatMap((file) => [...readFileSync(file, "utf8").matchAll(new RegExp(`["'\`](${VAR}[a-z0-9-]+)["'\`]\\s*:`, "g"))].map((m) => m[1])));
 
-const problems = [];
+// With css.containerQueries: the container tokens' widths, which every @container condition's lengths must match.
+const containerSpec = config.css.containerQueries;
+const containerSetup = containerSpec ? containerWidths(JSON.parse(readFileSync(path(config.tokens.file), "utf8")), containerSpec) : undefined;
+const containers = containerSetup?.widths;
+
+const problems = [...(containerSetup?.problems ?? [])];
 let declarations = 0;
+let queries = 0;
 for (const file of files(src, ".css")) {
   if (skipped.has(file)) continue;
   const name = relative(ui, file).replace(/\\/g, "/");
-  const found = stylesheetProblems(readFileSync(file, "utf8"), { name, VAR, tokens, setInCode });
+  const found = stylesheetProblems(readFileSync(file, "utf8"), { name, VAR, tokens, setInCode, containers });
   problems.push(...found.problems);
   declarations += found.declarations;
+  queries += found.queries;
 }
 
 for (const file of files(src, ".tsx")) {
@@ -67,5 +75,5 @@ for (const file of files(src, ".tsx")) {
 }
 
 for (const problem of problems) console.error(`  ✗ ${problem}`);
-console.log(`${declarations} CSS declarations checked against ${tokens.size} tokens — ${problems.length} raw value(s).`);
+console.log(`${declarations} CSS declarations${containerCount(containers, queries)} checked against ${tokens.size} tokens — ${problems.length} raw value(s).`);
 process.exit(problems.length ? 1 : 0);

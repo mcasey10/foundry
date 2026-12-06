@@ -130,6 +130,8 @@ export interface FoundryConfig {
     fontFallback?: string;
     monoFallback?: string;
     textClass?: string;
+    /** check:css reads @container conditions: every length must be a token's value (group, name pattern). */
+    containerQueries?: { group: string; match: string };
   };
   figma?: {
     plugin?: {
@@ -149,6 +151,8 @@ export interface FoundryConfig {
     componentPages?: { pages: string[]; previous?: string[]; layout?: "annotated"; categories?: Record<string, string> };
     /** A page for checks: the last library page, never redrawn, holding no main component. */
     testPage?: string;
+    /** With web: every published variable's Web code syntax is its CSS custom property (plugin/core/codeSyntax.ts). */
+    codeSyntax?: { web: boolean };
     screen?: { width: number; height: number; columns: number; gutter: string };
     examples?: { id: string; page: string; command: string }[];
   };

@@ -1,9 +1,12 @@
 // The React target's "All variants" table: draws a variant grid (targets/storybook/stories.ts, variantGrid) as a
 // table, one column per State and one row per combination of the other variant properties, with each cell rendered
 // by the story. React comes from the caller: a design system's React resolves from its own target folder, not from
-// Foundry's, so the table takes React's createElement instead of importing it (and so has no JSX).
+// Foundry's, so the table takes React's createElement instead of importing it (and so has no JSX). `stackedGrid` gives
+// the same variants one per row, for a component too wide for a column per State.
 
 import type { VariantGrid } from "../storybook/stories";
+
+export { stackedGrid } from "../storybook/stories";
 
 /** React's createElement, as the table calls it: an element type, props, and children. */
 export type CreateElement<Node> = (type: string, props: Record<string, unknown> | null, ...children: (Node | Node[] | string | null)[]) => Node;

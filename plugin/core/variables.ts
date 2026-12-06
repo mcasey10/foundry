@@ -5,11 +5,14 @@
 // `$modes`, or a fixed list), `aliases` (the collections a value may alias, by "{name}"), `aliasesRequired` (every
 // value must be an alias: such values are never raw numbers, so sizing can't drift off-scale), `published` (described
 // from "$descriptions"; unpublished variables are hidden from publishing), and `figmaScopes` (first match wins).
+// With figma.codeSyntax.web, every published variable's Web code syntax is its CSS custom property, written only where
+// it differs (an unpublished variable's is removed), and one console line says how many were written.
 
 import type { Collection } from "../../config/types";
 import { entries, aliasTarget, hexToRgb, describeToken, tokenGroup, ModeValues } from "./tokens";
 import { created, updated, warn } from "./log";
 import { setup, logPrefix } from "./setup";
+import { codeSyntaxPlanProblems, webCodeSyntax, type CodeSyntaxConfig } from "./codeSyntax";
 
 /** Lookup of every variable the design system owns, keyed by "Collection/variable/name". */
 export type VariableIndex = Map<string, Variable>;
@@ -150,7 +153,41 @@ function tokensOf(c: Collection): [string, unknown][] {
   return out;
 }
 
-async function buildCollection(c: Collection, index: VariableIndex): Promise<CollectionContext> {
+/**
+ * The Web code syntax rule's config with figma.codeSyntax.web; undefined without it (nothing is written). Stops the
+ * build when the config can't give every published variable a CSS name (check:plugin says the same before a build).
+ */
+export function codeSyntaxConfig(): CodeSyntaxConfig | undefined {
+  const s = setup();
+  if (!s.figma.codeSyntax?.web) return undefined;
+  if (!s.css) throw new Error("figma.codeSyntax.web needs the config's css section: pass it to runPlugin (css)");
+  const config = { prefix: s.tokenModel.prefix, rootOrder: s.css.rootOrder, groups: s.css.groups };
+  const problems = codeSyntaxPlanProblems(config, s.tokenModel.collections);
+  if (problems.length) throw new Error(problems[0]);
+  return config;
+}
+
+/** What the variables build did to Web code syntax: variables seen, how many published, written, and those that differed. */
+interface CodeSyntaxTally {
+  variables: number;
+  published: number;
+  written: number;
+  differed: string[];
+}
+
+/** Writes a variable's Web code syntax where it differs from `expected`; `undefined` removes it (an unpublished variable). */
+function writeCodeSyntax(v: Variable, key: string, expected: string | undefined, tally: CodeSyntaxTally) {
+  tally.variables++;
+  if (expected !== undefined) tally.published++;
+  const current = v.codeSyntax.WEB;
+  if (current === expected) return;
+  if (expected === undefined) v.removeVariableCodeSyntax("WEB");
+  else v.setVariableCodeSyntax("WEB", expected);
+  tally.written++;
+  if (current !== undefined) tally.differed.push(key);
+}
+
+async function buildCollection(c: Collection, index: VariableIndex, syntax?: { config: CodeSyntaxConfig; tally: CodeSyntaxTally }): Promise<CollectionContext> {
   const ctx = await getCollection(c.name, modesOf(c));
   const expected = new Set<string>();
   const type: VariableResolvedDataType = c.type === "color" ? "COLOR" : "FLOAT";
@@ -160,6 +197,7 @@ async function buildCollection(c: Collection, index: VariableIndex): Promise<Col
     const v = upsertVariable(ctx, name, type, scopesFor(c, name), c.published ? describeToken(c.group, name) : undefined);
     if (!v) continue;
     if (!c.published) v.hiddenFromPublishing = true;
+    if (syntax) writeCodeSyntax(v, `${c.name}/${name}`, c.published ? webCodeSyntax(syntax.config, c.group, name) : undefined, syntax.tally);
     const perMode = typeof values === "object" && values !== null;
     for (const [modeName, modeId] of ctx.modeIds) {
       const raw = perMode ? (values as ModeValues<unknown>)[modeName] : values;
@@ -228,10 +266,22 @@ export async function checkAliases(c: Collection, ctx: CollectionContext): Promi
 export async function buildVariables(): Promise<KitVariables> {
   const vars: VariableIndex = new Map();
   const built = new Map<string, CollectionContext>();
+  const config = codeSyntaxConfig();
+  const syntax = config && { config, tally: { variables: 0, published: 0, written: 0, differed: [] as string[] } };
   for (const c of collections()) {
-    const ctx = await buildCollection(c, vars);
+    const ctx = await buildCollection(c, vars, syntax);
     built.set(c.name, ctx);
     if (c.aliasesRequired) await checkAliases(c, ctx);
+  }
+  if (syntax) {
+    const { variables, published, written, differed } = syntax.tally;
+    const unpublished = variables - published;
+    const shown = differed.slice(0, 10).join(", ") + (differed.length > 10 ? `, and ${differed.length - 10} more` : "");
+    console.log(
+      `${logPrefix()} Web code syntax (CSS custom properties): ${published} published variables` +
+        `${unpublished ? `, ${unpublished} unpublished (none)` : ""}, ${written} written` +
+        `${differed.length ? ` (${differed.length} differed: ${shown})` : ""}`
+    );
   }
   return { vars, collections: built };
 }

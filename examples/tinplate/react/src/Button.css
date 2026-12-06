@@ -8,3 +8,7 @@
 .tin-button--secondary { background: var(--tin-color-page); color: var(--tin-color-ink); box-shadow: inset 0 0 0 var(--tin-space-line) var(--tin-color-outline); }
 .tin-button:focus-visible { outline: var(--tin-space-ring) solid var(--tin-color-outline); outline-offset: var(--tin-space-ring); }
 .tin-button:disabled { cursor: not-allowed; opacity: 1; color: var(--tin-color-ink-muted); background: var(--tin-color-page); }
+/* container/480: in a container narrower than that, a button fills it. */
+@container (width < 480px) {
+  .tin-button { width: 100%; }
+}

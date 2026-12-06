@@ -50,7 +50,7 @@ const content = {
       {
         kind: "scales",
         title: "Space",
-        description: "Gaps and paddings as bars; the corner radius as a rounded square.",
+        description: "Gaps, paddings and the container width as bars; the corner radius as a rounded square.",
         row: "Space/Row",
         panels: [{ name: "Space/Scale", collection: "space", row: { name: "Space/Samples" } }],
       },

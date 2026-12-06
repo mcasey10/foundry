@@ -169,6 +169,7 @@ Point the config at the schema so your editor checks it as you type:
 | `rootOrder` | The collections inside `:root`, in order |
 | `groups` | Per collection: `name`, the CSS name pattern (`"color/{name}"` gives `--tin-color-ink`); `comment`; and `modes`, how each mode is selected |
 | `fontFamilyVar`, `fontFallback`, `monoFallback`, `textClass` | With text styles: the font variable, the fallback stacks, and the text class pattern |
+| `containerQueries` | Optional: `{ group, match }`. `check:css` then reads every `@container` condition, and each length in one must be the px value of a token in `group` whose name matches `match`. Without it, container conditions aren't read. See [Container widths](#container-widths) |
 
 A mode selector is any of: `root: true` (on `:root`), `attribute` (`{ name, value }`), `media` (a media query),
 `class` (a pattern with `{mode}`), and a `comment`. Tinplate's Light is on `:root` and on `[data-mode="light"]`;
@@ -178,13 +179,19 @@ its Dark is on `[data-mode="dark"]` and under `(prefers-color-scheme: dark)`.
 
 | Field | What it says |
 |---|---|
-| `plugin` | The plugin's `name`, `id`, optional `key` and `logPrefix`, and its menu `commands` (`{ name, command }`, in order); `check:plugin` compares the committed manifest with these |
+| `plugin` | The plugin's `name`, `id`, optional `key` and `logPrefix`, and its menu `commands` (`{ name, command }`, in order); `check:plugin` compares the committed manifest with these. Optional `nameFile: true`: the build's first console line is `<logPrefix> Building "<file name>"` and its notification starts `<file name>: ` |
 | `pinModes` | The mode each collection is pinned to on generated frames: `{ "theme": "Light" }` |
 | `pages` | The library pages, in order |
 | `redrawnPages` | Pages deleted and drawn again on every build |
 | `componentsPage` | The page that holds the components |
+| `componentPages` | Optional, instead of `componentsPage` (the two are exclusive): a page per category. `pages` (the component pages, in order), `previous` (pages that held components before, emptied and then deleted), `categories` (a page for each component whose name has no folder) and `layout: "annotated"` (a header card, an examples row and an annotation block per component). See [Opt-in parts of the plugin](#opt-in-parts-of-the-plugin) |
+| `testPage` | Optional: a page for checks, the last library page, never redrawn, holding instances only |
+| `codeSyntax` | Optional: `{ "web": true }` gives every published variable its CSS custom property as its Web code syntax, and a library check confirms it |
 | `screen` | A screen layout for templates and examples: `width`, `height`, `columns`, and the `gutter` token |
 | `examples` | Example pages, each `{ id, page, command }`, built by their own menu command |
+
+Each optional key changes nothing when it's absent: a design system that names none of them builds as before, with the
+same console lines and notification.
 
 ### `roles`
 
@@ -369,7 +376,8 @@ Tinplate has two collections. **Theme** is flat with two modes:
 }
 ```
 
-**Space** is flat with one mode (`"modes": ["Value"]`): `"small": 4`, `"large": 12`, and so on.
+**Space** is flat with one mode (`"modes": ["Value"]`): `"small": 4`, `"large": 12`, and so on, and one container
+width, `"container/480": 480` (below).
 
 A design system with primitives keeps them in a `ramps` collection with `published: false`, and its semantic
 colors alias them. With made-up names:
@@ -398,6 +406,38 @@ Other parts of the file:
   from them, and the DTCG token `$extensions.fontStyle` and `$extensions.textCase`.
 
 After any token change, run `contrast` and `check:tokens`; both must exit 0.
+
+### Container widths
+
+A container query's width can't be a custom property: CSS doesn't allow `var()` in an `@container` condition. To keep
+those widths on the scale anyway, make them tokens and name them in `css.containerQueries`; `check:css` then matches
+every length in every container condition against their values. Tinplate's:
+
+```json
+"css": { "containerQueries": { "group": "space", "match": "^container/" } }
+```
+
+```json
+"space": { "$descriptions": { "container/480": "The container width below which a button fills its container." }, "container/480": 480 }
+```
+
+```css
+/* container/480: in a container narrower than that, a button fills it. */
+@container (width < 480px) {
+  .tin-button { width: 100%; }
+}
+```
+
+- A condition's length passes when it's in px and equals a matching token's value (any mode's, for a token with
+  modes). `470px`, or `30rem` (the tokens are in px), fails with the file, the line, the condition and the widths it
+  could be: `src/Button.css:12  @container (width < 470px)  — "470px" is not a container token's width
+  (container/480: 480px)`.
+- A comment beside the query names the token, for the reader; the check reads only the condition. A container's name
+  (`@container card (…)`) isn't a length.
+- The count line adds `and N container queries against M container tokens`; without the key it's as before.
+- The tokens are ordinary ones: they get variables (give them a `figmaScopes` rule, such as `WIDTH_HEIGHT`), CSS
+  custom properties and descriptions like the rest. Both code targets read conditions the same way, in `.css` files
+  and, for Angular, in inline `styles`.
 
 ## Definitions and the contract
 
@@ -589,14 +629,15 @@ says what to run names a command as `foundry <command>`, or as [`commands`](#com
 | `check:examples` | `targets.react.examples` | Nothing | After changing an example screen |
 | `check:a11y [part of a story id]` (*Chrome*) | The built Storybook (React or Angular) | The accessibility report | After building Storybook |
 | `check:interactions` (*Chrome*) | The built Storybook, stories with the interactions tag (none: one line, exit 0), run with the window's focus emulated | Nothing | After building Storybook |
-| `check:docs` | The built Storybook's index, `storybook.docsTarget` and `docsUrl`, the documentation registry | Nothing | After building Storybook |
+| `check:docs` | The built Storybook's index, `storybook.docsTarget` and `docsUrl`, the documentation registry (and the shape of any entry's `annotations`: counts, notes, summary, settings) | Nothing | After building Storybook |
 | `package` | `targets.react.package` | The package folder and its tarball (runs the `prepare` scripts, Vite and the declaration config first) | Before a release, and to test an install |
 
 ### Figma plugin
 
 | Command | Reads | Writes | Run it |
 |---|---|---|---|
-| `check:plugin` | `figma`, the committed manifest, the token file, and where documentation links point (`docsTarget`, else the registry's `DOCS_TARGET`): links into the Figma file need the manifest's `enablePrivatePluginApi` | Nothing | After changing the manifest, the pages, the collections or where links point |
+| `check:plugin` | `figma`, the committed manifest, the token file, and where documentation links point (`docsTarget`, else the registry's `DOCS_TARGET`): links into the Figma file need the manifest's `enablePrivatePluginApi`. With `componentPages` or `testPage`, the page plan from the definitions table; with `codeSyntax.web`, every published collection's CSS name | Nothing | After changing the manifest, the pages, the collections or where links point |
+| `test:plugin` | Nothing of the design system | Nothing | Foundry's own pure tests, in Node; CI runs them |
 | `figma:fingerprint <file key>` | `figma.pages` | Nothing; prints a call for an AI tool connected to Figma's MCP server, whose read-only code fingerprints every library page, variable and text style | Before and after a build in a duplicate file |
 | `figma:fingerprint compare <before.json> <after.json>` | Two saved fingerprints | Nothing | To compare them |
 
@@ -644,7 +685,8 @@ You write the components. Foundry checks that they follow the definitions and co
 
   `check:parity` fails if a defined component isn't in it.
 - **Tokens only.** CSS uses the token custom properties and text classes, with the code prefix, never a raw
-  color, length or font value: `check:css`.
+  color, length or font value: `check:css`. A container query's width, which can't be a custom property, is matched
+  against your container tokens when the config names them ([Container widths](#container-widths)).
 - **The public API** is the file `targets.react.index` names. Example screens import only the package's name and
   React (`check:examples`), never a component's internal class names.
 - **Storybook** is the target's own (its version and config are yours). Foundry's checks read the built
@@ -670,6 +712,15 @@ You write the components. Foundry checks that they follow the definitions and co
     `targets/storybook/stories.ts` (`docsText`, `argTypes`, `defaultArgs`, `stateProps`, `FORCED_STATES`,
     `variantGrid`), and React's "All variants" table from `targets/react/stories.ts` (`variantsTable`, given React's
     `createElement`, so Foundry needs no React of its own).
+  - **Stacked variants** are opt-in, by call: for a component too wide for a column per State (a table row as wide
+    as its list), `stackedGrid(variantGrid(def), "Fund row")` gives the same variants and props one per row, each
+    headed by its values (`active · hover`), under one column. Draw it with `variantsTable` as usual. Both story
+    modules export it (`targets/react/stories.ts`, `targets/angular/stories.ts`); Figma's variant set keeps its own
+    layout.
+- **Testing hover.** The pseudo-states add-on forces hover, pressed and focus for the eye, in "All variants". It
+  applies them only after a story's play function has finished, so no play function can see them, and a play function
+  can't trigger `:hover` itself. To test what hover looks like, read the component's own hover rule from the page's
+  style sheets (`document.styleSheets`) and check its declared value, not the hovered element's computed style.
 - **The package** (`package`) runs the target's Vite and declaration configs in its folder, joins the token CSS
   and the components' CSS into `dist/styles.css`, copies web fonts when `package.fonts` names them, writes
   `package.json`, and packs a tarball. Install it from the tarball or a release address; Foundry doesn't publish
@@ -713,7 +764,8 @@ Angular package yet (`package` and `check:examples` are React's).
 - **`check:css`** applies the stylesheet rules to `.css` files, each string of a component's inline `styles`, and each
   static `style="…"` in a template (a `.html` file, or a `template` string in a component or a story). It also fails on
   a fixed unit in a style binding (`[style.width.px]`) and on a quoted raw value in `[style.…]`, `[style]`, `[ngStyle]`
-  or `[attr.style]`.
+  or `[attr.style]`. With `css.containerQueries`, it reads container conditions in `.css` files and inline `styles`
+  ([Container widths](#container-widths)).
 - **`angular:stub "<Figma name>"`** starts a component: the four files in `src/<file name>/` of the target's folder (or
   under `--out`), every member typed from the definition and contract (a contract input as `input<unknown>()`, for you
   to type), a template with the component's class and its text inputs, and stories with the Docs text, controls, a
@@ -738,13 +790,16 @@ Angular package yet (`package` and `check:examples` are React's).
   3. **Forced states one level down:** `FORCED_STATES` names the host's first child (`[data-state~="hover"] > *`),
      because the pseudo-states addon forces a state only on the element its selector matches, and the host carries
      `data-state`. Focus forces both `:focus-visible` and `:focus-within` there, so a component whose focusable element
-     sits inside that child (a field's `<input>`) styles its focus from the child with `:focus-within`.
+     sits inside that child (a field's `<input>`) styles its focus from the child with `:focus-within`. These forced
+     states are for the eye; a play function tests hover through the style rules, as in React (Testing hover, under
+     [The React target](#the-react-target)).
 - **"All variants"**: `variantsTemplate({ grid: angularVariantGrid(def, contract), selector, inputs })` returns a
   story's `{ template, props }`: one column per State and one row per combination of the other variant properties,
   each cell's inputs bound from the story's props, and `data-state` as an attribute. Map axes that aren't inputs in
   `inputs` (a Content axis of `"placeholder"` becomes an empty `value`, for instance). Pass a host component's
   selector as it is (`"tr[cu-fund-row]"`): each cell then wraps the row in `<table><tbody>`, so the grid is valid
-  HTML and passes axe.
+  HTML and passes axe. For a wide component, pass `stackedGrid(angularVariantGrid(def, contract), "Fund row")` as
+  the grid: one variant per row, as in React.
 - **Density in stories.** The opt-in density loop sets the density global on every story. A story that pins its own
   `density` global overrides it and fails the loop's check; to show a density inside a story, put that density's class
   on an element in the story's template instead.
@@ -807,6 +862,7 @@ Optional arguments (Tinplate leaves out all but `roles`):
 |---|---|
 | `definitions.file`, `docs.file` | The definitions table's and the documentation registry's files, as the target names them (`definitions`, `storybook.docs`). The library checks' messages name them; without them they say "the definitions table" and "the documentation registry" |
 | `roles` | The config's `roles`, for Foundry's drawing (Tinplate passes them). Without them, a builder that draws with a role stops and says which |
+| `css` | The config's `css` section (its `rootOrder` and each group's `name` are read). Needed with `figma.codeSyntax.web`, which names each variable's CSS custom property; without it that build stops and says so. Tinplate passes it |
 | `icons.prefix` | The icon components' name prefix: a glyph `star` becomes the component `Icon/star` with `"Icon/"`. Needed when there are glyphs; the library checks skip the components it names |
 | `linkInstances` | Which instances hold link text, for `followLinkStyles` and the check after a build that link text in instances follows its component: `sets` (instances of a component set, `{ set, text }`) and `byLayers` (instances of a component with all of these layers among its direct children, `{ layers, text }`); `text` is the link text layer. The first rule that fits wins. Without it, no instance's text is a link |
 
@@ -834,8 +890,8 @@ builds' fingerprints with each file's key and node ids normalized.
   them. Foundry's page scaffold redraws a documentation frame at the spot where it stood (`docPage`), and tracks
   template and example frames by node ID (`trackedFrame`), so a duplicate a designer makes is never touched. Your
   builders should do the same.
-- A design system with no components yet has no `figma.componentsPage`: "Build library" then applies no
-  documentation links, and its checks cover the variables.
+- A design system with no components yet has no `figma.componentsPage` (nor `figma.componentPages`): "Build
+  library" then applies no documentation links, and its checks cover the variables.
 - A link check records every instance before the build and compares after: any instance that lost or changed its
   main component is reported.
 - Every fill, stroke, padding, gap and radius is bound to a variable. Bind a focus ring as an absolutely
@@ -862,6 +918,103 @@ sees every layer. A read that needs the hidden layers inside instances sets `fig
 false` first: the setting belongs to that call, not to the file, and changes nothing in it. `figma:fingerprint`'s
 code leaves it as the server sets it, so its rows have no hidden layers inside instances; compare fingerprints made
 the same way.
+
+### Opt-in parts of the plugin
+
+Each part below is off until the config names its key or your code calls it. A design system that does neither builds
+exactly as before: the same pages, console lines and notification. Tinplate opts in to all of them, so its
+[config](../examples/tinplate/foundry.config.json), [`plugin/src/components.ts`](../examples/tinplate/plugin/src/components.ts)
+and [`definitions/docs.ts`](../examples/tinplate/definitions/docs.ts) show each in use.
+
+**Component pages by category** (`figma.componentPages`, instead of `componentsPage`). Each component goes on the page
+of its category: the folder of its name (`"Data/Fund row"` is in `Data`), or, for a name with no folder, the page
+`categories` gives it (Tinplate's `"Button": "Actions"`). `check:plugin` plans the pages from the definitions table and
+names each fault: both page keys set, a category with no page, a page with no component, a component page that isn't a
+library page or is redrawn. In your Components builder, `scaffold.section(index, title, page)` puts a section on its
+page. A component found on another component page or on a `previous` page is moved into its section, never recreated:
+it keeps its id, its key and every instance's link (the link check counts it kept, and its console line adds "N moved"
+only when N > 0). Frames you made beside a component move with it through `ensureFrame(…, { previousParents })`
+(`scaffold.previous()` gives the old sections). A `previous` page left with only the scaffold's frames is deleted; one
+still holding anything else is kept, with a warning: a designer's own frame is never removed.
+
+**The annotated layout** (`componentPages.layout: "annotated"`). Each section gets three parts, all updated in place:
+
+- a **header card** (`scaffold.header(section, index, name)`, the frame "Header/<name>") in place of the usage note:
+  the category, the status, "built from" (the main components of the set's nested instances, read from the build, so
+  it never drifts), the variants, a summary, "Use when" and "Don't use when", and the guidance link, the section's only
+  link;
+- an **examples row** (`scaffold.examples(section, index, name)`, "Examples/<name>"), which your builder fills with
+  named instances: annotations point at them by name;
+- an **annotation block** ("Annotations/<name>"), for a component whose documentation entry has `annotations`.
+
+The words (`components.header`, `examples`, `annotations`, `statuses`) are in your `FigmaContent`.
+
+**Annotations** are an optional field of a documentation registry entry (`ComponentAnnotations`, in
+[`format/docs.ts`](../format/docs.ts)), not of the definitions: they're documentation, and the definitions stay the
+contract the parity checks compare with code. An entry gives its `status` (one of `components.statuses`), a `summary`
+of one or two sentences, the `example` its markers sit on, 3 to 6 `markers` (each a layer path from the example's root,
+`"Name#2"` for the second layer of a name, and a note), 2 to 3 `settings` (each a property or variant property of the
+definition), a do / don't `pair` of examples, 1 to 3 `accessibility` lines, 1 to 3 `wording` lines, and optionally a
+`guideline`, where the card's link points. Each note is one line of at most 120 characters. The block draws numbered
+markers above a copy of the example (their lines stop above its top edge), the notes, the settings, accessibility and
+wording, and the pair, each side with a check or cross glyph and its word, so color is never the only signal. Nothing
+is written to Dev Mode's annotations. `check:docs` checks the counts, the notes' length, the summary and the settings;
+the library checks walk each marker's path in the built example and name the step where it stops (a wrong name, a
+hidden layer). A "Don't" example is a deliberate misuse: your own check rows skip anything inside a frame named "Don't"
+(`isDontExample(node)`).
+
+**The test page** (`figma.testPage`): the last library page, never redrawn, for checks such as a theme-and-density grid.
+`scaffold.test(name)` gives the frame "Test/<name>" on it. It holds instances only: a library check fails if a main
+component sits there (Figma publishes components, not pages).
+
+**Web code syntax** (`figma.codeSyntax: { "web": true }`). Every published variable's Web code syntax, which Dev Mode
+shows a developer, becomes its CSS custom property, written as `var(--tin-space-container-480)` by the rule
+`tokens:css` uses (`tokens.prefix`, each group's `css.groups` name). It's written only where it differs; an unpublished
+variable's is removed. Pass the config's `css` to `runPlugin`. `check:plugin` fails if a published collection's group
+has no CSS name (no `css.groups` entry, or not in `css.rootOrder`). The build adds one console line,
+`Web code syntax (CSS custom properties): 15 published variables, 0 written`, which names any variable whose code
+syntax differed (edited by hand in Figma, say) before it was rewritten; a library check then confirms every published
+variable's equals its CSS name and no unpublished one has any. Figma keeps code syntax through every later edit of the
+variable (its value, description, scopes, name), so a rebuild with nothing changed writes none.
+
+**The build names its file** (`figma.plugin.nameFile`): the first console line and the notification start with the
+file's name, so a build's record says which file it ran in.
+
+**Exports for your specs**, each used only if you call it:
+
+| Export | What it does |
+|---|---|
+| `relayoutVariants(set, columnProp)` (`plugin/core/ensure.ts`) | Lays a set's variants out again by the rule `ensureComponentSet` uses. Call it after you add content that grows variants once the set exists (slots made after the set): otherwise a first build leaves the grown variants overlapping the rows below until a rebuild |
+| `resetInstance(instance)` | `removeOverrides()`: layer, size and nested-instance overrides go; slot content and the instance's own property values stay. Then write every property and value you mean (`setProps`), so a rebuild leaves a preview exactly as the plugin writes it |
+| `mainOf(instance)` | The instance's main component, read with `getMainComponentAsync` (dynamic-page refuses the synchronous `mainComponent`) |
+| `isDontExample(node)` (`plugin/core/helpers.ts`) | True inside a frame named "Don't": for check rows that read instances |
+
+A check row (`ComponentCheck.problems`) may return a promise, so it can read each instance's main where it walks it,
+with `mainOf`; the library checks await it. Synchronous rows work as before.
+
+**To opt in:** add the keys to `foundry.config.json` and run `check:config` and `check:plugin`; give the words the new
+parts draw in your `FigmaContent`; for the annotated layout, fill each examples row with named instances and add
+`annotations` to the entries you want annotated (`check:docs`); for Web code syntax, pass `css` to `runPlugin`. Then
+build in a duplicate file first: the first build moves components and draws the new frames, and the rebuild must
+create nothing.
+
+### Reading a build's console
+
+A build is judged by the plugin's own lines: those starting with its `logPrefix`, the run report, and the notification.
+Figma writes its own messages to the same console: connection drops and reconnects (MultiplayerSession, afterJoinEnd
+PageSyncing, with an avatar CORS line and a wasm stack), `[jsvm-cpp] main called …`, `Unrecognized feature:
+'local-network-access'`, LaunchDarkly, `[Local fonts] using agent`, and `Canvas2D: Multiple readback operations using
+getImageData are faster with the willReadFrequently attribute set to true` from its renderer. None of them comes from
+the plugin, and none changes a result; a build whose own lines are as expected is fine with any number of them.
+
+When you write down what a build should do before running it (an expected list), follow every change to every place
+it shows:
+
+- every words or documentation change since the last build, to every page that draws it: the component pages' usage
+  notes or header cards as well as Guidelines;
+- every changed main component, to every instance of it on every page, Guidelines' previews included;
+- the size overrides Figma records on an instance that grows (a wrapping sentence makes `height` and `width` overrides
+  appear), which a fingerprint lists.
 
 ## Composites
 
@@ -894,7 +1047,18 @@ Button's and Icon button's). In the composite's spec:
   Compact, say) reaches every nested instance, and their sizes follow.
 - **Ids.** A layer inside an instance has a composite id (`I<instance id>;<the layer's id in its main>`, one part per
   level), and a slot's default content is given new ids once the slot is edited. Never store or compare these ids
-  across builds.
+  across builds, and never key anything by a slot-content node's id even within one build: in the build that places
+  rows in an instance's slot, the slot's `children` give the rows' plain ids while a page search
+  (`findAllWithCriteria`) gives composite ids for the same rows (from the next build, both give the composite ones).
+  A cache filled by one route and read by the other misses on first builds only. So a check reads each instance's
+  main component from the node it walks (`mainOf`, in an async check row), never through ids gathered elsewhere.
+- **Moving components.** A component or component set moved to another page, or into a frame there, keeps its id,
+  its key and every instance's link, so moving is safe for a published library (Foundry's component pages by category
+  move them this way).
+- **Resetting an instance.** `removeOverrides()` removes layer, size and nested-instance overrides, and keeps the
+  content placed in its slots and the instance's own component property values. So a plugin that resets a preview
+  still writes every property it means (a value set by hand would survive the reset), and needn't refill its slots.
+  When slot content sets an instance's size, `height` and `width` stay listed among its overrides.
 
 **In code (Angular).** A composite's template uses its children's selectors. `check:parity` reads each component on
 its own, so a composite's parity covers only its own members. When a composite's meaning depends on its element, as
@@ -925,6 +1089,21 @@ composites use. A mock written for one design system, for instance, at first:
 - kept documentation links' targets fixed, where Figma's change with every redrawn Guidelines page;
 - didn't copy a text property's default onto the layers bound to it.
 
+And these are Figma's facts that such a mock must follow, each learned from a real build (Foundry's CI has no Figma,
+so it can't check them):
+
+- **Dynamic-page refuses synchronous reads.** Under `"documentAccess": "dynamic-page"`, a synchronous call such as
+  `instance.mainComponent` throws; use `getMainComponentAsync()` (`mainOf`) and the other `…Async` reads.
+- **Slot content has composite ids.** Content placed in an instance's slot is inside the instance, so its ids are
+  composite (and plain ones through the slot's `children` in the build that places it: see Ids, above).
+- **The sandbox has no `Intl`.** `toLocaleString` ignores its locale and options there, so format numbers and dates
+  yourself.
+- **A frame can't be 0 tall.** A width or height below 0.0001 is stored as 0.0001; a layer meant to take no space is
+  hidden or removed instead.
+- **An instance draws a variable-bound paint at the variable's alpha.** A stroke or fill bound to a color variable is
+  drawn in an instance with the variable's color and alpha, not the paint's own opacity; for a translucent line, bind
+  a translucent variable.
+
 When a spec does something new, run a small probe plugin in a throwaway duplicate of a file first (one such probe
 built a single composite with each of these), and read what Figma did before teaching the mock.
 
@@ -941,8 +1120,10 @@ Foundry's checks fall into four groups:
   `check:demo-session`.
 
 Run them all before every commit, and in CI on every push. The ones marked *Chrome* need a browser. Foundry's
-own CI runs Tinplate on Linux with Node 20.20.2 and Node 24.22.2, and the Angular target's tests
-(`npm run test:angular`, on Pewter, a made-up design system written to a temporary folder).
+own CI runs Tinplate on Linux with Node 20.20.2 and Node 24.22.2, the Angular target's tests
+(`npm run test:angular`, on Pewter, a made-up design system written to a temporary folder), and its pure tests
+(`foundry test:plugin`: the plugin's page planning, variant grid, annotations, header card and Web code syntax, and
+the code targets' container conditions and stacked story grid), which need no design system and no Figma.
 
 **Term and path lists stay outside the repository.** `check:terms` fails if a banned term appears anywhere, or a
 restricted term outside the files allowed to hold it, in every text file and the built site. `check:paths` fails

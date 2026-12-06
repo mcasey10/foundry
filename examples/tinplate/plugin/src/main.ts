@@ -2,7 +2,7 @@
 // Its documentation pages, the Read me and Foundations, are drawn by Foundry's builders with Tinplate's words
 // (content/figma.ts); its components go on a page per category, with the Test page (components.ts).
 
-import { designSystem, figma as figmaConfig, tokens as tokenModel, roles } from "../../foundry.config.json";
+import { designSystem, figma as figmaConfig, tokens as tokenModel, roles, css } from "../../foundry.config.json";
 import tokens from "../../tokens/tokens.json";
 import { version } from "../../package.json";
 import { runPlugin } from "../../../../plugin/main";
@@ -20,6 +20,7 @@ runPlugin({
   designSystem,
   tokenModel: tokenModel as never,
   figma: figmaConfig as never,
+  css,
   tokens,
   roles,
   version,

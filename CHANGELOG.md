@@ -189,6 +189,29 @@ All notable changes to Foundry are recorded here. The format follows
 - `foundry test:plugin` (`plugin/test/`, `npm run test:plugin`): the plan's tests in Node, with no Figma and no design
   system, among them the variant grid against pre.9's on 200 generated grids; a CI step runs them in both in-place jobs,
   and `runall.sh` runs the command (0.1.0-pre.10).
+- Web code syntax (`figma.codeSyntax: { "web": true }`): every published variable's Web code syntax becomes its CSS
+  custom property (`var(--<prefix>-…)`, by `tokens:css`'s rule, `plugin/core/codeSyntax.ts`), written only where it
+  differs; an unpublished variable's is removed. One console line counts what was written and names any that differed.
+  A library check compares every variable's with its CSS name; `check:plugin` fails on a published collection with no
+  CSS name. The plugin's entry passes the config's `css` to `runPlugin`. Without the key nothing is written and every
+  line is as before (0.1.0-pre.10).
+- Container widths in `check:css` (`css.containerQueries: { group, match }`): every length in an `@container`
+  condition, in both code targets' stylesheets (Angular's inline `styles` too), must be the px value of a matching
+  token, or the check names the file, the line, the condition and the container widths (`targets/css-rules.mjs`,
+  `containerWidths`, `containerProblems`). The count line adds the queries only with the key; without it, container
+  conditions aren't read, as before (0.1.0-pre.10).
+- `stackedGrid(grid, heading)` (`targets/storybook/stories.ts`, re-exported by the React and Angular story modules): a
+  variant grid's variants one per row under one heading, for an "All variants" story of a component too wide for a
+  column per State. Opt-in by call; it gives the same rows as Copper's own helper on all 36 of Copper's components
+  (0.1.0-pre.10).
+- The author guide: every opt-in part of pre.10 and how a design system opts in (the config keys, the annotated
+  layout, annotations, the test page, Web code syntax, container widths, the stacked grid, the new exports, async
+  check rows); Figma's facts that a mock must follow (dynamic-page refuses synchronous reads; slot content has
+  composite ids, plain through `children` in the build that places it; no `Intl`; no 0-tall frame; a variable-bound
+  paint drawn in an instance at the variable's alpha), that moved components keep their ids and keys, and what
+  `removeOverrides()` keeps; reading a build's console (Figma's own lines; a build judged by the plugin's own);
+  testing hover through the style rules; and following every change to every page and instance in an expected list
+  (0.1.0-pre.10).
 
 ### Changed
 
@@ -338,6 +361,11 @@ All notable changes to Foundry are recorded here. The format follows
   (0.1.0-pre.10).
 - The link check counts an instance kept on a different page as moved, and says so only when there is one; documentation
   links are applied on every component page (0.1.0-pre.10).
+- The variant grid's test of an account group's re-layout uses the heights Figma recorded for Copper's first build and
+  rebuild (rows 80 apart before the slots, then at 16, 96, 176, 422, 668, 748, 828 and 1074), and a dialog's (rows
+  152 apart, then at 16, 204 and 392) joins it (0.1.0-pre.10).
+- Tinplate opts in to Web code syntax and container widths: one container token (`space/container/480`, scoped to
+  widths and heights in Figma) and one container query in its Button's CSS (0.1.0-pre.10).
 
 ### Deprecated
 

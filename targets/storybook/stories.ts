@@ -153,3 +153,23 @@ export function variantGrid(def: ComponentDef, own: Record<string, object> = {})
     })),
   };
 }
+
+/**
+ * The same variants stacked: one per row, in the grid's order (row by row, then column by column), each row headed by
+ * its values ("active · hover"; the column's value alone for a grid with one row), under one column, `heading`. For a
+ * component too wide for a column per State (a table row as wide as its list), which would scroll sideways in
+ * Storybook. Opt-in by call: `stackedGrid(variantGrid(def), "Fund row")`, drawn by the same renderer
+ * (`variantsTable`, `variantsTemplate`). Figma's variant set keeps its own layout.
+ */
+export function stackedGrid(grid: VariantGrid, heading: string): VariantGrid {
+  return {
+    columns: [heading],
+    labelled: true,
+    rows: grid.rows.flatMap((row) =>
+      row.cells.map((cell) => ({
+        label: grid.labelled ? `${row.label} · ${cell.column}` : cell.column,
+        cells: [{ column: heading, props: cell.props }],
+      }))
+    ),
+  };
+}

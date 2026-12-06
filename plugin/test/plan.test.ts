@@ -1,5 +1,6 @@
-// The plugin's pure parts (../core/plan.ts): page planning, the variant grid, annotations, the path walk, the marker
-// positions and the header card's lines. No Figma: plain data in, plain data out.
+// The plugin's pure parts (../core/plan.ts): page planning, the variant grid (with heights Figma recorded for a first
+// build's overlap), annotations, the path walk, the marker positions and the header card's lines. No Figma: plain data
+// in, plain data out.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -182,18 +183,42 @@ test("grid: unequal widths and heights: each column its widest, each row its tal
   assert.ok(tidy(items, l));
 });
 
-test("grid: an account group's 24 variants, the open ones grown by their slot's rows, laid out again without overlap", () => {
-  // Representative sizes: a closed group 72 tall; an open one 72 + a header row (40) + two fund rows (56 each).
+/** Each row's top, in row order: the distinct y positions of a layout. */
+const rowTops = (l: ReturnType<typeof variantLayout>) => [...new Set(l.positions.map((p) => p.y))];
+
+// The two grids below use the heights Figma recorded for Copper's first build and rebuild: before its slots were made
+// every row was laid out at the closed height, and once they were made the open variants overlapped the rows below.
+// The widths are representative (the record has none): the overlap is vertical.
+
+test("grid: an account group's 24 variants, laid out before its slots (rows 80 apart) and again after (Figma's figures)", () => {
   const props = combos({ Selected: ["false", "true"], Expanded: ["false", "true"], "Read only": ["false", "true"], State: ["default", "hover", "focus"] });
-  const before = props.map((p) => ({ props: p, width: 960, extent: 72 }));
-  const grown = props.map((p) => ({ props: p, width: 960, extent: p.Expanded === "true" ? 72 + 40 + 56 * 2 : 72 }));
-  const stale = variantLayout(before, "State");
   assert.equal(props.length, 24);
-  // The positions laid out before the slots were made overlap once the open variants grow (as on a first build).
+  // Before the slots: every variant 64 tall, so rows 80 apart (64 + the 16 gap), as the first build left them.
+  const before = props.map((p) => ({ props: p, width: 960, extent: 64 }));
+  const stale = variantLayout(before, "State");
+  assert.deepEqual(rowTops(stale), [16, 96, 176, 256, 336, 416, 496, 576]);
+  // The slots make the open variants 230 tall: at the stale positions they overlap the rows below (the first build).
+  const grown = props.map((p) => ({ props: p, width: 960, extent: p.Expanded === "true" ? 230 : 64 }));
   assert.equal(tidy(grown, stale), false);
+  // Laid out again: the rows where the rebuild put them.
   const again = variantLayout(grown, "State");
+  assert.deepEqual(rowTops(again), [16, 96, 176, 422, 668, 748, 828, 1074]);
   assert.ok(tidy(grown, again));
   assert.equal(again.width, 32 + 960 * 3 + 32);
+  assert.equal(again.height, 1074 + 230 + 16);
+});
+
+test("grid: a dialog's 6 variants, laid out before its content slot (rows 152 apart) and again after (Figma's figures)", () => {
+  // Tone is the dialog's column property; Size makes the rows.
+  const props = combos({ Size: ["sm", "md", "lg"], Tone: ["default", "warning"] });
+  const before = props.map((p) => ({ props: p, width: 480, extent: 136 }));
+  const stale = variantLayout(before, "Tone");
+  assert.deepEqual(rowTops(stale), [16, 168, 320]);
+  const grown = props.map((p) => ({ props: p, width: 480, extent: 172 }));
+  assert.equal(tidy(grown, stale), false);
+  const again = variantLayout(grown, "Tone");
+  assert.deepEqual(rowTops(again), [16, 204, 392]);
+  assert.ok(tidy(grown, again));
 });
 
 test("grid: a single variant", () => {

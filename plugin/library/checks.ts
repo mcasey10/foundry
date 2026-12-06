@@ -12,8 +12,12 @@
 //   • With figma.testPage: no main component sits on the test page.
 //   • With the annotated layout: every annotated component has its examples row and annotation block, its examples
 //     exist, and every marker's layer path walks through the example (the failure names the step).
+//   • With figma.codeSyntax.web: every published variable's Web code syntax is its CSS custom property, and no
+//     unpublished variable has one (core/codeSyntax.ts).
 
 import { isOneSentence, targetLabel } from "../../format/docs";
+import { codeSyntaxProblems, webCodeSyntax } from "../core/codeSyntax";
+import { codeSyntaxConfig } from "../core/variables";
 import { publishedComponents } from "./docLinks";
 import type { Kit } from "../core/helpers";
 import { warn } from "../core/log";
@@ -198,6 +202,17 @@ export async function checkLibrary(kit: Kit, componentPages: PageNode[], testPag
     const { problems, blocks } = annotationLayerProblems(componentPages);
     failures.push(...problems);
     extra.push(`${blocks} annotation block(s) (markers, examples)`);
+  }
+  const syntax = codeSyntaxConfig();
+  if (syntax) {
+    const variables = [...kit.vars].map(([key, variable]) => {
+      const collection = tokenModel.collections.find((c) => c.name === key.slice(0, key.indexOf("/")));
+      const isPublished = !!collection?.published;
+      const expected = isPublished && collection ? webCodeSyntax(syntax, collection.group, variable.name) : undefined;
+      return { key, published: isPublished, web: variable.codeSyntax.WEB, expected };
+    });
+    failures.push(...codeSyntaxProblems(variables));
+    extra.push(`${variables.length} variables' Web code syntax (CSS custom property)`);
   }
 
   for (const f of failures) warn(`${LIBRARY_CHECK_FAILED} — ${f}`);

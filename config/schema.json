@@ -80,7 +80,17 @@
         "fontFamilyVar": { "$ref": "#/$defs/text" },
         "fontFallback": { "$ref": "#/$defs/text" },
         "monoFallback": { "$ref": "#/$defs/text" },
-        "textClass": { "type": "string", "pattern": "\\{name\\}" }
+        "textClass": { "type": "string", "pattern": "\\{name\\}" },
+        "containerQueries": {
+          "description": "check:css reads @container conditions: every length in one must be the value of a token in `group` whose name matches `match` (a regular expression). Off without it: container conditions aren't read.",
+          "type": "object",
+          "required": ["group", "match"],
+          "additionalProperties": false,
+          "properties": {
+            "group": { "$ref": "#/$defs/text" },
+            "match": { "$ref": "#/$defs/text" }
+          }
+        }
       }
     },
     "figma": {
@@ -125,6 +135,13 @@
           }
         },
         "testPage": { "description": "A page for checks (theme-and-density grids): the last library page, never redrawn, holding no main component.", "$ref": "#/$defs/text" },
+        "codeSyntax": {
+          "description": "Code syntax for variables. With web, every published variable's Web code syntax is its CSS custom property (var(--<prefix>-…), the name tokens:css writes), and a library check confirms it; unpublished variables have none. Off without it: nothing is written.",
+          "type": "object",
+          "required": ["web"],
+          "additionalProperties": false,
+          "properties": { "web": { "type": "boolean" } }
+        },
         "screen": {
           "type": "object",
           "required": ["width", "height", "columns", "gutter"],

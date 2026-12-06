@@ -21,7 +21,7 @@ import type { ComponentContract } from "../../format/contract";
 import { argTypes, defaultArgs, forcedStates, variantGrid, type VariantGrid } from "../storybook/stories";
 import { angularEvents, angularMembers, hostParents, selectorParts, stateInputProps } from "./mapping";
 
-export { docsText, stateProps, variantGrid, type StateProps, type VariantGrid } from "../storybook/stories";
+export { docsText, stackedGrid, stateProps, variantGrid, type StateProps, type VariantGrid } from "../storybook/stories";
 
 /**
  * The pseudo-states addon's selectors for Angular components: data-state on the host, the state on its first child.

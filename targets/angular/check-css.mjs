@@ -9,7 +9,8 @@
 // In templates it also fails on a raw value in a style binding: [style.width.px]="…" and other bindings with a fixed
 // unit (px, rem, em, pt, ms, s), and a quoted hex color, color function or fixed length in [style.…], [style],
 // [ngStyle] or [attr.style]. Custom properties set from code ([style.--cu-…] in a template, or a quoted "--cu-…"
-// key or name in a .ts file) count as defined, as in React.
+// key or name in a .ts file) count as defined, as in React. With css.containerQueries, every length in an @container
+// condition (in a .css file or an inline style) must be a container token's width in px.
 //
 // Usage: foundry check:css   (it runs this for a design system whose code target is of kind "angular"; needs the
 // token CSS: run foundry tokens:css with the target's css.tokens first)
@@ -18,7 +19,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { angularTarget } from "./target.mjs";
 import { commandLine } from "../../config/load.mjs";
-import { customPropertyStart, definedProperties, stylesheetProblems } from "../css-rules.mjs";
+import { containerCount, containerWidths, customPropertyStart, definedProperties, stylesheetProblems } from "../css-rules.mjs";
 
 const { config, target, folder, path, fromFolder } = angularTarget();
 const src = path(target.css.scan);
@@ -89,13 +90,20 @@ const setInCode = new Set([
   ...scanned(".ts").flatMap((file) => [...readFileSync(file, "utf8").matchAll(new RegExp(`["'\`](${VAR}[a-z0-9-]+)["'\`]\\s*[:,]`, "g"))].map((m) => m[1])),
 ]);
 
-const problems = [];
+// With css.containerQueries: the container tokens' widths, which every @container condition's lengths must match.
+const containerSpec = config.css.containerQueries;
+const containerSetup = containerSpec ? containerWidths(JSON.parse(readFileSync(path(config.tokens.file), "utf8")), containerSpec) : undefined;
+const containers = containerSetup?.widths;
+
+const problems = [...(containerSetup?.problems ?? [])];
 let declarations = 0;
 let templates = 0;
+let queries = 0;
 const check = (css, name, firstLine) => {
-  const found = stylesheetProblems(css, { name, VAR, tokens, setInCode, firstLine });
+  const found = stylesheetProblems(css, { name, VAR, tokens, setInCode, firstLine, containers });
   problems.push(...found.problems);
   declarations += found.declarations;
+  queries += found.queries;
 };
 
 /** A quoted raw value inside a binding's expression: a hex color, a color function, or a fixed length or time. */
@@ -135,5 +143,6 @@ for (const file of scanned(".ts")) {
 }
 
 for (const problem of problems) console.error(`  ✗ ${problem}`);
-console.log(`${declarations} CSS declarations and ${templates} template(s) checked against ${tokens.size} tokens — ${problems.length} raw value(s).`);
+const counted = containers ? `${declarations} CSS declarations, ${templates} template(s)${containerCount(containers, queries)}` : `${declarations} CSS declarations and ${templates} template(s)`;
+console.log(`${counted} checked against ${tokens.size} tokens — ${problems.length} raw value(s).`);
 process.exit(problems.length ? 1 : 0);

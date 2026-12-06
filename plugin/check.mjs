@@ -10,6 +10,8 @@
 //     (core/plan.ts planComponentPages) from the definitions table's names: the two component keys exclusive, every
 //     component page a library page that isn't redrawn, every component with a category that has a page, every page
 //     with a component; the test page the last library page, not redrawn;
+//   • with figma.codeSyntax.web, every published collection's token group has a CSS name (core/codeSyntax.ts): a
+//     css.groups entry, listed in css.rootOrder;
 //   • every example's command is a menu command, and its page isn't a library page;
 //   • figma.pinModes names collections that have that mode;
 //   • each collection that aliases others: no name is in two of them (an alias resolves to the one holding it),
@@ -23,6 +25,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadConfig } from "../config/load.mjs";
 import { planComponentPages } from "./core/plan.ts";
+import { codeSyntaxPlanProblems } from "./core/codeSyntax.ts";
 
 const { root, config } = loadConfig();
 const problems = [];
@@ -75,6 +78,12 @@ if (figma.componentPages || figma.testPage !== undefined) {
     if (figma.componentPages) planned = `, ${Object.keys(plan.pageOf).length} components on ${plan.pages.length} component pages`;
     if (figma.testPage !== undefined) planned += `, test page "${figma.testPage}"`;
   }
+}
+
+if (figma.codeSyntax?.web) {
+  const published = config.tokens.collections.filter((c) => c.published);
+  problems.push(...codeSyntaxPlanProblems({ prefix: config.tokens.prefix, rootOrder: config.css.rootOrder, groups: config.css.groups }, config.tokens.collections));
+  planned += `, Web code syntax for ${published.length} published collection(s)`;
 }
 
 const menuCommands = (plugin?.commands ?? []).map((c) => c.command);

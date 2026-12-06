@@ -652,6 +652,23 @@
           "cssVar": "--tin-space-ring"
         }
       }
+    },
+    "container": {
+      "480": {
+        "$type": "dimension",
+        "$value": {
+          "value": 480,
+          "unit": "px"
+        },
+        "$description": "The container width below which a button fills its container.",
+        "$extensions": {
+          "com.example.tinplate": {
+            "figmaName": "container/480",
+            "collection": "Space",
+            "cssVar": "--tin-space-container-480"
+          }
+        }
+      }
     }
   }
 }

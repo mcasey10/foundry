@@ -83,6 +83,31 @@ test("a custom property that is neither a token, nor defined in the stylesheet, 
   assert.equal(set.status, 0);
 });
 
+test("css.containerQueries: a condition at a container token's width passes; a raw one fails, in a .css file and an inline style", () => {
+  const config = JSON.parse(files["foundry.config.json"]);
+  config.css.containerQueries = { group: "size", match: "^container/" };
+  const optedIn = {
+    "foundry.config.json": JSON.stringify(config, null, 2) + "\n",
+    "tokens.json": JSON.stringify({ color: { "surface/page": { $value: "#ffffff" } }, size: { "container/480": 480 } }) + "\n",
+  };
+  const query = "\n/* container/480 */\n@container (width < 480px) {\n  .pw-push-button {\n    padding: 0;\n  }\n}\n";
+  const passing = check({ ...optedIn, "angular/src/push-button/push-button.css": files["angular/src/push-button/push-button.css"] + query });
+  assert.equal(passing.stderr, "");
+  assert.equal(passing.stdout, "6 CSS declarations, 4 template(s) and 1 container query against 1 container token checked against 3 tokens — 0 raw value(s).\n");
+  assert.equal(passing.status, 0);
+  const row = files["angular/src/item-row/item-row.ts"].replace("display: block; }", "display: block; } @container (min-width: 30rem) { :host { display: grid; } }");
+  const failing = check({ ...optedIn, "angular/src/push-button/push-button.css": files["angular/src/push-button/push-button.css"] + query.replace("480px", "470px"), "angular/src/item-row/item-row.ts": row });
+  assert.equal(
+    failing.stderr,
+    '  ✗ src/push-button/push-button.css:10  @container (width < 470px)  — "470px" is not a container token\'s width (container/480: 480px)\n' +
+      '  ✗ src/item-row/item-row.ts:6  @container (min-width: 30rem)  — "30rem" is not a container token\'s width (container/480: 480px)\n'
+  );
+  assert.equal(failing.status, 1);
+  // Without the key (Pewter as written), the same raw condition isn't read: see the first test's count line.
+  const unread = check({ "angular/src/push-button/push-button.css": files["angular/src/push-button/push-button.css"] + query.replace("480px", "470px") });
+  assert.equal(unread.stdout, "6 CSS declarations and 4 template(s) checked against 3 tokens — 0 raw value(s).\n");
+});
+
 test("the token CSS missing: one line naming the command, exit 1", () => {
   const result = check({ "angular/src/tokens.css": null });
   assert.equal(result.stderr, "src/tokens.css is missing. Run `foundry tokens:css src/tokens.css` first.\n");

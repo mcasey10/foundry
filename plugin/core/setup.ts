@@ -64,6 +64,11 @@ export interface PluginSetup {
   designSystem: FoundryConfig["designSystem"];
   tokenModel: FoundryConfig["tokens"];
   figma: FigmaConfig;
+  /**
+   * The config's `css` (its `rootOrder` and each group's `name` are read): needed with figma.codeSyntax.web, for each
+   * variable's CSS custom property (core/codeSyntax.ts).
+   */
+  css?: { rootOrder: readonly string[]; groups: Record<string, { name: string }> };
   /** The token file. */
   tokens: Record<string, unknown>;
   /** The config's `roles`: the tokens and text styles Foundry's drawing helpers and documentation pages use (roles.ts). */
