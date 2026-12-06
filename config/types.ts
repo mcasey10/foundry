@@ -132,11 +132,23 @@ export interface FoundryConfig {
     textClass?: string;
   };
   figma?: {
-    plugin?: { name: string; id: string; key?: string; logPrefix?: string; commands?: { name: string; command: string }[] };
+    plugin?: {
+      name: string;
+      id: string;
+      key?: string;
+      logPrefix?: string;
+      /** The build names its file in its first console line and its notification. */
+      nameFile?: boolean;
+      commands?: { name: string; command: string }[];
+    };
     pinModes?: Record<string, string>;
     pages?: string[];
     redrawnPages?: string[];
     componentsPage?: string;
+    /** Components on a page per category, instead of componentsPage (plugin/core/plan.ts ComponentPagesConfig). */
+    componentPages?: { pages: string[]; previous?: string[]; layout?: "annotated"; categories?: Record<string, string> };
+    /** A page for checks: the last library page, never redrawn, holding no main component. */
+    testPage?: string;
     screen?: { width: number; height: number; columns: number; gutter: string };
     examples?: { id: string; page: string; command: string }[];
   };

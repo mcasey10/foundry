@@ -6,6 +6,10 @@
 // has a Storybook, else its documentation registry's DOCS_TARGET. Then the parts of the config the plugin reads at
 // run time:
 //   • figma.pages has no repeats; redrawnPages and componentsPage are among them;
+//   • with figma.componentPages (components on a page per category) or figma.testPage, the page plan
+//     (core/plan.ts planComponentPages) from the definitions table's names: the two component keys exclusive, every
+//     component page a library page that isn't redrawn, every component with a category that has a page, every page
+//     with a component; the test page the last library page, not redrawn;
 //   • every example's command is a menu command, and its page isn't a library page;
 //   • figma.pinModes names collections that have that mode;
 //   • each collection that aliases others: no name is in two of them (an alias resolves to the one holding it),
@@ -18,6 +22,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadConfig } from "../config/load.mjs";
+import { planComponentPages } from "./core/plan.ts";
 
 const { root, config } = loadConfig();
 const problems = [];
@@ -59,6 +64,18 @@ const pages = figma.pages ?? [];
 for (const [i, name] of pages.entries()) if (pages.indexOf(name) !== i) problems.push(`figma.pages lists "${name}" twice`);
 for (const name of figma.redrawnPages ?? []) if (!pages.includes(name)) problems.push(`figma.redrawnPages: "${name}" isn't in figma.pages`);
 if (figma.componentsPage && !pages.includes(figma.componentsPage)) problems.push(`figma.componentsPage "${figma.componentsPage}" isn't in figma.pages`);
+let planned = "";
+if (figma.componentPages || figma.testPage !== undefined) {
+  const withDefinitions = Object.values(config.targets ?? {}).find((target) => target.definitions);
+  if (figma.componentPages && !withDefinitions) problems.push("figma.componentPages needs a definitions table (targets.<id>.definitions) to read the components' categories from");
+  else {
+    const names = withDefinitions ? Object.keys((await import(pathToFileURL(join(root, withDefinitions.definitions)).href)).COMPONENTS) : [];
+    const plan = planComponentPages(names, figma);
+    problems.push(...plan.problems);
+    if (figma.componentPages) planned = `, ${Object.keys(plan.pageOf).length} components on ${plan.pages.length} component pages`;
+    if (figma.testPage !== undefined) planned += `, test page "${figma.testPage}"`;
+  }
+}
 
 const menuCommands = (plugin?.commands ?? []).map((c) => c.command);
 for (const example of figma.examples ?? []) {
@@ -97,7 +114,7 @@ for (const c of collections.filter((x) => x.aliases?.length)) {
 
 for (const p of problems) console.error(`  ✗ ${p}`);
 console.log(
-  `${manifestPath ?? "manifest"}: name, id and ${commands} menu command(s) checked against figma.plugin; ${pages.length} pages, ` +
+  `${manifestPath ?? "manifest"}: name, id and ${commands} menu command(s) checked against figma.plugin; ${pages.length} pages${planned}, ` +
     `${(figma.examples ?? []).length} example(s), ${Object.keys(figma.pinModes ?? {}).length} pinned modes, ${aliases} aliases — ${problems.length} problem(s).`
 );
 process.exit(problems.length ? 1 : 0);

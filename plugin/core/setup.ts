@@ -31,10 +31,14 @@ export interface LinkTextRow {
   style: (variant: string) => string;
 }
 
-/** A design system's own check of one published component. */
+/**
+ * A design system's own check of one published component. `problems` may be async: a row that walks instances placed
+ * in this build reads each one's main component where it walks it (`mainOf` in ensure.ts, getMainComponentAsync),
+ * never through ids gathered elsewhere (a slot's content has other ids by another route in the run that places it).
+ */
 export interface ComponentCheck {
   component: string;
-  problems(node: ComponentNode | ComponentSetNode): string[];
+  problems(node: ComponentNode | ComponentSetNode): string[] | Promise<string[]>;
 }
 
 /** The design system's rows of the library checks. */

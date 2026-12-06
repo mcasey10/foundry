@@ -3,6 +3,7 @@
 # place and with --package. A change to Foundry that changes one of these exit codes changes this file with it.
 check:config	0	0
 typecheck	0	0
+test:plugin	0	0	the plugin's pure tests; no design system needed
 tokens:css	0	0
 contrast	0	0
 contrast:failures	0	0

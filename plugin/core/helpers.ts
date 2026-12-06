@@ -357,6 +357,51 @@ export const libraryPages = (): string[] => setup().figma.pages ?? [];
 export const redrawnPages = (): string[] => setup().figma.redrawnPages ?? [];
 
 /**
+ * The pages that hold components, in order: `figma.componentPages.pages` (a page per category), else the one
+ * `figma.componentsPage`, else none. The one place that says which pages hold components.
+ */
+export function componentPageNames(): string[] {
+  const { componentPages, componentsPage } = setup().figma;
+  if (componentPages) return componentPages.pages;
+  return componentsPage === undefined ? [] : [componentsPage];
+}
+
+/** The pages components move away from (`figma.componentPages.previous`); none without componentPages. */
+export const previousPageNames = (): string[] => setup().figma.componentPages?.previous ?? [];
+
+/** The page a node is on, or null for a node outside any page. */
+export function pageOf(node: BaseNode): PageNode | null {
+  let n: BaseNode | null = node;
+  while (n && n.type !== "PAGE") n = n.parent;
+  return n;
+}
+
+/** A page of the file by name, or undefined. */
+export const pageNamed = (name: string): PageNode | undefined => figma.root.children.find((p) => p.name === name);
+
+/**
+ * The pages a component is looked for on, `page` first: with `figma.componentPages`, every component page and every
+ * previous page as well (a component found on another one is moved, never recreated); otherwise `page` alone, as
+ * before. The pages must be loaded (ensurePages loads the library's; the components scaffold loads the previous ones).
+ */
+export function componentSearchPages(page: PageNode): PageNode[] {
+  if (!setup().figma.componentPages) return [page];
+  const others = [...componentPageNames(), ...previousPageNames()].map(pageNamed).filter((p): p is PageNode => !!p && p !== page);
+  return [page, ...others];
+}
+
+/**
+ * True if a node sits in a "Don't" frame (an annotation block's deliberate misuse): instance-reading checks skip it, so
+ * the misuse it shows on purpose isn't reported.
+ */
+export function isDontExample(node: BaseNode): boolean {
+  for (let n: BaseNode | null = node; n && n.type !== "PAGE"; n = n.parent) {
+    if (n.type === "FRAME" && n.name === "Don't") return true;
+  }
+  return false;
+}
+
+/**
  * Ensures the library's pages exist in order, at the start of the page list. A brand-new
  * file's empty "Page 1" becomes the first page instead of being left behind.
  */

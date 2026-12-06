@@ -7,13 +7,20 @@
 //   • Every published variable (a collection with `published` in the config) has a description.
 //   • Every variable of an unpublished collection is hidden from publishing.
 //   • Link text in the library uses its text style and is underlined, and the design system's own component checks
-//     pass (its rows, from runPlugin).
+//     pass (its rows, from runPlugin; a row may be async, to read a main component with getMainComponentAsync).
+//   • Problems the build noted while drawing (plugin/core/problems.ts: an unknown status, a long summary) are failures.
+//   • With figma.testPage: no main component sits on the test page.
+//   • With the annotated layout: every annotated component has its examples row and annotation block, its examples
+//     exist, and every marker's layer path walks through the example (the failure names the step).
 
 import { isOneSentence, targetLabel } from "../../format/docs";
 import { publishedComponents } from "./docLinks";
 import type { Kit } from "../core/helpers";
 import { warn } from "../core/log";
 import { setup, logPrefix } from "../core/setup";
+import { walkPath, type TreeNode } from "../core/plan";
+import { notedProblems } from "../core/problems";
+import { exampleIn } from "./pages/annotations";
 
 export const LIBRARY_CHECK_FAILED = "Library check failed";
 
@@ -88,13 +95,57 @@ function linkProblems(kit: Kit, components: (ComponentNode | ComponentSetNode)[]
   return problems;
 }
 
-/** The library checks; without a Components page (no components yet), the components part checks none. */
-export function checkLibrary(kit: Kit, componentsPage: PageNode | undefined) {
-  const { docs, definitions, tokenModel, checks } = setup();
+/**
+ * Every annotation block's layers (annotated layout): for each entry with annotations, its examples row exists, every
+ * example it names is in it, and every marker path reaches a visible layer of the placed example (the step where a
+ * path stops, otherwise). Returns the problems and how many blocks were checked.
+ */
+function annotationLayerProblems(componentPages: PageNode[]): { problems: string[]; blocks: number } {
+  const { docs, definitions } = setup();
+  const problems: string[] = [];
+  let blocks = 0;
+  for (const name of Object.keys(definitions.components)) {
+    const a = docs.docFor(name)?.annotations;
+    if (!a) continue;
+    blocks++;
+    let row: FrameNode | undefined;
+    for (const page of componentPages) {
+      row = page.findOne((n) => n.type === "FRAME" && n.name === `Examples/${name}`) as FrameNode | undefined;
+      if (row) break;
+    }
+    if (!row) {
+      problems.push(`${name} has annotations but no examples row ("Examples/${name}")`);
+      continue;
+    }
+    if (!componentPages.some((page) => page.findOne((n) => n.type === "FRAME" && n.name === `Annotations/${name}`))) {
+      problems.push(`${name} has annotations but no annotation block ("Annotations/${name}")`);
+    }
+    for (const [what, example] of [["example", a.example], ["do example", a.pair.do.example], ["don't example", a.pair.dont.example]] as const) {
+      if (!exampleIn(row, example)) problems.push(`${name}: the ${what} "${example}" isn't in its examples row`);
+    }
+    const example = exampleIn(row, a.example);
+    if (!example) continue;
+    for (const [i, m] of a.markers.entries()) {
+      const walk = walkPath(example as unknown as TreeNode, m.path);
+      if (!walk.ok) problems.push(`${name}: marker ${i + 1} [${m.path.join(" › ") || "the example itself"}] on "${a.example}": ${walk.reason}`);
+    }
+  }
+  return { problems, blocks };
+}
+
+/**
+ * The library checks; without component pages (no components yet), the components part checks none. With a test page,
+ * it must hold no main component; under the annotated layout, every annotation block's layers are checked; problems
+ * noted while drawing (a header card's status, say) are reported here too. A design system's check row may be async
+ * (it reads instances' main components where it walks them).
+ */
+export async function checkLibrary(kit: Kit, componentPages: PageNode[], testPage?: PageNode) {
+  const { docs, definitions, tokenModel, checks, figma: config } = setup();
   const { docFor, components: COMPONENT_DOCS } = docs;
   const COMPONENTS = definitions.components;
-  const failures: string[] = [];
-  const components = componentsPage ? publishedComponents(componentsPage) : [];
+  const failures: string[] = [...notedProblems()];
+  const components: (ComponentNode | ComponentSetNode)[] = [];
+  for (const page of componentPages) components.push(...publishedComponents(page));
   for (const comp of components) {
     const entry = docFor(comp.name);
     if (!entry) {
@@ -133,7 +184,20 @@ export function checkLibrary(kit: Kit, componentsPage: PageNode | undefined) {
 
   for (const row of checks.components) {
     const comp = components.find((c) => c.name === row.component);
-    if (comp) failures.push(...row.problems(comp));
+    if (comp) failures.push(...(await row.problems(comp)));
+  }
+
+  // Opt-in parts, each named in the console line only when its key is set.
+  const extra: string[] = [];
+  if (testPage) {
+    const mains = testPage.findAllWithCriteria({ types: ["COMPONENT_SET", "COMPONENT"] }).filter((n) => n.type === "COMPONENT_SET" || n.parent?.type !== "COMPONENT_SET");
+    for (const m of mains) failures.push(`${testPage.name} holds the main component ${m.name}; the test page holds instances only`);
+    extra.push(`test page ${testPage.name} (no main components)`);
+  }
+  if (config.componentPages?.layout === "annotated") {
+    const { problems, blocks } = annotationLayerProblems(componentPages);
+    failures.push(...problems);
+    extra.push(`${blocks} annotation block(s) (markers, examples)`);
   }
 
   for (const f of failures) warn(`${LIBRARY_CHECK_FAILED} — ${f}`);
@@ -141,7 +205,8 @@ export function checkLibrary(kit: Kit, componentsPage: PageNode | undefined) {
     `${logPrefix()} Library checks — ${components.length} published components (description, one sentence, documentation link), ` +
       `${Object.keys(COMPONENT_DOCS).length} registry entries, ${Object.keys(COMPONENTS).length} definitions matched, ` +
       `${published} published variables (description), ` +
-      `${hidden} ${unpublished.join(", ")} hidden: ` +
+      `${hidden} ${unpublished.join(", ")} hidden` +
+      `${extra.length ? `, ${extra.join(", ")}` : ""}: ` +
       `${failures.length ? `${failures.length} failed` : "pass"}`
   );
 }

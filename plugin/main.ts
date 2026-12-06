@@ -2,21 +2,25 @@
 // its tables, and the builders of its library pages and examples. A menu command that is one of the config's
 // examples (`figma.examples`) builds that example; any other builds the library. Safe to rerun. Before anything is
 // built, every page the registry builds must be one of the library's pages (`figma.pages`); if one isn't, the run
-// stops with one line.
+// stops with one line. With `figma.plugin.nameFile`, the console's first line and the notification name the file.
 
 import { buildLibrary } from "./library/buildLibrary";
 import { report, printReport } from "./core/log";
-import { useSetup, setup, PluginSetup } from "./core/setup";
+import { useSetup, setup, logPrefix, PluginSetup } from "./core/setup";
+
+/** With `figma.plugin.nameFile`, the file's name before the notification ("<file name>: "); otherwise nothing. */
+const fileLabel = () => (setup().figma.plugin?.nameFile ? `${figma.root.name}: ` : "");
 
 function finish(what: string, extra = "") {
   printReport();
   const counts = `(${report.created.length} created, ${report.updated.length} updated)${extra}`;
   const warnings = report.warnings.length ? ` — ${report.warnings.length} warning(s), see console` : "";
-  figma.closePlugin(`${what} ${counts}${warnings}`);
+  figma.closePlugin(`${fileLabel()}${what} ${counts}${warnings}`);
 }
 
 async function run() {
   const { figma: config, examples } = setup();
+  if (config.plugin?.nameFile) console.log(`${logPrefix()} Building "${figma.root.name}"`);
   const example = (config.examples ?? []).find((e) => e.command === figma.command);
   const result = example ? await examples[example.id]() : await buildLibrary();
   figma.viewport.scrollAndZoomIntoView([result.focus]);

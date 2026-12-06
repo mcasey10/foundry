@@ -20,6 +20,36 @@ export interface ComponentDoc<Section extends string = string, Pattern extends s
    * property → value). Default: the component's default variant alone.
    */
   preview?: Record<string, string>[];
+  /**
+   * The component's annotations, drawn as its annotation block under `figma.componentPages.layout: "annotated"`.
+   * Optional; documentation only, never exported to the AI files.
+   */
+  annotations?: ComponentAnnotations;
+}
+
+/**
+ * A component's annotations: a status, a short summary, numbered markers on a named example, key settings, a do /
+ * don't pair, and accessibility and wording lines. Each note is one line of at most 120 characters that leads with why
+ * or when. Checked without Figma by check:docs and the plugin's tests (plugin/core/plan.ts annotationProblems), and in
+ * Figma by the library checks (every marker path reaches a visible layer of the example; every example exists).
+ */
+export interface ComponentAnnotations {
+  /** One of the design system's status words (its Figma words' components.statuses). */
+  status: string;
+  /** One or two sentences; on the page it stands in for `details`. */
+  summary: string;
+  /** The example (an instance's name in the component's examples row) the markers sit on. */
+  example: string;
+  /** 3 to 6; `path` is layer names from the example instance's root ("Name#2" is the second of that name; [] the root). */
+  markers: { path: string[]; note: string }[];
+  /** 2 to 3; each names a variant property or a property of the component's definition. */
+  settings: { property: string; note: string }[];
+  /** Two examples by name: what to do, and a deliberate misuse. */
+  pair: { do: { example: string; note: string }; dont: { example: string; note: string } };
+  /** 1 to 3 lines. */
+  accessibility: string[];
+  /** 1 to 3 lines. */
+  wording: string[];
 }
 
 /** A component's documentation with its link target resolved. */

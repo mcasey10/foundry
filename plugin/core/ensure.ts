@@ -2,10 +2,11 @@
 // Children are matched by layer name and type and updated rather than recreated,
 // so node IDs stay stable across reruns and instance overrides survive.
 
-import { Kit, FrameOptions, configureFrame, bindFill, bindStroke, bindRadius, recolor, pluginKey, setDescription, textColor } from "./helpers";
+import { Kit, FrameOptions, configureFrame, bindFill, bindStroke, bindRadius, recolor, pluginKey, setDescription, textColor, pageOf, componentSearchPages } from "./helpers";
 import { created, updated, warn } from "./log";
 import { setup } from "./setup";
 import { roleVar } from "./roles";
+import { variantLayout, type LayoutItem } from "./plan";
 
 type Parent = BaseNode & ChildrenMixin;
 
@@ -19,8 +20,28 @@ function place(parent: Parent, node: SceneNode, index?: number) {
   if (parent.children.indexOf(node) !== clamped) parent.insertChild(clamped, node);
 }
 
-export function ensureFrame(parent: Parent, name: string, opts: FrameOptions, index?: number): FrameNode {
+/** Where a frame may be found when it isn't in its parent yet (ensureFrame's `move`). */
+export interface FrameMove {
+  /** Frames or pages that held it before (a section on a previous page, say); it's moved from the first that has it. */
+  previousParents?: (Parent | null | undefined)[];
+}
+
+/**
+ * A frame matched by name in `parent`, created if missing. With `move.previousParents`, a frame of that name found in
+ * one of them is moved into `parent` instead (same node: its id and every instance in it stay), and logged as moved.
+ */
+export function ensureFrame(parent: Parent, name: string, opts: FrameOptions, index?: number, move?: FrameMove): FrameNode {
   let f = findChild<FrameNode>(parent, name, "FRAME");
+  if (!f && move?.previousParents) {
+    for (const old of move.previousParents) {
+      const found = old && old !== parent ? findChild<FrameNode>(old, name, "FRAME") : undefined;
+      if (!found) continue;
+      parent.appendChild(found);
+      f = found;
+      updated(`Moved ${name} → ${pageOf(parent)?.name ?? parent.name}`);
+      break;
+    }
+  }
   if (!f) {
     f = figma.createFrame();
     f.name = name;
@@ -181,36 +202,54 @@ export interface ComponentSetSpec {
 const SET_PAD = 16;
 const SET_GAP = 16;
 
-function layoutVariants(set: ComponentSetNode, comps: ComponentNode[], variants: Props[], columnProp: string) {
-  const colOf = (p: Props) => p[columnProp];
-  const rowOf = (p: Props) =>
-    Object.keys(p)
-      .filter((k) => k !== columnProp)
-      .map((k) => `${k}=${p[k]}`)
-      .join(", ");
-  const cols = [...new Set(variants.map(colOf))];
-  const rows = [...new Set(variants.map(rowOf))];
-  const colW = cols.map((c) => Math.max(...comps.filter((_, i) => colOf(variants[i]) === c).map((n) => n.width)));
-  // Absolutely positioned overlays (e.g. the open Select's menu) extend below the variant; count them
-  // so the next row doesn't overlap. Focus rings are excluded (the gap already covers them).
-  const extent = (n: ComponentNode) => {
-    const top = n.absoluteBoundingBox?.y ?? 0;
-    const overlays = n.findAll(
-      (c) => "layoutPositioning" in c && c.layoutPositioning === "ABSOLUTE" && c.name !== "Focus ring"
-    );
-    return Math.max(n.height, ...overlays.map((c) => (c.absoluteBoundingBox ? c.absoluteBoundingBox.y + c.absoluteBoundingBox.height - top : 0)));
-  };
-  const rowH = rows.map((r) => Math.max(...comps.filter((_, i) => rowOf(variants[i]) === r).map(extent)));
-  comps.forEach((comp, i) => {
-    const c = cols.indexOf(colOf(variants[i]));
-    const r = rows.indexOf(rowOf(variants[i]));
-    comp.x = SET_PAD + colW.slice(0, c).reduce((a, b) => a + b + SET_GAP, 0);
-    comp.y = SET_PAD + rowH.slice(0, r).reduce((a, b) => a + b + SET_GAP, 0);
-  });
-  const width = SET_PAD * 2 + colW.reduce((a, b) => a + b, 0) + SET_GAP * (cols.length - 1);
-  const height = SET_PAD * 2 + rowH.reduce((a, b) => a + b, 0) + SET_GAP * (rows.length - 1);
-  set.resizeWithoutConstraints(width, height);
+/**
+ * A variant's height with what hangs below it: absolutely positioned overlays (e.g. the open Select's menu) extend
+ * below the variant, so they count, and the next row doesn't overlap. Focus rings are excluded (the gap covers them).
+ */
+function extent(n: ComponentNode): number {
+  const top = n.absoluteBoundingBox?.y ?? 0;
+  const overlays = n.findAll((c) => "layoutPositioning" in c && c.layoutPositioning === "ABSOLUTE" && c.name !== "Focus ring");
+  return Math.max(n.height, ...overlays.map((c) => (c.absoluteBoundingBox ? c.absoluteBoundingBox.y + c.absoluteBoundingBox.height - top : 0)));
 }
+
+/** Lays the variants out by the grid rule (plan.ts variantLayout), writing positions and the set's size only where they differ. */
+function layoutVariants(set: ComponentSetNode, comps: ComponentNode[], variants: Props[], columnProp: string) {
+  const items: LayoutItem[] = comps.map((comp, i) => ({ props: variants[i], width: comp.width, extent: extent(comp) }));
+  const layout = variantLayout(items, columnProp, SET_PAD, SET_GAP);
+  comps.forEach((comp, i) => {
+    const { x, y } = layout.positions[i];
+    if (comp.x !== x) comp.x = x;
+    if (comp.y !== y) comp.y = y;
+  });
+  if (set.width !== layout.width || set.height !== layout.height) set.resizeWithoutConstraints(layout.width, layout.height);
+}
+
+/**
+ * Lays a set's variants out again by the rule ensureComponentSet uses: for a set whose variants grew after it was laid
+ * out (slots made once the set exists), so they don't overlap. `variants` gives the order of first appearance (the
+ * spec's), else the set's own order. Opt-in: call it after the change; nothing calls it for you.
+ */
+export function relayoutVariants(set: ComponentSetNode, columnProp: string, variants?: Props[]) {
+  const comps = set.children.filter((c): c is ComponentNode => c.type === "COMPONENT");
+  const ordered = variants
+    ? variants.map((p) => comps.find((c) => c.name === variantName(p))).filter((c): c is ComponentNode => !!c)
+    : comps;
+  const rest = comps.filter((c) => !ordered.includes(c));
+  const all = [...ordered, ...rest];
+  layoutVariants(set, all, all.map((c) => ({ ...c.variantProperties })), columnProp);
+}
+
+/**
+ * Returns an instance to its main component's state (`removeOverrides()`): layer, size and nested-instance overrides go;
+ * slot content and the instance's own property values stay. The caller then writes every property and value it means,
+ * so a rebuild leaves the instance exactly as the plugin writes it. Opt-in: call it before writing.
+ */
+export function resetInstance(instance: InstanceNode) {
+  instance.removeOverrides();
+}
+
+/** An instance's main component, read without the synchronous call dynamic-page refuses; null if it has none. */
+export const mainOf = (instance: InstanceNode): Promise<ComponentNode | null> => instance.getMainComponentAsync();
 
 export function findComponentSet(page: PageNode, name: string): ComponentSetNode | undefined {
   return page.findOne((n) => n.type === "COMPONENT_SET" && n.name === name) as ComponentSetNode | undefined;
@@ -218,6 +257,34 @@ export function findComponentSet(page: PageNode, name: string): ComponentSetNode
 
 export function findComponent(page: PageNode, name: string): ComponentNode | undefined {
   return page.findOne((n) => n.type === "COMPONENT" && n.name === name) as ComponentNode | undefined;
+}
+
+/** The first set of that name on the pages a component is searched on (componentSearchPages), the given page first. */
+function findSetAcross(page: PageNode, name: string): ComponentSetNode | undefined {
+  for (const p of componentSearchPages(page)) {
+    const found = findComponentSet(p, name);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function findComponentAcross(page: PageNode, name: string): ComponentNode | undefined {
+  for (const p of componentSearchPages(page)) {
+    const found = findComponent(p, name);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
+ * Moves a component (or set) found on another page into `parent` at `index`: the same node, so its id, its key and
+ * every instance's link stay. Only across pages: on its own page a node the user moved stays where it is.
+ */
+function moveAcrossPages(node: ComponentNode | ComponentSetNode, parent: FrameNode, index: number) {
+  const target = pageOf(parent);
+  if (!target || pageOf(node) === target) return;
+  parent.insertChild(Math.min(index, parent.children.length), node);
+  updated(`Moved ${node.name} → ${target.name}`);
 }
 
 /**
@@ -233,15 +300,16 @@ export async function ensureComponentSet(
   index: number,
   spec: ComponentSetSpec
 ): Promise<ComponentSetNode> {
-  let set = findComponentSet(page, spec.name);
+  let set = findSetAcross(page, spec.name);
   for (const old of spec.previousNames ?? []) {
     if (set) break;
-    set = findComponentSet(page, old);
+    set = findSetAcross(page, old);
     if (set) {
       set.name = spec.name;
       updated(`Renamed ${old} → ${spec.name}`);
     }
   }
+  if (set) moveAcrossPages(set, parent, index);
   // Figma stores styling with a text property: a text style or decoration written on one variant's bound
   // layer is copied to every variant that shares the property. Rewriting the property's default clears that
   // and returns each layer to its own text style, so it is done before the variants are rebuilt (and again
@@ -312,15 +380,16 @@ export function ensureComponent(
   description: string,
   previousNames: string[] = []
 ): ComponentNode {
-  let comp = findComponent(page, name);
+  let comp = findComponentAcross(page, name);
   for (const old of previousNames) {
     if (comp) break;
-    comp = findComponent(page, old);
+    comp = findComponentAcross(page, old);
     if (comp) {
       comp.name = name;
       updated(`Renamed ${old} → ${name}`);
     }
   }
+  if (comp) moveAcrossPages(comp, parent, index);
   if (!comp) {
     comp = figma.createComponent();
     comp.name = name;

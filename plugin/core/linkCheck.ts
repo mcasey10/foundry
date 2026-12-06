@@ -5,6 +5,9 @@
 //
 // Instances inside documentation frames that are rebuilt each run (e.g. the Component architecture
 // reference sheet) are recreated, so they're counted as "rebuilt" rather than compared.
+//
+// Instances are matched by id across every page checked, so one moved to another page (components on a page per
+// category) is found and counted kept, and moved; the console line names the moved ones only when there are any.
 
 import { updated, warn } from "./log";
 import { logPrefix } from "./setup";
@@ -45,8 +48,8 @@ export async function snapshotInstances(pages: string[]): Promise<InstanceSnapsh
 export async function compareInstances(before: InstanceSnapshot) {
   const { pages } = before;
   const after = (await snapshotInstances(pages)).entries;
-  const counts = new Map<string, { kept: number; renamed: number; rebuilt: number }>();
-  for (const name of pages) counts.set(name, { kept: 0, renamed: 0, rebuilt: 0 });
+  const counts = new Map<string, { kept: number; renamed: number; rebuilt: number; moved: number }>();
+  for (const name of pages) counts.set(name, { kept: 0, renamed: 0, rebuilt: 0, moved: 0 });
 
   for (const [id, b] of before.entries) {
     const c = counts.get(b.page)!;
@@ -60,6 +63,8 @@ export async function compareInstances(before: InstanceSnapshot) {
       continue;
     }
     c.kept++;
+    // Found under its id on another page: moved (components on a page per category), and still linked.
+    if (a.page !== b.page) c.moved++;
     if (a.variant !== b.variant) {
       c.renamed++;
       updated(`Link check: ${b.page} / "${b.name}" ${b.variant} → ${a.variant} (same variant, renamed)`);
@@ -74,7 +79,7 @@ export async function compareInstances(before: InstanceSnapshot) {
   const reported = pages.filter((name) => hadInstances.has(name) || figma.root.children.some((p) => p.name === name));
   const summary = reported.map((p) => {
     const c = counts.get(p)!;
-    return `${p}: ${c.kept} kept (${c.renamed} with renamed properties), ${c.rebuilt} rebuilt`;
+    return `${p}: ${c.kept} kept (${c.renamed} with renamed properties${c.moved ? `, ${c.moved} moved` : ""}), ${c.rebuilt} rebuilt`;
   }).join(" · ");
   console.log(`${logPrefix()} Link check — ${summary}`);
   return counts;

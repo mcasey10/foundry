@@ -32,28 +32,39 @@ function resolve(target: DocTarget, pages: Map<string, PageNode>, fileKey: strin
   };
 }
 
-export async function applyDocLinks(componentsPage: PageNode, pages: Map<string, PageNode>) {
+/** The usage notes and header cards on a page: frames "Usage/<name>" and "Header/<name>", with the name. */
+function notes(page: PageNode): [FrameNode, string][] {
+  return (page.findAll((n) => n.type === "FRAME" && (n.name.startsWith("Usage/") || n.name.startsWith("Header/"))) as FrameNode[]).map((note) => [
+    note,
+    note.name.slice(note.name.indexOf("/") + 1),
+  ]);
+}
+
+/** Documentation links on the component pages (every page `componentPages` gives; the one Components page before). */
+export async function applyDocLinks(componentPages: PageNode[], pages: Map<string, PageNode>) {
   const { docFor, components, icon } = setup().docs;
   const key = figma.fileKey;
   if (!key) warn("File key unavailable, so documentation links to Guidelines and Patterns can't be set.");
 
-  // Each published component's documentation link. Missing entries and targets are reported by the library checks.
-  for (const comp of publishedComponents(componentsPage)) {
-    const entry = docFor(comp.name);
-    const link = entry && resolve(entry.docs, pages, key);
-    if (!link) continue;
-    if (comp.documentationLinks.length !== 1 || comp.documentationLinks[0].uri !== link.uri) {
-      comp.documentationLinks = [{ uri: link.uri }];
+  for (const componentsPage of componentPages) {
+    // Each published component's documentation link. Missing entries and targets are reported by the library checks.
+    for (const comp of publishedComponents(componentsPage)) {
+      const entry = docFor(comp.name);
+      const link = entry && resolve(entry.docs, pages, key);
+      if (!link) continue;
+      if (comp.documentationLinks.length !== 1 || comp.documentationLinks[0].uri !== link.uri) {
+        comp.documentationLinks = [{ uri: link.uri }];
+      }
     }
-  }
 
-  // The "Full guidance" line in each usage note links to the same place.
-  for (const note of componentsPage.findAll((n) => n.type === "FRAME" && n.name.startsWith("Usage/")) as FrameNode[]) {
-    const entry = docFor(note.name.slice("Usage/".length));
-    const link = entry && resolve(entry.docs, pages, key);
-    const text = note.findChild((n) => n.type === "TEXT" && n.name === "Guidance link") as TextNode | null;
-    if (!link || !text) continue;
-    await setHyperlink(text, link.hyperlink);
+    // The "Full guidance" line in each usage note (or header card) links to the same place.
+    for (const [note, name] of notes(componentsPage)) {
+      const entry = docFor(name);
+      const link = entry && resolve(entry.docs, pages, key);
+      const text = note.findChild((n) => n.type === "TEXT" && n.name === "Guidance link") as TextNode | null;
+      if (!link || !text) continue;
+      await setHyperlink(text, link.hyperlink);
+    }
   }
 
   // "Related" links in each component's entry under Guidelines › Component usage: text layers named

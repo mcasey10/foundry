@@ -160,6 +160,34 @@ All notable changes to Foundry are recorded here. The format follows
   hold (a row's cell; a table's body, row and cell) and leaves the host's display alone, and `variantsTemplate` puts a
   row inside a table and a body in its "All variants" cell. React ignores the field; the contract rules check that it
   is an element name (0.1.0-pre.9).
+- Component pages by category (`figma.componentPages`: `pages`, `previous`, `categories`, `layout`): a page per
+  category, a component's category being its name's folder (or, for a name without one, its entry in `categories`).
+  A component set or component found on another component page or on a `previous` page is moved, not recreated, so
+  its key, id and every instance stay; a `previous` page is emptied of the scaffold's own frames and deleted only when
+  nothing else is left on it. `check:plugin` plans the pages from the definitions and fails on a category without a
+  page, a page without a component, a component page not in `figma.pages` or in `figma.redrawnPages`, and both
+  `componentPages` and `componentsPage` set. Without the key nothing changes (0.1.0-pre.10).
+- The annotated layout (`figma.componentPages.layout: "annotated"`): each section opens with a header card (category,
+  status, "Built from" read from the built component, variants, summary, use and don't use, the guidance link once),
+  then an examples row, then an annotation block (numbered markers whose lines stop above the example's top edge,
+  notes, settings, accessibility, wording, and a do / don't pair). The scaffold's `header`, `examples` and
+  `annotations` draw them; the words come from `content.components` (`pages`, `statuses`, `header`, `examples`,
+  `annotations`, `test`, all optional) (0.1.0-pre.10).
+- `annotations` in the documentation registry (`ComponentDoc.annotations`, `format/docs.ts`): status, a summary of at
+  most two sentences, the example, 3–6 markers (a layer path and a note), 2–3 settings (a property and a note), a do /
+  don't pair, 1–3 accessibility and 1–3 wording lines, each note one line of at most 120 characters. `check:docs`
+  checks the shape and that each setting names a property of the component; the library checks walk every marker's
+  path through the built example and name the step that fails (0.1.0-pre.10).
+- A test page (`figma.testPage`): the last library page, never redrawn, holding the scaffold's `test` frames of
+  instances; the library checks fail if a main component sits on it (0.1.0-pre.10).
+- `figma.plugin.nameFile`: the build's first console line and its notification name the Figma file (0.1.0-pre.10).
+- In `plugin/core/ensure.ts`: `relayoutVariants` (lays a component set's variants out again after a later change),
+  `resetInstance` (`removeOverrides()`, for an example or preview instance before its properties are written), and
+  `mainOf` (`getMainComponentAsync()` on the instance itself). The pure parts (the page plan, the variant grid, the
+  annotations' shape, the path walk, the marker lines, the header card) are in `plugin/core/plan.ts` (0.1.0-pre.10).
+- `foundry test:plugin` (`plugin/test/`, `npm run test:plugin`): the plan's tests in Node, with no Figma and no design
+  system, among them the variant grid against pre.9's on 200 generated grids; a CI step runs them in both in-place jobs,
+  and `runall.sh` runs the command (0.1.0-pre.10).
 
 ### Changed
 
@@ -300,6 +328,15 @@ All notable changes to Foundry are recorded here. The format follows
   give the same output as before (0.1.0-pre.9).
 - The author guide: code run through Figma's MCP server has `figma.skipInvisibleInstanceChildren` on, so hidden layers
   inside instances can't be read until the call turns it off; `figma:fingerprint`'s rows leave them out (0.1.0-pre.9).
+- The library checks are async: a component's check rows may return a promise (`ComponentCheck.problems`), so a row
+  can read an instance's main component with `getMainComponentAsync()` on the node itself, and drawing problems the
+  build noted (an unknown status, a long summary) start the failures. Their console line adds a clause only when
+  `figma.testPage` or the annotated layout is set (0.1.0-pre.10).
+- A component set's variants are laid out by `variantLayout` (`plugin/core/plan.ts`, the same arithmetic) and a
+  variant is moved or resized only where its values differ, so a rebuild with nothing new writes nothing
+  (0.1.0-pre.10).
+- The link check counts an instance kept on a different page as moved, and says so only when there is one; documentation
+  links are applied on every component page (0.1.0-pre.10).
 
 ### Deprecated
 

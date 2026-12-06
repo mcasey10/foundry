@@ -4,12 +4,25 @@ import { STORYBOOK_URL } from "./addresses";
 
 type Target = { page: "Guidelines"; section: string } | { page: "Patterns"; pattern: string } | { url: string; label?: string };
 
+/** What the Figma library's annotation block shows for a component (Foundry's ComponentAnnotations, by shape). */
+interface Annotations {
+  status: string;
+  summary: string;
+  example: string;
+  markers: { path: string[]; note: string }[];
+  settings: { property: string; note: string }[];
+  pair: { do: { example: string; note: string }; dont: { example: string; note: string } };
+  accessibility: string[];
+  wording: string[];
+}
+
 interface Doc {
   description: string;
   details: string;
   use: string;
   dont: string;
   related: Target[];
+  annotations?: Annotations;
 }
 
 export const COMPONENT_DOCS: Record<string, Doc> = {
@@ -19,6 +32,26 @@ export const COMPONENT_DOCS: Record<string, Doc> = {
     use: "the user starts an action",
     dont: "the user goes to another page (use a link)",
     related: [{ page: "Guidelines", section: "Labels" }, { page: "Patterns", pattern: "Confirm a change" }],
+    annotations: {
+      status: "Stable",
+      summary: "Starts an action. Primary for the one action that moves the task on; secondary for the rest.",
+      example: "Primary, focus",
+      markers: [
+        { path: [], note: "The whole button is the target, so the area people can press is the area they see." },
+        { path: ["Label"], note: "Lead with a verb, so people know what happens before they press." },
+        { path: ["Focus ring"], note: "Drawn outside the button, so showing focus never moves the layout." },
+      ],
+      settings: [
+        { property: "Kind", note: "Primary once per view, for the action that moves the task on; secondary for the rest." },
+        { property: "State", note: "Hover, pressed and focus come from the code; set disabled only when the action can't run." },
+      ],
+      pair: {
+        do: { example: "Primary", note: "One primary action in a view, worded as a verb." },
+        dont: { example: "Primary, disabled", note: "Don't leave the primary action disabled without saying what enables it." },
+      },
+      accessibility: ["Focus is always visible, and never shown by color alone: the ring is a second outline."],
+      wording: ["A verb first, in sentence case: Save, Send, Delete draft."],
+    },
   },
   Badge: {
     description: "Marks an item as good or bad.",

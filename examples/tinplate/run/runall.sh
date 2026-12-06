@@ -87,6 +87,7 @@ else
           ["content/site/pages.ts", "\"../../../../", `"${P}`, 3],
           ["content/site/tokens.ts", "\"../../../../", `"${P}`, 1],
           ["plugin/src/main.ts", "\"../../../../", `"${P}`, 4],
+          ["plugin/src/components.ts", "\"../../../../", `"${P}`, 4],
         ];
         let n = 0;
         for (const [file, from, to, count] of EDITS) {
@@ -166,6 +167,7 @@ if [ "$CHROME" != "only" ]; then
   BANNED=(); [ -n "${BANNED_TERMS:-}" ] && BANNED=(--banned "$BANNED_TERMS")
   step check:config $F check:config
   step typecheck $F typecheck
+  step test:plugin $F test:plugin
   step tokens:css $F tokens:css
   step contrast $F contrast
   step contrast:failures $F contrast:failures

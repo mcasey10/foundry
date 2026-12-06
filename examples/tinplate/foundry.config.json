@@ -104,6 +104,7 @@
     "plugin": {
       "name": "Tinplate",
       "id": "tinplate-local",
+      "nameFile": true,
       "commands": [
         {
           "name": "Build library",
@@ -117,13 +118,26 @@
     "pages": [
       "Read me",
       "Foundations",
-      "Components"
+      "Actions",
+      "Status",
+      "Test"
     ],
     "redrawnPages": [
       "Read me",
       "Foundations"
     ],
-    "componentsPage": "Components",
+    "componentPages": {
+      "pages": [
+        "Actions",
+        "Status"
+      ],
+      "layout": "annotated",
+      "categories": {
+        "Button": "Actions",
+        "Badge": "Status"
+      }
+    },
+    "testPage": "Test",
     "examples": []
   },
   "roles": {
@@ -140,6 +154,8 @@
     "focus": "theme/outline",
     "positive": "theme/good",
     "critical": "theme/bad",
+    "positiveBorder": "theme/good",
+    "criticalBorder": "theme/bad",
     "radiusXs": "space/round",
     "radiusSm": "space/round",
     "radiusMd": "space/round",

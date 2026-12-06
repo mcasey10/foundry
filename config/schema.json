@@ -96,6 +96,7 @@
             "id": { "$ref": "#/$defs/text" },
             "key": { "$ref": "#/$defs/text" },
             "logPrefix": { "$ref": "#/$defs/text" },
+            "nameFile": { "description": "The build names its file: the console's first line is <logPrefix> Building \"<file name>\" and the notification starts \"<file name>: \". Off without it.", "type": "boolean" },
             "commands": {
               "type": "array",
               "items": {
@@ -111,6 +112,19 @@
         "pages": { "$ref": "#/$defs/names" },
         "redrawnPages": { "$ref": "#/$defs/names" },
         "componentsPage": { "$ref": "#/$defs/text" },
+        "componentPages": {
+          "description": "Components on a page per category (the folder of a component's name), instead of one componentsPage (the two are exclusive). Components found on another component page or on a previous page are moved in place, never recreated.",
+          "type": "object",
+          "required": ["pages"],
+          "additionalProperties": false,
+          "properties": {
+            "pages": { "$ref": "#/$defs/names" },
+            "previous": { "$ref": "#/$defs/names" },
+            "layout": { "enum": ["annotated"] },
+            "categories": { "type": "object", "additionalProperties": { "$ref": "#/$defs/text" } }
+          }
+        },
+        "testPage": { "description": "A page for checks (theme-and-density grids): the last library page, never redrawn, holding no main component.", "$ref": "#/$defs/text" },
         "screen": {
           "type": "object",
           "required": ["width", "height", "columns", "gutter"],

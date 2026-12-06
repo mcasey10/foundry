@@ -2,14 +2,17 @@
 // variables, styles, and components are matched by name and updated in place; documentation
 // frames are rebuilt where they were. Never touches an example's screens or data.
 // The pages come from the config (`figma.pages`, in order); their builders, in build order, and the design system's
-// check rows from runPlugin. A design system with no components yet has no `figma.componentsPage`: then there are no
-// documentation links to apply, and the library checks cover the variables only.
+// check rows from runPlugin. A design system with no components yet has no `figma.componentsPage` (nor
+// `figma.componentPages`): then there are no documentation links to apply, and the library checks cover the variables
+// only. With component pages, the links and checks cover every one of them, and the test page (`figma.testPage`) is
+// checked to hold no main component.
 
 import { buildVariables } from "../core/variables";
 import { buildTextStyles } from "../core/textStyles";
-import { ensurePages, useStrokeScale, Kit, libraryPages, redrawnPages, linkInstanceProblems } from "../core/helpers";
+import { ensurePages, useStrokeScale, Kit, libraryPages, redrawnPages, linkInstanceProblems, componentPageNames } from "../core/helpers";
 import { report, warn } from "../core/log";
 import { setup, BuildResult } from "../core/setup";
+import { clearProblems } from "../core/problems";
 import { snapshotInstances, compareInstances } from "../core/linkCheck";
 import { applyDocLinks } from "./docLinks";
 import { checkLibrary, LIBRARY_CHECK_FAILED } from "./checks";
@@ -29,6 +32,7 @@ function linkCheckPages(): string[] {
 
 export async function buildLibrary(): Promise<BuildResult> {
   const { designSystem, version, figma: config, pages: builders, checks } = setup();
+  clearProblems();
   // Record which variant every instance outside the redrawn pages uses, to confirm afterwards they're still linked.
   const instancesBefore = await snapshotInstances(linkCheckPages());
   const variables = await buildVariables();
@@ -49,9 +53,9 @@ export async function buildLibrary(): Promise<BuildResult> {
     }
   }
   // Documentation links point at Guidelines and Patterns frames, which were just redrawn; then check the library.
-  const componentsPage = config.componentsPage === undefined ? undefined : pages.get(config.componentsPage)!;
-  if (componentsPage) await applyDocLinks(componentsPage, pages);
-  checkLibrary(kit, componentsPage);
+  const componentPages = componentPageNames().map((name) => pages.get(name)!);
+  if (componentPages.length) await applyDocLinks(componentPages, pages);
+  await checkLibrary(kit, componentPages, config.testPage === undefined ? undefined : pages.get(config.testPage));
   // Link text inside instances must follow its component (and so the link text styles and their underline).
   for (const p of checks.linkPages.map((name) => pages.get(name)).filter((page): page is PageNode => !!page)) {
     for (const problem of await linkInstanceProblems(p)) warn(`${LIBRARY_CHECK_FAILED} — ${problem}`);

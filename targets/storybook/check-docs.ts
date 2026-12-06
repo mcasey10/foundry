@@ -7,7 +7,9 @@
 // Each of the two is read on its own: a config can set docsTarget and leave the address to the registry. When both
 // the config and the registry give docsTarget, they must agree. The page ids come from the registry
 // (storybookDocsId); the components are the target's definitions; the icons share one page (storybook.iconDocs).
-// Exits 1 if a page is missing.
+// Exits 1 if a page is missing. Then, when an entry of the registry's docFor has `annotations`, their shape without
+// Figma (plugin/core/plan.ts annotationProblems: counts, notes of at most 120 characters, a summary of at most two
+// sentences, settings naming real properties), one more line; a problem exits 1 too.
 //
 // Usage: foundry check:docs   (needs the built Storybook: run the target's Storybook build first)
 
@@ -15,6 +17,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ComponentDef } from "../../format/components";
+import type { ComponentAnnotations } from "../../format/docs";
+import { annotationProblems } from "../../plugin/core/plan";
 import { storybookTarget } from "../target.mjs";
 import { commandLine } from "../../config/load.mjs";
 
@@ -26,10 +30,11 @@ if (!found) {
 const { config, target, path, fromFolder } = found;
 const importFrom = async (file: string) => import(pathToFileURL(path(file)).href);
 const COMPONENTS: Record<string, ComponentDef> = (await importFrom(target.definitions)).COMPONENTS;
-const { DOCS_TARGET, STORYBOOK_URL, storybookDocsId } = (await importFrom(target.storybook.docs)) as {
+const { DOCS_TARGET, STORYBOOK_URL, storybookDocsId, docFor } = (await importFrom(target.storybook.docs)) as {
   DOCS_TARGET?: string;
   STORYBOOK_URL?: string;
   storybookDocsId: (name: string) => string;
+  docFor?: (name: string) => { annotations?: ComponentAnnotations } | undefined;
 };
 const own = target.storybook as { docsTarget?: string; docsUrl?: string };
 // Where the links point: the config's docsTarget, else the registry's DOCS_TARGET.
@@ -78,8 +83,15 @@ for (const name of missing) console.error(`  ✗ ${name}: no Storybook Docs page
 // The registry decides where the links point when the plugin builds; when the config says too, they must agree.
 const disagree = own.docsTarget !== undefined && DOCS_TARGET !== undefined && DOCS_TARGET !== own.docsTarget;
 if (disagree) console.error(`  ✗ ${target.storybook.docs} has DOCS_TARGET "${DOCS_TARGET}", foundry.config.json has docsTarget "${own.docsTarget}"`);
+// Annotations (an entry's optional `annotations`): their shape, without Figma. Said only when an entry has them.
+const withAnnotations = docFor ? Object.keys(COMPONENTS).filter((name) => docFor(name)?.annotations) : [];
+const annotationFaults = withAnnotations.flatMap((name) => annotationProblems(name, docFor!(name)!.annotations!, COMPONENTS[name]));
+for (const problem of annotationFaults) console.error(`  ✗ ${problem}`);
 console.log(
   `${names.length - missing.length} of ${names.length} documentation targets have a Storybook Docs page — ${missing.length} missing. ` +
     `Links point to ${docsTarget === "storybook" ? storybookUrl : `the Figma file (${targetFrom} is "figma")`}.`
 );
-process.exit(missing.length || disagree ? 1 : 0);
+if (withAnnotations.length) {
+  console.log(`${withAnnotations.length} component(s) with annotations (${withAnnotations.join(", ")}): counts, notes, summary and settings checked — ${annotationFaults.length} problem(s).`);
+}
+process.exit(missing.length || disagree || annotationFaults.length ? 1 : 0);

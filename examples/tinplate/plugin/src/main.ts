@@ -1,6 +1,6 @@
 // Tinplate's Figma plugin: hands Foundry's runPlugin its config, tokens, tables and page builders.
 // Its documentation pages, the Read me and Foundations, are drawn by Foundry's builders with Tinplate's words
-// (content/figma.ts).
+// (content/figma.ts); its components go on a page per category, with the Test page (components.ts).
 
 import { designSystem, figma as figmaConfig, tokens as tokenModel, roles } from "../../foundry.config.json";
 import tokens from "../../tokens/tokens.json";
@@ -12,6 +12,7 @@ import { variantCount, type ComponentDef } from "../../../../format/components";
 import { COMPONENTS } from "../../definitions/components";
 import { COMPONENT_DOCS, docFor } from "../../definitions/docs";
 import content from "../../content/figma";
+import { buildComponents, checkRows } from "./components";
 
 const components = COMPONENTS as unknown as Record<string, ComponentDef>;
 
@@ -38,7 +39,8 @@ runPlugin({
   pages: [
     { page: "Foundations", focus: true, build: (kit, page) => buildFoundations(kit, page, content.foundations) },
     { page: "Read me", build: (kit, page) => buildReadme(kit, page, content.readme) },
+    { page: "Actions", build: (kit, page) => buildComponents(kit, page) },
   ],
-  checks: { linkText: [], components: [], linkPages: [] },
+  checks: { linkText: [], components: checkRows, linkPages: [] },
   examples: {},
 });

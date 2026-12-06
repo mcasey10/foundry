@@ -66,6 +66,7 @@ const COMMANDS = {
   "check:plugin": { file: "plugin/check.mjs", tsx: true, about: "The Figma plugin's manifest matches figma.plugin (and enables the private API for links into the file); pages, examples, pinned modes and aliases agree with the config" },
   "check:config": { builtIn: checkConfig, about: "Validate foundry.config.json against Foundry's schema" },
   typecheck: { builtIn: typecheck, config: false, about: "Type-check Foundry's own code and declarations (and, in Foundry's checkout, its plugin code), then the design system's content modules" },
+  "test:plugin": { file: "plugin/test/run.mjs", config: false, about: "The plugin's pure tests (page planning, the variant grid, annotations, the header card), in Node: no Figma, no design system" },
 };
 
 function usage() {

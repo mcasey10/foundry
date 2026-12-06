@@ -155,13 +155,28 @@ export interface CoverContent {
 
 /**
  * The Components page's words: its title and description, each section's description by its title, and the labels of a
- * component's usage note (from the documentation registry).
+ * component's usage note (from the documentation registry). With components on a page per category
+ * (`figma.componentPages`), each page's frame has the page's name as its title and `pages[page]` (else `description`)
+ * as its description. The annotated layout (`figma.componentPages.layout: "annotated"`) needs `header`, `examples`,
+ * `annotations` and `statuses`; a test page (`figma.testPage`) needs `test`.
  */
 export interface ComponentsContent {
   title: string;
   description: string;
   sections: Record<string, string>;
   usage: { use: string; dont: string; guidance: string };
+  /** A component page's description, by page name. */
+  pages?: Record<string, string>;
+  /** The status words an annotations entry's `status` is one of. */
+  statuses?: string[];
+  /** The header card's labels (the guidance label is `usage.guidance`). */
+  header?: { category: string; status: string; builtFrom: string; variants: string; summary: string; none: string };
+  /** The examples row's caption. */
+  examples?: { caption: string };
+  /** The annotation block's headings. */
+  annotations?: { title: string; settings: string; accessibility: string; wording: string; do: string; dont: string };
+  /** The test page's description, under its name. */
+  test?: { description: string };
 }
 
 /**
