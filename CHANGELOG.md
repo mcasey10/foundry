@@ -170,9 +170,10 @@ All notable changes to Foundry are recorded here. The format follows
 - The annotated layout (`figma.componentPages.layout: "annotated"`): each section opens with a header card (category,
   status, "Built from" read from the built component, variants, summary, use and don't use, the guidance link once),
   then an examples row, then an annotation block (numbered markers whose lines stop above the example's top edge,
-  notes, settings, accessibility, wording, and a do / don't pair). The scaffold's `header`, `examples` and
-  `annotations` draw them; the words come from `content.components` (`pages`, `statuses`, `header`, `examples`,
-  `annotations`, `test`, all optional) (0.1.0-pre.10).
+  notes, settings, accessibility, wording, and a do / don't pair; the lists 480 px wide on every component, about 60
+  to 80 characters a line, and each pair note as wide as its example within 280 to 480 px). The scaffold's `header`,
+  `examples` and `annotations` draw them; the words come from `content.components` (`pages`, `statuses`, `header`,
+  `examples`, `annotations`, `test`, all optional) (0.1.0-pre.10).
 - `annotations` in the documentation registry (`ComponentDoc.annotations`, `format/docs.ts`): status, a summary of at
   most two sentences, the example, 3–6 markers (a layer path and a note), 2–3 settings (a property and a note), a do /
   don't pair, 1–3 accessibility and 1–3 wording lines, each note one line of at most 120 characters, and an optional

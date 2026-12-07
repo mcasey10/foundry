@@ -4,16 +4,18 @@
 // numbered circles on lines that stop above the copy's top edge (never crossing it, so no label of the example is
 // covered); the numbered notes; the key settings; the accessibility and wording lines; and "Do" and "Don't", copies of
 // the pair's examples, each with a check or cross glyph and its word (never color alone). No links: they appear once, in
-// the header card. Markers sit in their own frame beside the copy, never inside an instance, so they write no overrides;
-// nothing is written to Dev Mode annotations. A marker whose path doesn't reach a layer is left out here and reported by
-// the library checks (checks.ts), which walk the same paths on the examples row.
+// the header card. The lists are NOTES_WIDTH wide on every component, so their lines stay readable and the block is
+// never narrower than that; each do / don't note is as wide as its example, between PAIR_NOTE_MIN and NOTES_WIDTH
+// (plan.ts annotationWidths). Markers sit in their own frame beside the copy, never inside an instance, so they write no
+// overrides; nothing is written to Dev Mode annotations. A marker whose path doesn't reach a layer is left out here and
+// reported by the library checks (checks.ts), which walk the same paths on the examples row.
 
 import type { ComponentsContent } from "../../../format/figma";
 import type { ComponentAnnotations } from "../../../format/docs";
 import { Kit, frame, text, solid, pluginKey } from "../../core/helpers";
 import { ensureFrame } from "../../core/ensure";
 import { created } from "../../core/log";
-import { markerEdges, walkPath } from "../../core/plan";
+import { annotationWidths, markerEdges, walkPath } from "../../core/plan";
 import { roleVar, roleStyle } from "../../core/roles";
 
 /** The marker circles' size, and the height of the strip they sit in (circle, then a line that stops 4 above the copy). */
@@ -57,11 +59,10 @@ async function line(kit: Kit, parent: FrameNode, chars: string) {
   t.layoutSizingHorizontal = "FILL";
 }
 
-/** A titled list of lines, stretched to the block's width. */
-async function list(kit: Kit, block: FrameNode, name: string, title: string | undefined, lines: string[]) {
-  const f = frame(name, { gap: roleVar(kit, "spaceXs") });
-  block.appendChild(f);
-  f.layoutSizingHorizontal = "FILL";
+/** A titled list of lines, `width` wide (its lines wrap at that width). */
+async function list(kit: Kit, parent: FrameNode, name: string, title: string | undefined, lines: string[], width: number) {
+  const f = frame(name, { gap: roleVar(kit, "spaceXs"), width });
+  parent.appendChild(f);
   if (title) await heading(kit, f, title);
   for (const l of lines) await line(kit, f, l);
 }
@@ -111,8 +112,8 @@ async function markers(kit: Kit, parent: FrameNode, copy: InstanceNode, a: Compo
   }
 }
 
-/** A "Do" or "Don't" side: the glyph and the word, a copy of the example, the note. */
-async function side(kit: Kit, pair: FrameNode, kind: "do" | "dont", word: string, example: InstanceNode | undefined, note: string) {
+/** A "Do" or "Don't" side: the glyph and the word, a copy of the example, the note (`width` wide). */
+async function side(kit: Kit, pair: FrameNode, kind: "do" | "dont", word: string, example: InstanceNode | undefined, note: string, width: number) {
   const col = frame(kind === "do" ? "Do" : "Don't", {
     gap: roleVar(kit, "spaceMd"),
     padding: roleVar(kit, "spaceLg"),
@@ -127,7 +128,7 @@ async function side(kit: Kit, pair: FrameNode, kind: "do" | "dont", word: string
   verdict.appendChild(glyph(kit, kind));
   verdict.appendChild(await text(kit, word, roleStyle("textBodyStrong"), roleVar(kit, kind === "do" ? "positive" : "critical")));
   if (example) col.appendChild(copyOf(example));
-  await line(kit, col, note);
+  await list(kit, col, "Note", undefined, [note], width);
 }
 
 /**
@@ -168,13 +169,16 @@ export async function drawAnnotations(
     await markers(kit, holder, copy, a);
     holder.insertChild(0, holder.findChild((n) => n.name === "Markers")!);
   }
-  await list(kit, block, "Notes", undefined, a.markers.map((m, i) => `${i + 1}  ${m.note}`));
-  await list(kit, block, "Settings", words.settings, a.settings.map((s) => `${s.property} — ${s.note}`));
-  await list(kit, block, "Accessibility", words.accessibility, a.accessibility);
-  await list(kit, block, "Wording", words.wording, a.wording);
+  const doExample = exampleIn(row, a.pair.do.example);
+  const dontExample = exampleIn(row, a.pair.dont.example);
+  const widths = annotationWidths({ do: doExample?.width, dont: dontExample?.width });
+  await list(kit, block, "Notes", undefined, a.markers.map((m, i) => `${i + 1}  ${m.note}`), widths.notes);
+  await list(kit, block, "Settings", words.settings, a.settings.map((s) => `${s.property} — ${s.note}`), widths.notes);
+  await list(kit, block, "Accessibility", words.accessibility, a.accessibility, widths.notes);
+  await list(kit, block, "Wording", words.wording, a.wording, widths.notes);
   const pair = frame("Pair", { direction: "HORIZONTAL", gap: roleVar(kit, "spaceXl") });
   block.appendChild(pair);
-  await side(kit, pair, "do", words.do, exampleIn(row, a.pair.do.example), a.pair.do.note);
-  await side(kit, pair, "dont", words.dont, exampleIn(row, a.pair.dont.example), a.pair.dont.note);
+  await side(kit, pair, "do", words.do, doExample, a.pair.do.note, widths.do);
+  await side(kit, pair, "dont", words.dont, dontExample, a.pair.dont.note, widths.dont);
   return block;
 }

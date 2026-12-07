@@ -1,11 +1,14 @@
 // The plugin's pure parts (../core/plan.ts): page planning, the variant grid (with heights Figma recorded for a first
-// build's overlap), annotations, the path walk, the marker positions and the header card's lines. No Figma: plain data
-// in, plain data out.
+// build's overlap), annotations, the path walk, the marker positions, the annotation block's widths and the header
+// card's lines. No Figma: plain data in, plain data out.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  NOTES_WIDTH,
+  PAIR_NOTE_MIN,
   annotationProblems,
+  annotationWidths,
   categoryOf,
   guidanceTarget,
   headerCard,
@@ -334,6 +337,31 @@ test("markers: centered, kept inside, pushed apart", () => {
   assert.deepEqual(markerEdges([2, 199], 200), { edges: [0, 180], width: 200 });
   assert.deepEqual(markerEdges([100, 100, 105], 300), { edges: [90, 114, 138], width: 300 });
   assert.deepEqual(markerEdges([10, 10], 30), { edges: [0, 24], width: 44 });
+});
+
+test("block widths: the lists are capped at a readable width, whatever the component's size", () => {
+  assert.equal(NOTES_WIDTH, 480);
+  // About 60 to 80 characters a line at 12 to 14 px, taking Inter's average advance in prose as half the font size.
+  for (const size of [12, 13, 14]) {
+    const chars = NOTES_WIDTH / (size / 2);
+    assert.ok(chars >= 60 && chars <= 80, `${chars} characters at ${size} px`);
+  }
+  // A wide component (the Fund row's example is about 1,100 wide): the lists and both pair notes stop at the cap.
+  assert.deepEqual(annotationWidths({ do: 1100, dont: 1100 }), { notes: 480, do: 480, dont: 480 });
+  // Just over and at the cap.
+  assert.deepEqual(annotationWidths({ do: 480.5, dont: 480 }), { notes: 480, do: 480, dont: 480 });
+});
+
+test("block widths: a minimum, so a small component's notes don't wrap to a few words", () => {
+  assert.equal(PAIR_NOTE_MIN, 280);
+  // Tinplate's Button (its examples 62 wide): the lists stay 480, so the block is never narrower; the pair notes 280.
+  assert.deepEqual(annotationWidths({ do: 62, dont: 62 }), { notes: 480, do: 280, dont: 280 });
+  // A missing example counts as 0 wide, so its note still gets the minimum.
+  assert.deepEqual(annotationWidths({}), { notes: 480, do: 280, dont: 280 });
+  // Between the two, a pair note follows its example's width, rounded up; each side on its own.
+  assert.deepEqual(annotationWidths({ do: 448, dont: 300.2 }), { notes: 480, do: 448, dont: 301 });
+  // A note at the 120-character limit takes at most three lines at the minimum, at 13 and 14 px.
+  for (const size of [13, 14]) assert.ok(Math.ceil(120 / (PAIR_NOTE_MIN / (size / 2))) <= 3, `${size} px`);
 });
 
 // ------------------------------------------------------------ The header card
