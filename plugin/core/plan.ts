@@ -268,24 +268,30 @@ export function markerEdges(centers: number[], width: number, size = 20, gap = 4
 }
 
 /**
- * The width of the annotation block's lists (notes, settings, accessibility, wording), in px, on every component: a
- * readable line of about 60 to 80 characters at the body sizes in use. In prose, Inter's average advance is about half
- * the font size, so 480 px holds about 80 characters at 12 px (Figma's default font, a design system without text
- * styles), 74 at 13 px and 69 at 14 px. A note at the 120-character limit takes two lines. Since the lists never get
- * narrower, the block is never narrower than this plus its padding: a small component's notes don't wrap to a few
- * words a line, and a wide component's don't run on.
+ * The annotation block's lists (notes, settings, accessibility, wording) are this many times their font size wide, so a
+ * line holds about 68 to 74 characters at any size: in Figma, Inter's average advance in prose is about 0.44 to 0.47 of
+ * the font size (read in R Tinplate: an 85-character note fits on a 480 px line at 12 px, a 92-character one wraps).
  */
-export const NOTES_WIDTH = 480;
+export const NOTES_EM = 32;
 
 /**
- * The narrowest a do / don't note gets, in px: about 40 characters a line at 13 to 14 px, so a note at the 120-character
- * limit takes three lines however small its example.
+ * The width of the annotation block's lists for notes of `fontSize` px: NOTES_EM × the size, rounded up to 8 (12 px →
+ * 384, 13 → 416, 14 → 448). The lists are this wide on every component, so the block is never narrower than this plus
+ * its padding: a small component's notes don't wrap to a few words a line, and a wide component's don't run on.
+ */
+export function notesWidth(fontSize: number): number {
+  return Math.ceil((NOTES_EM * fontSize) / 8) * 8;
+}
+
+/**
+ * The narrowest a do / don't note gets, in px: about 42 characters a line at 14 px, so a note at the 120-character limit
+ * takes three lines however small its example.
  */
 export const PAIR_NOTE_MIN = 280;
 
 /** The widths the annotation block gives its texts, in px. */
 export interface AnnotationWidths {
-  /** Each list: NOTES_WIDTH. */
+  /** Each list: notesWidth(fontSize). */
   notes: number;
   /** The do note and the don't note. */
   do: number;
@@ -293,12 +299,14 @@ export interface AnnotationWidths {
 }
 
 /**
- * The annotation block's text widths: every list at NOTES_WIDTH; each do / don't note as wide as its example's copy
- * (rounded up), but at least PAIR_NOTE_MIN and at most NOTES_WIDTH. An example that isn't there counts as 0 wide.
+ * The annotation block's text widths for notes of `fontSize` px: every list at notesWidth(fontSize); each do / don't note
+ * as wide as its example's copy (rounded up), but at least PAIR_NOTE_MIN and at most the lists' width (the lists' width
+ * wins if it's the smaller, below 9 px). An example that isn't there counts as 0 wide.
  */
-export function annotationWidths(examples: { do?: number; dont?: number }): AnnotationWidths {
-  const side = (width = 0) => Math.min(Math.max(Math.ceil(width), PAIR_NOTE_MIN), NOTES_WIDTH);
-  return { notes: NOTES_WIDTH, do: side(examples.do), dont: side(examples.dont) };
+export function annotationWidths(input: { fontSize: number; do?: number; dont?: number }): AnnotationWidths {
+  const notes = notesWidth(input.fontSize);
+  const side = (width = 0) => Math.min(Math.max(Math.ceil(width), PAIR_NOTE_MIN), notes);
+  return { notes, do: side(input.do), dont: side(input.dont) };
 }
 
 // ------------------------------------------------------------ Header card

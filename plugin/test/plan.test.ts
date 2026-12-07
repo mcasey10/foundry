@@ -5,10 +5,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  NOTES_WIDTH,
+  NOTES_EM,
   PAIR_NOTE_MIN,
   annotationProblems,
   annotationWidths,
+  notesWidth,
   categoryOf,
   guidanceTarget,
   headerCard,
@@ -339,29 +340,42 @@ test("markers: centered, kept inside, pushed apart", () => {
   assert.deepEqual(markerEdges([10, 10], 30), { edges: [0, 24], width: 44 });
 });
 
-test("block widths: the lists are capped at a readable width, whatever the component's size", () => {
-  assert.equal(NOTES_WIDTH, 480);
-  // About 60 to 80 characters a line at 12 to 14 px, taking Inter's average advance in prose as half the font size.
-  for (const size of [12, 13, 14]) {
-    const chars = NOTES_WIDTH / (size / 2);
-    assert.ok(chars >= 60 && chars <= 80, `${chars} characters at ${size} px`);
+// Inter's average advance in prose, as a share of the font size, as read in Figma (R Tinplate, 12 px): an 85-character
+// note fits on a 480 px line (at most 480 / 85 / 12 = 0.47) and a 92-character one wraps (at least 480 / 92 / 12 = 0.435).
+const ADVANCE = { least: 0.435, most: 0.471 };
+
+test("block widths: the lists are capped at a readable width, following their font size", () => {
+  assert.equal(NOTES_EM, 32);
+  assert.deepEqual([12, 13, 14, 16].map(notesWidth), [384, 416, 448, 512]);
+  assert.equal(notesWidth(12.5), 400);
+  assert.equal(notesWidth(11), 352); // 352 exactly
+  assert.equal(notesWidth(11.1), 360); // 355.2, rounded up to 8
+  // About 60 to 80 characters a line at any body size from 10 to 20 px, at Inter's measured advance.
+  for (let size = 10; size <= 20; size += 0.5) {
+    const w = notesWidth(size);
+    const fewest = w / (ADVANCE.most * size), most = w / (ADVANCE.least * size);
+    assert.ok(fewest >= 60 && most <= 80, `${fewest.toFixed(1)} to ${most.toFixed(1)} characters at ${size} px`);
   }
-  // A wide component (the Fund row's example is about 1,100 wide): the lists and both pair notes stop at the cap.
-  assert.deepEqual(annotationWidths({ do: 1100, dont: 1100 }), { notes: 480, do: 480, dont: 480 });
+  // A wide component (the Fund row's example is about 1,100 wide) at Copper's 14 px: the lists and pair notes stop at 448.
+  assert.deepEqual(annotationWidths({ fontSize: 14, do: 1100, dont: 1100 }), { notes: 448, do: 448, dont: 448 });
   // Just over and at the cap.
-  assert.deepEqual(annotationWidths({ do: 480.5, dont: 480 }), { notes: 480, do: 480, dont: 480 });
+  assert.deepEqual(annotationWidths({ fontSize: 12, do: 384.5, dont: 384 }), { notes: 384, do: 384, dont: 384 });
 });
 
 test("block widths: a minimum, so a small component's notes don't wrap to a few words", () => {
   assert.equal(PAIR_NOTE_MIN, 280);
-  // Tinplate's Button (its examples 62 wide): the lists stay 480, so the block is never narrower; the pair notes 280.
-  assert.deepEqual(annotationWidths({ do: 62, dont: 62 }), { notes: 480, do: 280, dont: 280 });
+  // Tinplate's Button (12 px, its examples 62 wide): the lists stay 384, so the block is never narrower; pair notes 280.
+  assert.deepEqual(annotationWidths({ fontSize: 12, do: 62, dont: 62 }), { notes: 384, do: 280, dont: 280 });
   // A missing example counts as 0 wide, so its note still gets the minimum.
-  assert.deepEqual(annotationWidths({}), { notes: 480, do: 280, dont: 280 });
+  assert.deepEqual(annotationWidths({ fontSize: 13 }), { notes: 416, do: 280, dont: 280 });
   // Between the two, a pair note follows its example's width, rounded up; each side on its own.
-  assert.deepEqual(annotationWidths({ do: 448, dont: 300.2 }), { notes: 480, do: 448, dont: 301 });
-  // A note at the 120-character limit takes at most three lines at the minimum, at 13 and 14 px.
-  for (const size of [13, 14]) assert.ok(Math.ceil(120 / (PAIR_NOTE_MIN / (size / 2))) <= 3, `${size} px`);
+  assert.deepEqual(annotationWidths({ fontSize: 14, do: 448, dont: 300.2 }), { notes: 448, do: 448, dont: 301 });
+  // Below 9 px the lists are narrower than the minimum, and their width wins.
+  assert.deepEqual(annotationWidths({ fontSize: 8, do: 62 }), { notes: 256, do: 256, dont: 256 });
+  // A note at the 120-character limit takes at most three lines at the minimum, at 12 to 14 px.
+  for (const size of [12, 13, 14]) {
+    assert.ok(Math.ceil(120 / (PAIR_NOTE_MIN / (ADVANCE.most * size))) <= 3, `${size} px`);
+  }
 });
 
 // ------------------------------------------------------------ The header card

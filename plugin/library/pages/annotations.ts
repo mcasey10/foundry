@@ -4,9 +4,9 @@
 // numbered circles on lines that stop above the copy's top edge (never crossing it, so no label of the example is
 // covered); the numbered notes; the key settings; the accessibility and wording lines; and "Do" and "Don't", copies of
 // the pair's examples, each with a check or cross glyph and its word (never color alone). No links: they appear once, in
-// the header card. The lists are NOTES_WIDTH wide on every component, so their lines stay readable and the block is
-// never narrower than that; each do / don't note is as wide as its example, between PAIR_NOTE_MIN and NOTES_WIDTH
-// (plan.ts annotationWidths). Markers sit in their own frame beside the copy, never inside an instance, so they write no
+// the header card. The lists are 32 times their font size wide on every component (about 70 characters a line), so the
+// block is never narrower than that; each do / don't note is as wide as its example, between PAIR_NOTE_MIN and the
+// lists' width (plan.ts notesWidth, annotationWidths). Markers sit in their own frame beside the copy, never inside an instance, so they write no
 // overrides; nothing is written to Dev Mode annotations. A marker whose path doesn't reach a layer is left out here and
 // reported by the library checks (checks.ts), which walk the same paths on the examples row.
 
@@ -53,18 +53,26 @@ async function heading(kit: Kit, parent: FrameNode, chars: string) {
   parent.appendChild(await text(kit, chars, roleStyle("textBodyStrong"), roleVar(kit, "text")));
 }
 
-async function line(kit: Kit, parent: FrameNode, chars: string) {
-  const t = await text(kit, chars, roleStyle("textBody"), roleVar(kit, "text"));
-  parent.appendChild(t);
-  t.layoutSizingHorizontal = "FILL";
+/** A line of body text, not yet placed. */
+function bodyText(kit: Kit, chars: string): Promise<TextNode> {
+  return text(kit, chars, roleStyle("textBody"), roleVar(kit, "text"));
 }
 
-/** A titled list of lines, `width` wide (its lines wrap at that width). */
-async function list(kit: Kit, parent: FrameNode, name: string, title: string | undefined, lines: string[], width: number) {
+/** The font size a line was drawn at (a new text has one size; 12, Figma's default, if Figma says mixed). */
+function sizeOf(t: TextNode): number {
+  return typeof t.fontSize === "number" ? t.fontSize : 12;
+}
+
+/** A titled list of lines (texts or words), `width` wide (its lines wrap at that width). */
+async function list(kit: Kit, parent: FrameNode, name: string, title: string | undefined, lines: (string | TextNode)[], width: number) {
   const f = frame(name, { gap: roleVar(kit, "spaceXs"), width });
   parent.appendChild(f);
   if (title) await heading(kit, f, title);
-  for (const l of lines) await line(kit, f, l);
+  for (const l of lines) {
+    const t = typeof l === "string" ? await bodyText(kit, l) : l;
+    f.appendChild(t);
+    t.layoutSizingHorizontal = "FILL";
+  }
 }
 
 /** The markers over a copy of the example: a circle with its number on a line, at each layer's center. */
@@ -171,8 +179,13 @@ export async function drawAnnotations(
   }
   const doExample = exampleIn(row, a.pair.do.example);
   const dontExample = exampleIn(row, a.pair.dont.example);
-  const widths = annotationWidths({ do: doExample?.width, dont: dontExample?.width });
-  await list(kit, block, "Notes", undefined, a.markers.map((m, i) => `${i + 1}  ${m.note}`), widths.notes);
+  // The notes' lines are made first: the lists' width follows the size they're drawn at.
+  const notes: TextNode[] = [];
+  for (const [i, m] of a.markers.entries()) notes.push(await bodyText(kit, `${i + 1}  ${m.note}`));
+  // Without markers (check:docs refuses that), the title's size stands in.
+  const sample = notes[0] ?? (block.children[0] as TextNode);
+  const widths = annotationWidths({ fontSize: sizeOf(sample), do: doExample?.width, dont: dontExample?.width });
+  await list(kit, block, "Notes", undefined, notes, widths.notes);
   await list(kit, block, "Settings", words.settings, a.settings.map((s) => `${s.property} — ${s.note}`), widths.notes);
   await list(kit, block, "Accessibility", words.accessibility, a.accessibility, widths.notes);
   await list(kit, block, "Wording", words.wording, a.wording, widths.notes);

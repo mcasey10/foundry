@@ -958,10 +958,10 @@ definition), a do / don't `pair` of examples, 1 to 3 `accessibility` lines, 1 to
 `guideline`, where the card's link points. Each note is one line of at most 120 characters. The block draws numbered
 markers above a copy of the example (their lines stop above its top edge), the notes, the settings, accessibility and
 wording, and the pair, each side with a check or cross glyph and its word, so color is never the only signal. The
-lists are 480 px wide on every component (`NOTES_WIDTH`, about 60 to 80 characters a line at 12 to 14 px), so the block
-is never narrower than that plus its padding, and a wide component's notes don't run on; each do / don't note is as wide
-as its example, but at least 280 px and at most 480 (`annotationWidths`, `plugin/core/plan.ts`). Nothing is written to
-Dev Mode's annotations. `check:docs` checks the counts, the notes' length, the summary and the settings;
+lists are 32 times their font size wide on every component, rounded up to 8 px (384 px at 12 px, 448 at 14: about 70
+characters a line), so the block is never narrower than that plus its padding, and a wide component's notes don't run
+on; each do / don't note is as wide as its example, but at least 280 px and at most the lists' width (`notesWidth`,
+`annotationWidths`, `plugin/core/plan.ts`). Nothing is written to Dev Mode's annotations. `check:docs` checks the counts, the notes' length, the summary and the settings;
 the library checks walk each marker's path in the built example and name the step where it stops (a wrong name, a
 hidden layer). A "Don't" example is a deliberate misuse: your own check rows skip anything inside a frame named "Don't"
 (`isDontExample(node)`).
