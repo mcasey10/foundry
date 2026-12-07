@@ -183,7 +183,8 @@ All notable changes to Foundry are recorded here. The format follows
   instances; the library checks fail if a main component sits on it (0.1.0-pre.10).
 - `figma.plugin.nameFile`: the build's first console line and its notification name the Figma file (0.1.0-pre.10).
 - In `plugin/core/ensure.ts`: `relayoutVariants` (lays a component set's variants out again after a later change),
-  `resetInstance` (`removeOverrides()`, for an example or preview instance before its properties are written), and
+  `resetInstance` (`removeOverrides()`, for an example or preview instance before its properties are written; it
+  writes the instance's own name again, since the reset gives it its main's name), and
   `mainOf` (`getMainComponentAsync()` on the instance itself). The pure parts (the page plan, the variant grid, the
   annotations' shape, the path walk, the marker lines, the header card) are in `plugin/core/plan.ts` (0.1.0-pre.10).
 - `foundry test:plugin` (`plugin/test/`, `npm run test:plugin`): the plan's tests in Node, with no Figma and no design
@@ -209,7 +210,7 @@ All notable changes to Foundry are recorded here. The format follows
   check rows); Figma's facts that a mock must follow (dynamic-page refuses synchronous reads; slot content has
   composite ids, plain through `children` in the build that places it; no `Intl`; no 0-tall frame; a variable-bound
   paint drawn in an instance at the variable's alpha), that moved components keep their ids and keys, and what
-  `removeOverrides()` keeps; reading a build's console (Figma's own lines; a build judged by the plugin's own);
+  `removeOverrides()` keeps and that it gives an instance its main's name; reading a build's console (Figma's own lines; a build judged by the plugin's own);
   testing hover through the style rules; and following every change to every page and instance in an expected list
   (0.1.0-pre.10).
 

@@ -985,7 +985,7 @@ file's name, so a build's record says which file it ran in.
 | Export | What it does |
 |---|---|
 | `relayoutVariants(set, columnProp)` (`plugin/core/ensure.ts`) | Lays a set's variants out again by the rule `ensureComponentSet` uses. Call it after you add content that grows variants once the set exists (slots made after the set): otherwise a first build leaves the grown variants overlapping the rows below until a rebuild |
-| `resetInstance(instance)` | `removeOverrides()`: layer, size and nested-instance overrides go; slot content and the instance's own property values stay. Then write every property and value you mean (`setProps`), so a rebuild leaves a preview exactly as the plugin writes it |
+| `resetInstance(instance)` | `removeOverrides()`: layer, size and nested-instance overrides go; slot content and the instance's own property values stay; the instance's own name is written again (the reset gives it its main's name). Then write every property and value you mean (`setProps`), so a rebuild leaves a preview exactly as the plugin writes it |
 | `mainOf(instance)` | The instance's main component, read with `getMainComponentAsync` (dynamic-page refuses the synchronous `mainComponent`) |
 | `isDontExample(node)` (`plugin/core/helpers.ts`) | True inside a frame named "Don't": for check rows that read instances |
 
@@ -1058,7 +1058,9 @@ Button's and Icon button's). In the composite's spec:
 - **Resetting an instance.** `removeOverrides()` removes layer, size and nested-instance overrides, and keeps the
   content placed in its slots and the instance's own component property values. So a plugin that resets a preview
   still writes every property it means (a value set by hand would survive the reset), and needn't refill its slots.
-  When slot content sets an instance's size, `height` and `width` stay listed among its overrides.
+  When slot content sets an instance's size, `height` and `width` stay listed among its overrides. It also gives the
+  instance its main component's name back ("Kind=primary, State=default" for an example named "Primary"), so a plugin
+  that finds its instances by name writes the name again after the reset (`resetInstance` does).
 
 **In code (Angular).** A composite's template uses its children's selectors. `check:parity` reads each component on
 its own, so a composite's parity covers only its own members. When a composite's meaning depends on its element, as

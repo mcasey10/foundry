@@ -241,11 +241,14 @@ export function relayoutVariants(set: ComponentSetNode, columnProp: string, vari
 
 /**
  * Returns an instance to its main component's state (`removeOverrides()`): layer, size and nested-instance overrides go;
- * slot content and the instance's own property values stay. The caller then writes every property and value it means,
- * so a rebuild leaves the instance exactly as the plugin writes it. Opt-in: call it before writing.
+ * slot content and the instance's own property values stay. `removeOverrides()` also gives the instance its main's name
+ * back, so its own name is written again: the next build finds it by that name. The caller then writes every property
+ * and value it means, so a rebuild leaves the instance exactly as the plugin writes it. Opt-in: call it before writing.
  */
 export function resetInstance(instance: InstanceNode) {
+  const name = instance.name;
   instance.removeOverrides();
+  if (instance.name !== name) instance.name = name;
 }
 
 /** An instance's main component, read without the synchronous call dynamic-page refuses; null if it has none. */
