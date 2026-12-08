@@ -214,6 +214,30 @@ All notable changes to Foundry are recorded here. The format follows
   `removeOverrides()` keeps and that it gives an instance its main's name; reading a build's console (Figma's own lines; a build judged by the plugin's own);
   testing hover through the style rules; and following every change to every page and instance in an expected list
   (0.1.0-pre.10).
+- Opt-in layouts for the annotated component pages and the page list, each off without its key, so a design system
+  that names none of them builds exactly as before (0.1.0-pre.11):
+  - `figma.componentSections`: each component's documentation in its own top-level Figma section named after its leaf
+    name, its set (and pre.10's examples row and annotation block) moved in, never recreated; the page frame holds
+    "<Category> — Contents" (`components.contents.heading`), the intro and a contents line per component linked to its
+    section (`plugin/library/pages/sections.ts`);
+  - `figma.guidanceColumn: "cards"`: the guidance column in four cards (Description, Definition, Usage guidance, In
+    code; `components.cards`, the optional `card` role), from the registry's new optional `definition` and `code`
+    fields (`DocDefinition`), falling back to `details` (`plugin/library/pages/cards.ts`); `check:docs` checks each
+    `definition`;
+  - `figma.annotationLayout: "r3"`: the annotation block's notes beside numbered circles and its right column at the
+    example's center line, 448 to 720 px wide; the registry's optional `sideMarkers` (0 to 6) down the example's side;
+  - `figma.stackSetsWiderThan`: a set wider than this is laid out in one column;
+  - `figma.variantLabels`: each set's columns and rows labelled outside it, in a "Variants/<name>" frame;
+  - `figma.pageGroups`: page dividers and "❖ <LABEL>" label pages between groups of library pages;
+  - `figma.guidance: "sections"`: guidance in each component's section; no "Component usage" on the Guidelines page,
+    and links to a component's guidance open its section;
+  - the cover helpers `placeScaled` and `callouts` for a montage hook.
+
+  Every number comes from a pure function in `plugin/core/plan.ts` (`sectionPlaces`, `contentsList`, `guidanceCards`,
+  `definitionProblems`, `annotationColumns`, `markerNumbers`, `stackedColumnProp`, `variantLabels`, `pageOrder`,
+  `scaledPlacement`, `calloutPlaces`), tested in `plugin/test/pre11.test.ts`; each layout has a library check
+  (`plugin/library/pre11Checks.ts`) whose pure core is tested with the cases that must fail, and `check:plugin` checks
+  the keys together (`pre11ConfigProblems`). The author guide documents them.
 
 ### Changed
 
@@ -368,6 +392,13 @@ All notable changes to Foundry are recorded here. The format follows
   152 apart, then at 16, 204 and 392) joins it (0.1.0-pre.10).
 - Tinplate opts in to Web code syntax and container widths: one container token (`space/container/480`, scoped to
   widths and heights in Figma) and one container query in its Button's CSS (0.1.0-pre.10).
+- `variantLayout` is drawn from `variantGrid`, which also gives the grid's columns, rows and their starts (the variant
+  labels read them); its positions and sizes are unchanged (0.1.0-pre.11).
+- Tinplate opts in to every pre.11 layout it can show: component sections, cards (Button with a `definition` and `code`,
+  Badge falling back to `details`), the r3 annotation block with one side marker, stacking at 1440, variant labels,
+  page groups (a "❖ COMPONENTS" label page) and guidance in sections. Its own check row finds Button's examples row
+  in the section. It has no cover and no Guidelines page, so the cover helpers and the Guidelines part aren't shown
+  (0.1.0-pre.11).
 
 ### Deprecated
 

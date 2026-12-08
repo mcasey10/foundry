@@ -1,7 +1,8 @@
 // Tinplate's component pages, on Foundry's scaffold: Button on the Actions page and Badge on the Status page (a page per
-// category; Tinplate's names have no folder, so foundry.config.json's componentPages.categories places them). Each
-// section holds the component, its header card, its examples row (named instances: what the annotations point at) and,
-// for Button, whose documentation entry has annotations, its annotation block. The Test page holds every Button variant
+// category; Tinplate's names have no folder, so foundry.config.json's componentPages.categories places them). Tinplate
+// turns on every pre.11 layout it can show, so each component has its own Figma section: its guidance cards on the left;
+// on the right the component with its variant labels, its examples row (named instances: what the annotations point at)
+// and, for Button, whose documentation entry has annotations, its annotation block (r3, with a side marker). The Test page holds every Button variant
 // in the Dark theme. The examples are reset before their properties are written, so a rebuild leaves each one as written
 // here; Button's variants are laid out again once built (a no-op here, as nothing grows after the set is made).
 
@@ -108,6 +109,15 @@ export async function buildComponents(kit: Kit, page: PageNode): Promise<Library
   return built;
 }
 
+/** The examples row beside a component: in the first frame above it that holds one (its section's right column, or its section frame). */
+function examplesRowOf(node: BaseNode, name: string): FrameNode | undefined {
+  for (let p = node.parent; p && p.type !== "PAGE"; p = p.parent) {
+    const row = "children" in p ? (p.children.find((c) => c.type === "FRAME" && c.name === `Examples/${name}`) as FrameNode | undefined) : undefined;
+    if (row) return row;
+  }
+  return undefined;
+}
+
 /**
  * Tinplate's check row, async: every instance in Button's examples row is a Button variant, read where it's walked
  * (mainOf), never through ids gathered elsewhere.
@@ -116,7 +126,7 @@ export const checkRows: ComponentCheck[] = [
   {
     component: "Button",
     async problems(set) {
-      const row = set.parent?.children.find((c) => c.type === "FRAME" && c.name === "Examples/Button") as FrameNode | undefined;
+      const row = examplesRowOf(set, "Button");
       if (!row) return ["Button: no examples row"];
       const problems: string[] = [];
       for (const instance of row.findAllWithCriteria({ types: ["INSTANCE"] })) {

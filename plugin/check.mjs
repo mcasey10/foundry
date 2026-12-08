@@ -14,6 +14,9 @@
 //     css.groups entry, listed in css.rootOrder;
 //   • every example's command is a menu command, and its page isn't a library page;
 //   • figma.pinModes names collections that have that mode;
+//   • pre.11's opt-in layouts agree (core/plan.ts pre11ConfigProblems): sections, cards, the r3 annotation block and
+//     variant labels need the annotated component pages; guidance in sections needs the sections; page groups list
+//     figma.pages exactly, in order;
 //   • each collection that aliases others: no name is in two of them (an alias resolves to the one holding it),
 //     and every alias in the token file resolves.
 // Not run by the build; run it after changing the manifest or the config's figma part.
@@ -24,7 +27,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadConfig } from "../config/load.mjs";
-import { planComponentPages } from "./core/plan.ts";
+import { planComponentPages, pre11ConfigProblems, pageOrder } from "./core/plan.ts";
 import { codeSyntaxPlanProblems } from "./core/codeSyntax.ts";
 
 const { root, config } = loadConfig();
@@ -78,6 +81,15 @@ if (figma.componentPages || figma.testPage !== undefined) {
     if (figma.componentPages) planned = `, ${Object.keys(plan.pageOf).length} components on ${plan.pages.length} component pages`;
     if (figma.testPage !== undefined) planned += `, test page "${figma.testPage}"`;
   }
+}
+
+const pre11 = pre11ConfigProblems(figma);
+problems.push(...pre11);
+const switches = ["componentSections", "guidanceColumn", "annotationLayout", "stackSetsWiderThan", "variantLabels", "pageGroups", "guidance"].filter((k) => figma[k] !== undefined);
+if (switches.length) planned += `, pre.11 layouts: ${switches.join(", ")}`;
+if (figma.pageGroups) {
+  const { order, labels } = pageOrder(figma.pageGroups, pages);
+  planned += ` (${order.length} places: ${order.filter((p) => p === "---").length} dividers, ${labels.length} label pages)`;
 }
 
 if (figma.codeSyntax?.web) {

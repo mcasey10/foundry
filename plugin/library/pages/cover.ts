@@ -4,18 +4,116 @@
 // words (format/figma.ts CoverContent); colors and spacing are the config's roles. Cover type is larger than any text
 // style, so each line sets its own size in the text styles' font family. Documentation only, so it is redrawn on every
 // build at the same place.
+//
+// pre.11 (F10), for the montage hook, each opt-in: `placeScaled` scales an instance (InstanceNode.rescale, so it stays
+// linked) to the cover's height less a padding above and below and puts it at the right edge (plan.ts
+// scaledPlacement); `callouts` points at named layers of that instance with numbered circles, a line to the card, and a
+// right-aligned label (and a muted line) on the left (plan.ts calloutPlaces). The library checks then confirm the cover's
+// size, that the instance is linked, and that every callout found its layer.
 
 import type { CoverContent, CoverType } from "../../../format/figma";
 import { Kit, frame, bindFill, pluginKey } from "../../core/helpers";
 import { warn } from "../../core/log";
 import { roleVar } from "../../core/roles";
 import { typography } from "../../core/tokens";
+import { noteProblem } from "../../core/problems";
+import { CALLOUT, calloutPlaces, scaledPlacement, type Box } from "../../core/plan";
 import { docPage, docPageDone, docFacts, words, shownUrl } from "../docPage";
 
 /** The design system's own drawing on the cover. */
 export interface CoverHooks {
   /** Draws the montage into the cover's root frame, after the name block and before the credit. */
   montage?: (kit: Kit, root: FrameNode) => Promise<void>;
+}
+
+/** What this build's cover holds, for the cover check: its frame and size, the scaled instance, the callouts' layers. */
+export interface CoverRecord {
+  root: FrameNode;
+  expected: { width: number; height: number };
+  instance?: InstanceNode;
+  callouts: { layer: string; found: boolean }[];
+}
+let record: CoverRecord | undefined;
+/** The cover this build drew, if it used placeScaled or callouts (else undefined). */
+export const coverRecord = () => (record && (record.instance || record.callouts.length) ? record : undefined);
+
+/**
+ * Scales `instance` to fit the cover's height (`height`, the root's by default) less `vpad` above and below, and places
+ * it `right` from the root's right edge, centered vertically, outside the root's auto layout. The instance stays linked
+ * (rescale is the scale tool). rescale multiplies, so only a fresh instance (scaleFactor 1) is taken (a probe in real Figma: twice 0.5 is 0.25, and a reset keeps it).
+ */
+export function placeScaled(root: FrameNode, instance: InstanceNode, o: { height?: number; right: number; vpad: number }): Box & { scale: number } {
+  if (instance.scaleFactor !== 1) throw new Error(`placeScaled: "${instance.name}" is already scaled (${instance.scaleFactor}); pass a fresh instance`);
+  if (instance.parent !== root) root.appendChild(instance);
+  if (root.layoutMode !== "NONE") instance.layoutPositioning = "ABSOLUTE";
+  const p = scaledPlacement({ width: instance.width, height: instance.height, rootWidth: root.width, rootHeight: o.height ?? root.height, vpad: o.vpad, right: o.right });
+  instance.rescale(p.scale);
+  instance.x = p.x;
+  instance.y = p.y;
+  if (record) record.instance = instance;
+  return p;
+}
+
+/** A callout's text: the text styles' font family, a size and line height in px, a role's color, right-aligned, `width` wide. */
+async function calloutText(chars: string, style: string, size: number, lineHeight: number, color: Variable, width: number): Promise<TextNode> {
+  const family = typography()?.fontFamily;
+  if (!family) throw new Error("The cover's callouts need tokens.typography: their type is set in the text styles' font family");
+  const t = figma.createText();
+  t.setPluginData(pluginKey(), "generated");
+  const fontName = { family, style };
+  await figma.loadFontAsync(fontName);
+  t.fontName = fontName;
+  t.fontSize = size;
+  t.lineHeight = { unit: "PIXELS", value: lineHeight };
+  t.characters = chars;
+  t.name = chars;
+  t.textAlignHorizontal = "RIGHT";
+  t.textAutoResize = "HEIGHT";
+  t.resize(width, t.height);
+  bindFill(t, color);
+  return t;
+}
+
+/**
+ * Callouts for named layers of a placed instance: for each part, a numbered circle (CALLOUT.circle, in the accent role)
+ * at the layer's vertical center (markerEdges, CALLOUT.gap apart), a line to the card, and a text block left of the
+ * circle, right-aligned: the label (600 24/32, the text role), then the line when given (400 20/28, muted). A part whose
+ * layer isn't in the instance gets no callout, and the library checks say so. The text never reaches the title block.
+ */
+export async function callouts(kit: Kit, root: FrameNode, instance: InstanceNode, parts: { layer: string; label: string; line?: string }[]) {
+  const top = instance.absoluteBoundingBox?.y ?? 0;
+  const found = parts.map((p) => ({ p, node: instance.findOne((n) => n.name === p.layer) }));
+  if (record) record.callouts = found.map(({ p, node }) => ({ layer: p.layer, found: !!node }));
+  const placed = found.filter((f) => f.node && f.node.absoluteBoundingBox);
+  const centers = placed.map((f) => f.node!.absoluteBoundingBox!.y + f.node!.absoluteBoundingBox!.height / 2 - top);
+  const title = root.findChild((n) => n.name === "Title");
+  const titleRight = title ? title.x + title.width : 0;
+  const card = { x: instance.x, y: instance.y, width: instance.width, height: instance.height };
+  const { circles, lines, texts, problems } = calloutPlaces(card, centers, titleRight);
+  for (const p of problems) noteProblem(p);
+  const absolute = (n: SceneNode & { layoutPositioning: "AUTO" | "ABSOLUTE" }, box: { x: number; y: number }) => {
+    root.appendChild(n);
+    if (root.layoutMode !== "NONE") n.layoutPositioning = "ABSOLUTE";
+    n.x = box.x;
+    n.y = box.y;
+  };
+  for (const [i, f] of placed.entries()) {
+    const n = i + 1;
+    const dot = frame(`Callout ${n}`, { direction: "HORIZONTAL", align: "CENTER", justify: "CENTER", width: CALLOUT.circle, height: CALLOUT.circle, radius: roleVar(kit, "radiusPill"), fill: roleVar(kit, "accent") });
+    dot.appendChild(await calloutText(String(n), "Bold", 18, 32, roleVar(kit, "onAccent"), CALLOUT.circle));
+    (dot.children[0] as TextNode).textAlignHorizontal = "CENTER";
+    absolute(dot, circles[i]);
+    const stem = figma.createRectangle();
+    stem.name = `Callout line ${n}`;
+    stem.setPluginData(pluginKey(), "generated");
+    stem.resize(lines[i].width, lines[i].height);
+    bindFill(stem, roleVar(kit, "accent"));
+    absolute(stem, lines[i]);
+    const block = frame(`Callout text ${n}`, { width: CALLOUT.textWidth });
+    block.appendChild(await calloutText(f.p.label, "Semi Bold", 24, 32, roleVar(kit, "text"), CALLOUT.textWidth));
+    if (f.p.line) block.appendChild(await calloutText(f.p.line, "Regular", 20, 28, roleVar(kit, "textMuted"), CALLOUT.textWidth));
+    absolute(block, texts[i]);
+  }
 }
 
 /** Large cover text: the text styles' font family at the line's size, its color bound to a variable. */
@@ -53,6 +151,7 @@ export async function buildCover(kit: Kit, page: PageNode, content: CoverContent
     pinModes: content.pinModes,
   });
   const root = doc.root;
+  record = { root, expected: { width: content.width, height: content.height }, callouts: [] };
 
   // Left: the eyebrow, name, tagline, version and link.
   const title = frame("Title", { gap: roleVar(kit, "space2xl"), width: content.titleWidth });

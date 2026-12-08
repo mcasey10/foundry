@@ -25,6 +25,27 @@ export interface ComponentDoc<Section extends string = string, Pattern extends s
    * Optional; documentation only, never exported to the AI files.
    */
   annotations?: ComponentAnnotations;
+  /**
+   * The Definition card's words (`figma.guidanceColumn: "cards"`): a note per variant value and per property, a line
+   * under the variants, and the parts, behavior and layout as bullet lines. Optional: without it the card lists the
+   * variants and properties from the definitions table, then `details` word for word. Documentation only.
+   */
+  definition?: DocDefinition;
+  /** The In code card's bullet lines (`figma.guidanceColumn: "cards"`). Optional; documentation only. */
+  code?: string[];
+}
+
+/** A component's Definition card (ComponentDoc's `definition`); checked by plugin/core/plan.ts definitionProblems. */
+export interface DocDefinition {
+  /** By variant property, then by value: a note shown after the value. A value without a note is shown alone. */
+  variantNotes?: Record<string, Record<string, string>>;
+  /** By property name (not variant properties): a note shown after the name. A property without one is named alone. */
+  propertyNotes?: Record<string, string>;
+  /** A line under the variants. */
+  variantFoot?: string;
+  parts?: string[];
+  behavior?: string[];
+  layout?: string[];
 }
 
 /**
@@ -42,6 +63,12 @@ export interface ComponentAnnotations {
   example: string;
   /** 3 to 6; `path` is layer names from the example instance's root ("Name#2" is the second of that name; [] the root). */
   markers: { path: string[]; note: string }[];
+  /**
+   * 0 to 6 markers down the example's left side, each at its layer's vertical center, numbered after `markers`; their
+   * notes follow the top markers' in the same list. Optional: without it, the block draws as before. A side marker's
+   * path is never empty (the root is the top markers' to point at).
+   */
+  sideMarkers?: { path: string[]; note: string }[];
   /** 2 to 3; each names a variant property or a property of the component's definition. */
   settings: { property: string; note: string }[];
   /** Two examples by name: what to do, and a deliberate misuse. */

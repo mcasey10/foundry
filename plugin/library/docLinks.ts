@@ -5,8 +5,9 @@
 
 import { isPublished, targetFrameName, targetLabel, type DocTarget } from "../../format/docs";
 import { warn } from "../core/log";
-import { guidanceTarget } from "../core/plan";
+import { guidanceTarget, leafName } from "../core/plan";
 import { setup } from "../core/setup";
+import { componentPageNames } from "../core/helpers";
 
 /** Published components on a page: component sets and standalone components (not variants), without a "_" or "." prefix. */
 export function publishedComponents(page: PageNode): (ComponentNode | ComponentSetNode)[] {
@@ -14,9 +15,20 @@ export function publishedComponents(page: PageNode): (ComponentNode | ComponentS
   return nodes.filter((n) => (n.type === "COMPONENT_SET" || n.parent?.type !== "COMPONENT_SET") && isPublished(n.name));
 }
 
-/** The frame a Guidelines or Patterns target points to, if it exists. */
-function targetFrame(target: DocTarget, pages: Map<string, PageNode>): FrameNode | null {
+/**
+ * The frame a Guidelines or Patterns target points to, if it exists. With `figma.guidance: "sections"` (pre.11), a
+ * target naming a component's guidance (Guidelines › Component usage › <name>) opens that component's section on its
+ * category page instead (the Figma section named after its leaf name).
+ */
+function targetFrame(target: DocTarget, pages: Map<string, PageNode>): SceneNode | null {
   if ("url" in target) return null;
+  if ("component" in target && setup().figma.guidance === "sections") {
+    for (const name of componentPageNames()) {
+      const section = pages.get(name)?.children.find((n) => n.type === "SECTION" && n.name === leafName(target.component));
+      if (section) return section;
+    }
+    return null;
+  }
   const page = pages.get(target.page);
   const name = targetFrameName(target);
   return (page?.findOne((n) => n.type === "FRAME" && n.name === name) as FrameNode | null) ?? null;

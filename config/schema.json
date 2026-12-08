@@ -142,6 +142,23 @@
           "additionalProperties": false,
           "properties": { "web": { "type": "boolean" } }
         },
+        "componentSections": { "description": "Each component's documentation in its own top-level Figma section (named after its leaf name), its set moved in, never recreated; the page frame holds the heading, intro and contents. Needs componentPages.layout \"annotated\". Off without it.", "type": "boolean" },
+        "guidanceColumn": { "description": "The guidance column in four cards (Description, Definition, Usage guidance, In code) in place of the header card. Needs componentPages.layout \"annotated\". Off without it.", "enum": ["cards"] },
+        "annotationLayout": { "description": "r3: numbered notes 448 wide on the left; key settings, accessibility and wording from the example's center line, 32 px from the notes at least. Off without it.", "enum": ["r3"] },
+        "stackSetsWiderThan": { "description": "A set whose variant grid would be wider than this (px) is laid out in one column. Off without it.", "type": "number", "minimum": 1 },
+        "variantLabels": { "description": "Labels for each set's columns and rows, outside the set, in a frame \"Variants/<name>\" that holds them and the set. Needs componentPages.layout \"annotated\". Off without it.", "type": "boolean" },
+        "pageGroups": {
+          "description": "The library pages (figma.pages, all of them, in order) in groups: a page divider before each group after the first, and an empty label page \"❖ <LABEL>\" before a labelled group of two or more pages. Off without it.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["pages"],
+            "additionalProperties": false,
+            "properties": { "label": { "$ref": "#/$defs/text" }, "pages": { "$ref": "#/$defs/names" } }
+          }
+        },
+        "guidance": { "description": "sections: each component's guidance lives in its section; the Guidelines page draws the design system's own sections only, and a link to a component's guidance opens its section. Needs componentSections. Off without it.", "enum": ["sections"] },
         "screen": {
           "type": "object",
           "required": ["width", "height", "columns", "gutter"],
@@ -210,7 +227,8 @@
         "textBodyStrong": { "$ref": "#/$defs/role" },
         "textLink": { "$ref": "#/$defs/role" },
         "textLabel": { "$ref": "#/$defs/role" },
-        "textCaption": { "$ref": "#/$defs/role" }
+        "textCaption": { "$ref": "#/$defs/role" },
+        "card": { "description": "The guidance cards' fill (figma.guidanceColumn \"cards\"); panel without it.", "$ref": "#/$defs/role" }
       }
     },
     "site": {

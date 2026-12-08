@@ -6,7 +6,7 @@ import { Kit, FrameOptions, configureFrame, bindFill, bindStroke, bindRadius, re
 import { created, updated, warn } from "./log";
 import { setup } from "./setup";
 import { roleVar } from "./roles";
-import { variantLayout, type LayoutItem } from "./plan";
+import { stackedColumnProp, variantLayout, type LayoutItem } from "./plan";
 
 type Parent = BaseNode & ChildrenMixin;
 
@@ -206,15 +206,25 @@ const SET_GAP = 16;
  * A variant's height with what hangs below it: absolutely positioned overlays (e.g. the open Select's menu) extend
  * below the variant, so they count, and the next row doesn't overlap. Focus rings are excluded (the gap covers them).
  */
-function extent(n: ComponentNode): number {
+export function extent(n: ComponentNode): number {
   const top = n.absoluteBoundingBox?.y ?? 0;
   const overlays = n.findAll((c) => "layoutPositioning" in c && c.layoutPositioning === "ABSOLUTE" && c.name !== "Focus ring");
   return Math.max(n.height, ...overlays.map((c) => (c.absoluteBoundingBox ? c.absoluteBoundingBox.y + c.absoluteBoundingBox.height - top : 0)));
 }
 
-/** Lays the variants out by the grid rule (plan.ts variantLayout), writing positions and the set's size only where they differ. */
-function layoutVariants(set: ComponentSetNode, comps: ComponentNode[], variants: Props[], columnProp: string) {
+/** The plugin-data key a set's layout column property is kept under (pre.11: variant labels read it). */
+export const COLUMN_PROP_KEY = "columnProp";
+
+/**
+ * Lays the variants out by the grid rule (plan.ts variantLayout), writing positions and the set's size only where they
+ * differ. With `figma.stackSetsWiderThan`, a set whose grid would be wider is laid out in one column
+ * (plan.ts stackedColumnProp). With either that or `figma.variantLabels`, the column property used is kept on the set.
+ */
+function layoutVariants(set: ComponentSetNode, comps: ComponentNode[], variants: Props[], requested: string) {
   const items: LayoutItem[] = comps.map((comp, i) => ({ props: variants[i], width: comp.width, extent: extent(comp) }));
+  const { stackSetsWiderThan, variantLabels } = setup().figma;
+  const columnProp = stackedColumnProp(items, requested, stackSetsWiderThan, SET_PAD, SET_GAP);
+  if ((stackSetsWiderThan !== undefined || variantLabels) && set.getPluginData(COLUMN_PROP_KEY) !== columnProp) set.setPluginData(COLUMN_PROP_KEY, columnProp);
   const layout = variantLayout(items, columnProp, SET_PAD, SET_GAP);
   comps.forEach((comp, i) => {
     const { x, y } = layout.positions[i];

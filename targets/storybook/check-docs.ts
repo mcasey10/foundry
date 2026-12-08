@@ -9,7 +9,9 @@
 // (storybookDocsId); the components are the target's definitions; the icons share one page (storybook.iconDocs).
 // Exits 1 if a page is missing. Then, when an entry of the registry's docFor has `annotations`, their shape without
 // Figma (plugin/core/plan.ts annotationProblems: counts, notes of at most 120 characters, a summary of at most two
-// sentences, settings naming real properties), one more line; a problem exits 1 too.
+// sentences, settings naming real properties, side markers), one more line; a problem exits 1 too. Likewise, when an
+// entry has a `definition` (the Definition card's words), plan.ts definitionProblems: every note names a real variant
+// value or property, no empty line, every value and property shown exactly once.
 //
 // Usage: foundry check:docs   (needs the built Storybook: run the target's Storybook build first)
 
@@ -17,8 +19,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ComponentDef } from "../../format/components";
-import type { ComponentAnnotations } from "../../format/docs";
-import { annotationProblems } from "../../plugin/core/plan";
+import type { ComponentAnnotations, DocDefinition } from "../../format/docs";
+import { annotationProblems, definitionProblems } from "../../plugin/core/plan";
 import { storybookTarget } from "../target.mjs";
 import { commandLine } from "../../config/load.mjs";
 
@@ -34,7 +36,7 @@ const { DOCS_TARGET, STORYBOOK_URL, storybookDocsId, docFor } = (await importFro
   DOCS_TARGET?: string;
   STORYBOOK_URL?: string;
   storybookDocsId: (name: string) => string;
-  docFor?: (name: string) => { annotations?: ComponentAnnotations } | undefined;
+  docFor?: (name: string) => { annotations?: ComponentAnnotations; definition?: DocDefinition } | undefined;
 };
 const own = target.storybook as { docsTarget?: string; docsUrl?: string };
 // Where the links point: the config's docsTarget, else the registry's DOCS_TARGET.
@@ -87,6 +89,10 @@ if (disagree) console.error(`  ✗ ${target.storybook.docs} has DOCS_TARGET "${D
 const withAnnotations = docFor ? Object.keys(COMPONENTS).filter((name) => docFor(name)?.annotations) : [];
 const annotationFaults = withAnnotations.flatMap((name) => annotationProblems(name, docFor!(name)!.annotations!, COMPONENTS[name]));
 for (const problem of annotationFaults) console.error(`  ✗ ${problem}`);
+// Definitions (an entry's optional `definition`): the same, said only when an entry has one.
+const withDefinition = docFor ? Object.keys(COMPONENTS).filter((name) => docFor(name)?.definition) : [];
+const definitionFaults = withDefinition.flatMap((name) => definitionProblems(name, docFor!(name)!.definition, COMPONENTS[name]));
+for (const problem of definitionFaults) console.error(`  ✗ ${problem}`);
 console.log(
   `${names.length - missing.length} of ${names.length} documentation targets have a Storybook Docs page — ${missing.length} missing. ` +
     `Links point to ${docsTarget === "storybook" ? storybookUrl : `the Figma file (${targetFrom} is "figma")`}.`
@@ -94,4 +100,7 @@ console.log(
 if (withAnnotations.length) {
   console.log(`${withAnnotations.length} component(s) with annotations (${withAnnotations.join(", ")}): counts, notes, summary and settings checked — ${annotationFaults.length} problem(s).`);
 }
-process.exit(missing.length || disagree || annotationFaults.length ? 1 : 0);
+if (withDefinition.length) {
+  console.log(`${withDefinition.length} component(s) with a definition (${withDefinition.join(", ")}): notes, lines and coverage checked — ${definitionFaults.length} problem(s).`);
+}
+process.exit(missing.length || disagree || annotationFaults.length || definitionFaults.length ? 1 : 0);

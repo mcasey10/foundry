@@ -1,6 +1,6 @@
 // Tinplate's words on its Figma documentation pages: the Read me, Foundations, and its component pages (Actions and
-// Status, a page per category, with header cards, examples rows and an annotation block; and the Test page). Its plugin
-// passes them to Foundry's page builders.
+// Status, a page per category, each component in its own section with its guidance cards, examples row and annotation
+// block; and the Test page). Its plugin passes them to Foundry's page builders.
 
 import type { FigmaContent } from "../../../format/figma";
 
@@ -73,6 +73,25 @@ const content = {
     examples: { caption: "Examples" },
     annotations: { title: "Annotations", settings: "Key settings", accessibility: "Accessibility", wording: "Wording", do: "Do", dont: "Don't" },
     test: { description: "For checks: every variant in each theme. Holds instances only, no components." },
+    contents: { heading: "{category} — Contents" },
+    cards: {
+      description: "Description",
+      definition: "Definition",
+      usage: "Usage guidance",
+      code: "In code",
+      category: "Category",
+      status: "Status",
+      builtFrom: "Built from",
+      properties: "Properties",
+      parts: "Parts",
+      behavior: "Behavior",
+      layout: "Layout",
+      use: "Use when",
+      dont: "Don't use when",
+      related: "Related",
+      storybook: "Storybook",
+      none: "none",
+    },
   },
 } satisfies FigmaContent;
 

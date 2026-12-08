@@ -106,6 +106,8 @@ export interface Roles {
   textLink?: string;
   textLabel?: string;
   textCaption?: string;
+  /** The guidance cards' fill (`figma.guidanceColumn: "cards"`); `panel` without it. */
+  card?: string;
 }
 
 export interface FoundryConfig {
@@ -153,6 +155,21 @@ export interface FoundryConfig {
     testPage?: string;
     /** With web: every published variable's Web code syntax is its CSS custom property (plugin/core/codeSyntax.ts). */
     codeSyntax?: { web: boolean };
+    // pre.11's opt-in layouts (plugin/core/plan.ts pre11ConfigProblems), each off without its key:
+    /** Each component's documentation in its own top-level Figma section; the page frame holds the heading, intro and contents. */
+    componentSections?: boolean;
+    /** The guidance column in four cards: Description, Definition, Usage guidance, In code. */
+    guidanceColumn?: "cards";
+    /** The annotation block's notes beside numbered circles, its right column at the example's center line. */
+    annotationLayout?: "r3";
+    /** A set whose variant grid would be wider than this (px) is laid out in one column. */
+    stackSetsWiderThan?: number;
+    /** Labels for each set's columns and rows, outside the set, in a "Variants/<name>" frame. */
+    variantLabels?: boolean;
+    /** The library pages in groups: a divider before each group after the first, a label page before a labelled group. */
+    pageGroups?: { label?: string; pages: string[] }[];
+    /** Each component's guidance in its section; the Guidelines page keeps the design system's own sections only. */
+    guidance?: "sections";
     screen?: { width: number; height: number; columns: number; gutter: string };
     examples?: { id: string; page: string; command: string }[];
   };

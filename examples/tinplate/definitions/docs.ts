@@ -10,6 +10,7 @@ interface Annotations {
   summary: string;
   example: string;
   markers: { path: string[]; note: string }[];
+  sideMarkers?: { path: string[]; note: string }[];
   settings: { property: string; note: string }[];
   pair: { do: { example: string; note: string }; dont: { example: string; note: string } };
   accessibility: string[];
@@ -23,6 +24,17 @@ interface Doc {
   dont: string;
   related: Target[];
   annotations?: Annotations;
+  /** The Definition card's words (Foundry's DocDefinition, by shape). Badge has none: its card falls back to `details`. */
+  definition?: {
+    variantNotes?: Record<string, Record<string, string>>;
+    propertyNotes?: Record<string, string>;
+    variantFoot?: string;
+    parts?: string[];
+    behavior?: string[];
+    layout?: string[];
+  };
+  /** The In code card's lines. */
+  code?: string[];
 }
 
 export const COMPONENT_DOCS: Record<string, Doc> = {
@@ -41,6 +53,7 @@ export const COMPONENT_DOCS: Record<string, Doc> = {
         { path: ["Label"], note: "Lead with a verb, so people know what happens before they press." },
         { path: ["Focus ring"], note: "Drawn outside the button, so showing focus never moves the layout." },
       ],
+      sideMarkers: [{ path: ["Label"], note: "The label sets the button's height with its padding, so buttons in a row line up." }],
       settings: [
         { property: "Kind", note: "Primary once per view, for the action that moves the task on; secondary for the rest." },
         { property: "State", note: "Hover, pressed and focus come from the code; set disabled only when the action can't run." },
@@ -52,6 +65,15 @@ export const COMPONENT_DOCS: Record<string, Doc> = {
       accessibility: ["Focus is always visible, and never shown by color alone: the ring is a second outline."],
       wording: ["A verb first, in sentence case: Save, Send, Delete draft."],
     },
+    definition: {
+      variantNotes: {
+        Kind: { primary: "the one action that moves the task on", secondary: "every other action" },
+        State: { disabled: "only when the action can't run" },
+      },
+      parts: ["A label", "A focus ring, outside the button"],
+      behavior: ["Hover, pressed and focus come from the code"],
+    },
+    code: ["Import Button from tinplate-react", "Pass kind; leave hover and focus to the browser"],
   },
   Badge: {
     description: "Marks an item as good or bad.",

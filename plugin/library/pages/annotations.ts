@@ -9,13 +9,22 @@
 // lists' width (plan.ts notesWidth, annotationWidths). Markers sit in their own frame beside the copy, never inside an instance, so they write no
 // overrides; nothing is written to Dev Mode annotations. A marker whose path doesn't reach a layer is left out here and
 // reported by the library checks (checks.ts), which walk the same paths on the examples row.
+//
+// pre.11, opt-in:
+//   • `sideMarkers` in the entry's annotations (F5): markers down the copy's left side in a 40 px strip beside it, each
+//     at its layer's vertical center (markerEdges, vertical), numbered after the top markers; their notes follow.
+//   • `figma.annotationLayout: "r3"` (F4): the notes beside numbered circles, 448 wide, on the left ("Body" › "Notes");
+//     key settings, accessibility and wording in the right column ("Body" › "Right"), which starts at the example's
+//     center line, never closer than 32 to the notes, 448 to 720 wide (plan.ts annotationColumns); do and don't stacked
+//     under a wide example, side by side for a tall one. No center line is drawn.
 
 import type { ComponentsContent } from "../../../format/figma";
 import type { ComponentAnnotations } from "../../../format/docs";
 import { Kit, frame, text, solid, pluginKey } from "../../core/helpers";
-import { ensureFrame } from "../../core/ensure";
+import { ensureFrame, type FrameMove } from "../../core/ensure";
 import { created } from "../../core/log";
-import { annotationWidths, markerEdges, walkPath } from "../../core/plan";
+import { setup } from "../../core/setup";
+import { RIGHT_COLUMN, SIDE_STRIP, annotationColumns, annotationWidths, markerEdges, markerNumbers, pairStacked, walkPath } from "../../core/plan";
 import { roleVar, roleStyle } from "../../core/roles";
 
 /** The marker circles' size, and the height of the strip they sit in (circle, then a line that stops 4 above the copy). */
@@ -75,8 +84,66 @@ async function list(kit: Kit, parent: FrameNode, name: string, title: string | u
   }
 }
 
-/** The markers over a copy of the example: a circle with its number on a line, at each layer's center. */
-async function markers(kit: Kit, parent: FrameNode, copy: InstanceNode, a: ComponentAnnotations) {
+/** A numbered circle in the accent role. */
+async function circle(kit: Kit, n: number): Promise<FrameNode> {
+  const dot = frame(`Marker ${n}`, {
+    direction: "HORIZONTAL",
+    align: "CENTER",
+    justify: "CENTER",
+    width: MARKER,
+    height: MARKER,
+    radius: roleVar(kit, "radiusPill"),
+    fill: roleVar(kit, "accent"),
+  });
+  dot.appendChild(await text(kit, String(n), roleStyle("textCaption"), roleVar(kit, "onAccent")));
+  return dot;
+}
+
+/** The center of each marker's layer in the copy, along x or y from the copy's edge (null where the path finds nothing). */
+function centersOf(copy: InstanceNode, list: { path: string[] }[], axis: "x" | "y"): (number | null)[] {
+  const box = copy.absoluteBoundingBox;
+  const origin = box ? box[axis] : 0;
+  return list.map((m) => {
+    const walk = walkPath(copy as unknown as Parameters<typeof walkPath>[0], m.path);
+    if (!walk.ok) return null;
+    const b = (walk.node as unknown as SceneNode).absoluteBoundingBox;
+    return b ? (axis === "x" ? b.x + b.width / 2 : b.y + b.height / 2) - origin : null;
+  });
+}
+
+/** The side markers' strip (F5): SIDE_STRIP wide, as tall as the copy; circles at the layers' vertical centers, lines to 4 px short of the copy. */
+async function sideMarkers(kit: Kit, parent: FrameNode, copy: InstanceNode, a: ComponentAnnotations) {
+  const list = a.sideMarkers ?? [];
+  const numbers = markerNumbers(a).side;
+  const centers = centersOf(copy, list, "y");
+  const placed = list.map((_, i) => i).filter((i) => centers[i] !== null);
+  const { edges } = markerEdges(placed.map((i) => centers[i]!), copy.height, MARKER);
+  const strip = figma.createFrame();
+  strip.name = "Side markers";
+  strip.setPluginData(pluginKey(), "generated");
+  strip.fills = [];
+  strip.clipsContent = false;
+  strip.resize(SIDE_STRIP, Math.max(copy.height, 1));
+  parent.appendChild(strip);
+  for (const [k, i] of placed.entries()) {
+    const y = edges[k];
+    const stem = figma.createRectangle();
+    stem.name = `Line ${numbers[i]}`;
+    stem.setPluginData(pluginKey(), "generated");
+    stem.resize(SIDE_STRIP - 4 - MARKER, 1);
+    stem.x = MARKER;
+    stem.y = y + MARKER / 2 - 0.5;
+    stem.fills = [solid(roleVar(kit, "accent"))];
+    strip.appendChild(stem);
+    const dot = await circle(kit, numbers[i]);
+    strip.appendChild(dot);
+    dot.x = 0;
+    dot.y = y;
+  }
+}
+
+/** The markers over a copy of the example: a circle with its number on a line, at each layer's center. `offset` moves them right (past a side strip). */
+async function markers(kit: Kit, parent: FrameNode, copy: InstanceNode, a: ComponentAnnotations, offset = 0) {
   const box = copy.absoluteBoundingBox;
   const left = box ? box.x : 0;
   const found = a.markers.map((m, i) => ({ i, walk: walkPath(copy as unknown as Parameters<typeof walkPath>[0], m.path) }));
@@ -92,10 +159,10 @@ async function markers(kit: Kit, parent: FrameNode, copy: InstanceNode, a: Compo
   strip.setPluginData(pluginKey(), "generated");
   strip.fills = [];
   strip.clipsContent = false;
-  strip.resize(Math.max(width, 1), STRIP);
+  strip.resize(Math.max(width + offset, 1), STRIP);
   parent.appendChild(strip);
   for (const [k, p] of placed.entries()) {
-    const x = edges[k];
+    const x = edges[k] + offset;
     const stem = figma.createRectangle();
     stem.name = `Line ${p.i + 1}`;
     stem.setPluginData(pluginKey(), "generated");
@@ -121,7 +188,7 @@ async function markers(kit: Kit, parent: FrameNode, copy: InstanceNode, a: Compo
 }
 
 /** A "Do" or "Don't" side: the glyph and the word, a copy of the example, the note (`width` wide). */
-async function side(kit: Kit, pair: FrameNode, kind: "do" | "dont", word: string, example: InstanceNode | undefined, note: string, width: number) {
+async function sideOf(kit: Kit, pair: FrameNode, kind: "do" | "dont", word: string, example: InstanceNode | undefined, note: string, width: number) {
   const col = frame(kind === "do" ? "Do" : "Don't", {
     gap: roleVar(kit, "spaceMd"),
     padding: roleVar(kit, "spaceLg"),
@@ -150,48 +217,83 @@ export async function drawAnnotations(
   index: number,
   name: string,
   a: ComponentAnnotations,
-  row: FrameNode | undefined
+  row: FrameNode | undefined,
+  move?: FrameMove
 ): Promise<FrameNode> {
   const words = content.annotations;
   if (!words) throw new Error("The Components page's words have no annotations (components.annotations): the annotated layout draws with them");
   const frameName = `Annotations/${name}`;
-  const isNew = !section.children.some((c) => c.type === "FRAME" && c.name === frameName);
+  const isNew = !section.children.some((c) => c.type === "FRAME" && c.name === frameName) && !move?.previousParents?.some((p) => p?.children.some((c) => c.type === "FRAME" && c.name === frameName));
   const block = ensureFrame(section, frameName, {
     gap: roleVar(kit, "spaceLg"),
     padding: roleVar(kit, "space2xl"),
     fill: roleVar(kit, "panel"),
     stroke: roleVar(kit, "border"),
     radius: roleVar(kit, "radiusMd"),
-  }, index);
+  }, index, move);
   if (isNew) created(`Annotations ${name}`);
   for (const c of [...block.children]) c.remove();
   await heading(kit, block, words.title);
+  const r3 = setup().figma.annotationLayout === "r3";
+  const side = a.sideMarkers?.length ? SIDE_STRIP : 0;
 
   const holder = frame("Example", {});
   block.appendChild(holder);
   const example = exampleIn(row, a.example);
+  let copy: InstanceNode | undefined;
   if (example) {
-    const copy = copyOf(example);
-    holder.appendChild(copy);
+    copy = copyOf(example);
+    if (side) {
+      // The side strip sits beside the copy, never inside it; both in a row.
+      const beside = frame("Beside", { direction: "HORIZONTAL" });
+      holder.appendChild(beside);
+      beside.appendChild(copy);
+      await sideMarkers(kit, beside, copy, a);
+      beside.insertChild(0, beside.findChild((n) => n.name === "Side markers")!);
+    } else holder.appendChild(copy);
     // The strip is drawn once the copy is laid out (its layers' positions are read from it), then put above it.
-    await markers(kit, holder, copy, a);
+    await markers(kit, holder, copy, a, side);
     holder.insertChild(0, holder.findChild((n) => n.name === "Markers")!);
   }
   const doExample = exampleIn(row, a.pair.do.example);
   const dontExample = exampleIn(row, a.pair.dont.example);
+  const all = [...a.markers, ...(a.sideMarkers ?? [])];
   // The notes' lines are made first: the lists' width follows the size they're drawn at.
   const notes: TextNode[] = [];
-  for (const [i, m] of a.markers.entries()) notes.push(await bodyText(kit, `${i + 1}  ${m.note}`));
+  for (const [i, m] of all.entries()) notes.push(await bodyText(kit, r3 ? m.note : `${i + 1}  ${m.note}`));
   // Without markers (check:docs refuses that), the title's size stands in.
   const sample = notes[0] ?? (block.children[0] as TextNode);
   const widths = annotationWidths({ fontSize: sizeOf(sample), do: doExample?.width, dont: dontExample?.width });
-  await list(kit, block, "Notes", undefined, notes, widths.notes);
-  await list(kit, block, "Settings", words.settings, a.settings.map((s) => `${s.property} — ${s.note}`), widths.notes);
-  await list(kit, block, "Accessibility", words.accessibility, a.accessibility, widths.notes);
-  await list(kit, block, "Wording", words.wording, a.wording, widths.notes);
-  const pair = frame("Pair", { direction: "HORIZONTAL", gap: roleVar(kit, "spaceXl") });
+  const settings = a.settings.map((s) => `${s.property} — ${s.note}`);
+  if (r3) {
+    const cols = annotationColumns({ left: side, width: copy?.width ?? 0 });
+    const body = frame("Body", { direction: "HORIZONTAL", gap: cols.gap });
+    block.appendChild(body);
+    const notesCol = frame("Notes", { gap: roleVar(kit, "spaceXs"), width: cols.notesEnd });
+    body.appendChild(notesCol);
+    for (const [i, t] of notes.entries()) {
+      const line = frame(`Note ${i + 1}`, { direction: "HORIZONTAL", gap: RIGHT_COLUMN.circleGap, width: cols.notesEnd });
+      notesCol.appendChild(line);
+      line.appendChild(await circle(kit, i + 1));
+      line.appendChild(t);
+      t.layoutSizingHorizontal = "FILL";
+    }
+    const right = frame("Right", { gap: roleVar(kit, "spaceLg"), width: cols.width });
+    body.appendChild(right);
+    for (const [layer, title, lines] of [["Settings", words.settings, settings], ["Accessibility", words.accessibility, a.accessibility], ["Wording", words.wording, a.wording]] as const) {
+      await list(kit, right, layer, title, [...lines], cols.width);
+      (right.children[right.children.length - 1] as FrameNode).layoutSizingHorizontal = "FILL";
+    }
+  } else {
+    await list(kit, block, "Notes", undefined, notes, widths.notes);
+    await list(kit, block, "Settings", words.settings, settings, widths.notes);
+    await list(kit, block, "Accessibility", words.accessibility, a.accessibility, widths.notes);
+    await list(kit, block, "Wording", words.wording, a.wording, widths.notes);
+  }
+  const stacked = r3 && !!copy && pairStacked(copy);
+  const pair = frame("Pair", { direction: stacked ? "VERTICAL" : "HORIZONTAL", gap: roleVar(kit, "spaceXl") });
   block.appendChild(pair);
-  await side(kit, pair, "do", words.do, doExample, a.pair.do.note, widths.do);
-  await side(kit, pair, "dont", words.dont, dontExample, a.pair.dont.note, widths.dont);
+  await sideOf(kit, pair, "do", words.do, doExample, a.pair.do.note, widths.do);
+  await sideOf(kit, pair, "dont", words.dont, dontExample, a.pair.dont.note, widths.dont);
   return block;
 }

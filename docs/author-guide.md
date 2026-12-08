@@ -187,6 +187,7 @@ its Dark is on `[data-mode="dark"]` and under `(prefers-color-scheme: dark)`.
 | `componentPages` | Optional, instead of `componentsPage` (the two are exclusive): a page per category. `pages` (the component pages, in order), `previous` (pages that held components before, emptied and then deleted), `categories` (a page for each component whose name has no folder) and `layout: "annotated"` (a header card, an examples row and an annotation block per component). See [Opt-in parts of the plugin](#opt-in-parts-of-the-plugin) |
 | `testPage` | Optional: a page for checks, the last library page, never redrawn, holding instances only |
 | `codeSyntax` | Optional: `{ "web": true }` gives every published variable its CSS custom property as its Web code syntax, and a library check confirms it |
+| `componentSections`, `guidanceColumn`, `annotationLayout`, `stackSetsWiderThan`, `variantLabels`, `pageGroups`, `guidance` | Optional layouts for the annotated component pages and the page list, each off without its key. See [Opt-in layouts (pre.11)](#opt-in-layouts-pre11) |
 | `screen` | A screen layout for templates and examples: `width`, `height`, `columns`, and the `gutter` token |
 | `examples` | Example pages, each `{ id, page, command }`, built by their own menu command |
 
@@ -1000,6 +1001,35 @@ parts draw in your `FigmaContent`; for the annotated layout, fill each examples 
 `annotations` to the entries you want annotated (`check:docs`); for Web code syntax, pass `css` to `runPlugin`. Then
 build in a duplicate file first: the first build moves components and draws the new frames, and the rebuild must
 create nothing.
+
+### Opt-in layouts (pre.11)
+
+Seven more `figma` keys, a role, and three exports for the cover, each off without its key: with all of them off, the
+plugin draws exactly what it drew before (the same operations on the document). Every number they write comes from a
+pure function in [`plugin/core/plan.ts`](../plugin/core/plan.ts), tested by `test:plugin`, and each has a library check
+(`plugin/library/pre11Checks.ts`) whose pure core is tested with the cases that must fail. `check:plugin` checks the
+keys together (`pre11ConfigProblems`): sections, cards, the r3 block and variant labels need
+`componentPages.layout: "annotated"`; guidance in sections needs the sections; page groups list `figma.pages` exactly.
+Tinplate turns on every one it can show (it has no cover and no Guidelines page).
+
+| Key | What it draws | Library check |
+|---|---|---|
+| `componentSections: true` | Each component's documentation in its own top-level Figma section, named after its leaf name ("Fund row"), 40 px at the sides and bottom and 72 at the top around its row, 160 px apart under the page frame (`sectionPlaces`); the section is filled with the `surface` role and pinned to `pinModes`. The row: the title, then the guidance column and the right column (the set, the examples row, the annotation block), 64 px apart. `scaffold.section()` returns the right column; the header card or cards go in the guidance column. The set, and pre.10's examples row and annotation block, are moved in, never recreated (Figma won't hold a section in a frame, and a section appended to one stays on the page without a word). The page frame holds "<Category> — Contents" (`components.contents.heading`, with `{category}`), the page's intro at 720 px, and one line per component: its name (200 px), linked to its section, and its one-line description (520 px) | Each documented component in exactly one section of its leaf name, at the page's top level, its id the one it had before the build; sections don't overlap; every contents line a NODE link to its section |
+| `guidanceColumn: "cards"` | Four cards in place of the header card, each only when it has something: Description (the summary, category, status, built from), Definition (the variants with a note per value, a foot line, the properties, then parts, behavior and layout as bullet lines), Usage guidance (use when, don't use when, related) and In code (its bullet lines, then the Storybook link when the documentation links point there). Their words: `components.cards`; their fill: the `card` role, else `panel`. The registry's optional `definition` and `code` (format/docs.ts `DocDefinition`) fill them; without `definition` the card lists the variants and properties from the definitions, then `details` word for word (`guidanceCards`). `check:docs` checks each `definition` (`definitionProblems`: every note names a real value or property, no empty line, each value and property shown once) | The cards are this build's, from the registry: each text, its bullet lines (Figma resets them when the characters change, so they're written after the characters on every build) and its width |
+| `annotationLayout: "r3"` | The annotation block's notes beside numbered circles, 448 px wide, on the left; key settings, accessibility and wording in a right column that starts at the example's center line, never closer than 32 px to the notes, 448 to 720 px wide (`annotationColumns`); do and don't stacked under a wide example, side by side for a tall one. No center line is drawn | The right column starts where `annotationColumns` says, within 1 px |
+| The registry's `sideMarkers` (in `annotations`, 0 to 6) | Markers down the example's left side in a 40 px strip beside the copy, each at its layer's vertical center (`markerEdges`), numbered after the top markers; their notes follow. `check:docs` checks them with the markers | Each side marker's path walks to its layer, as the top markers' do |
+| `stackSetsWiderThan: <px>` | A set whose variant grid would be wider is laid out in one column (`stackedColumnProp`) | Every set's variants don't overlap and sit inside its 16 px padding (`setLayoutProblems`) |
+| `variantLabels: true` | Each component in a frame "Variants/<name>" (no auto layout) with a "Labels" frame redrawn on every build: the column property's name and a label above each column, 24 px over the set; the row properties' names in the corner and a label left of each row, 12 px from the set, level with the row's top line; a row of several properties reads "Axis=value, Axis=value"; a single variant gets none (`variantLabels`). The set is moved in, never recreated | Each component in its Variants frame; its labels are the definitions', each inside its column's or row's span, none over the set |
+| `pageGroups: [{ label?, pages }]` | The library pages in groups: a page divider before each group after the first, and an empty label page "❖ <LABEL>" before a labelled group of two or more pages (`pageOrder`). Dividers are matched by position: one found further on is moved up, else one is made | The page list starts with the planned order; every label page is empty |
+| `guidance: "sections"` | Each component's guidance lives in its section: the Guidelines page draws your own sections only (its hook), no "Component usage", and a documentation link to a component's guidance (`{ page: "Guidelines", component }`) opens its section | Every documented component's guidance column is in its own section; a link into the file opens that section |
+
+**The cover** (`plugin/library/pages/cover.ts`), for your `montage` hook: `placeScaled(root, instance, { right, vpad,
+height? })` scales a fresh instance to the cover's height less `vpad` above and below with `rescale` (so it stays
+linked; `rescale` multiplies, so an instance already scaled is refused) and puts it `right` from the right edge
+(`scaledPlacement`); `callouts(kit, root, instance, parts)` gives each `{ layer, label, line? }` a numbered 32 px circle
+at the layer's vertical center, a 40 px line to the card and a right-aligned label (and a muted line) 440 px wide on
+the left (`calloutPlaces`; a callout that would reach the title block is a library-check failure). The cover's library
+check confirms its size, that the instance is linked, and that every callout found its layer.
 
 ### Reading a build's console
 

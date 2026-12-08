@@ -18,6 +18,15 @@
 //     ("Examples/<name>", which the design system fills with named instances), and, when its entry has annotations, an
 //     annotation block (annotations.ts).
 //   • `figma.testPage`: a page for checks; `test(name)` gives the frame "Test/<name>" on it, updated in place.
+//
+// pre.11's opt-in layouts, each off without its key (with all of them off, the pages are drawn exactly as before):
+//   • `figma.componentSections` (F1, F2; sections.ts): `section()` gives a Figma section per component on its page and
+//     returns its right column (the set, examples row and annotation block go there; the header card or cards go in its
+//     guidance column). The page frame holds "<Category> — Contents" (content.components.contents.heading), the page's
+//     intro and the contents. pre.10's section frames hand over their examples rows and annotation blocks (moved) and are
+//     emptied of the scaffold's own frames.
+//   • `figma.guidanceColumn: "cards"` (F3; cards.ts): four cards in place of the header card.
+//   • `figma.variantLabels` (F7; sections.ts): each set in a "Variants/<name>" frame with its labels.
 
 import type { ComponentsContent } from "../../../format/figma";
 import { targetLabel } from "../../../format/docs";
@@ -26,9 +35,14 @@ import { ensureFrame, ensureText, prune, type FrameMove } from "../../core/ensur
 import { created, updated, warn } from "../../core/log";
 import { roleVar, roleStyle } from "../../core/roles";
 import { setup } from "../../core/setup";
-import { categoryOf, guidanceTarget, headerCard } from "../../core/plan";
+import { categoryOf, contentsHeading, guidanceTarget, headerCard, type GuidanceCard } from "../../core/plan";
 import { noteProblem } from "../../core/problems";
 import { drawAnnotations } from "./annotations";
+import { drawCards } from "./cards";
+import { ensureComponentSection, finishSectionsPage, partsOf, variantsFrame, type PageSection } from "./sections";
+
+/** The cards drawn in this build, by component (the cards check compares them with what's on the page). */
+export const drawnCardsByComponent = new Map<string, GuidanceCard[]>();
 
 /** What the design system's hooks draw the component pages with. */
 export interface ComponentsScaffold {
@@ -154,7 +168,7 @@ function componentNamed(section: FrameNode, name: string): ComponentNode | Compo
  * another instance (slot content included), by their set's name; itself, icons and unpublished ones left out. Read from
  * the build, so it never drifts from the component.
  */
-async function builtFrom(comp: ComponentNode | ComponentSetNode): Promise<string[]> {
+export async function builtFrom(comp: ComponentNode | ComponentSetNode): Promise<string[]> {
   const { icons } = setup();
   const names: string[] = [];
   const insideInstance = (n: BaseNode) => {
@@ -214,8 +228,16 @@ async function headerNote(kit: Kit, content: ComponentsContent, section: FrameNo
   return card;
 }
 
+/** The cards of the component `name` (F3): in the guidance column `column`, drawn from the registry. */
+async function cardsNote(kit: Kit, content: ComponentsContent, column: FrameNode, name: string): Promise<FrameNode> {
+  const comp = componentNamed(column, name);
+  const cards = await drawCards(kit, content, column, name, comp, comp ? await builtFrom(comp) : []);
+  drawnCardsByComponent.set(name, cards);
+  return column;
+}
+
 /** The examples row: "Examples/<name>" in the page's modes, its caption, and the frame its instances go in. */
-async function examplesRow(kit: Kit, content: ComponentsContent, section: FrameNode, index: number, name: string, stacked: boolean): Promise<FrameNode> {
+async function examplesRow(kit: Kit, content: ComponentsContent, section: FrameNode, index: number, name: string, stacked: boolean, move?: FrameMove): Promise<FrameNode> {
   const words = content.examples;
   if (!words) throw new Error("The Components page's words have no examples caption (components.examples): the annotated layout draws with it");
   const row = ensureFrame(section, `Examples/${name}`, {
@@ -224,7 +246,7 @@ async function examplesRow(kit: Kit, content: ComponentsContent, section: FrameN
     fill: roleVar(kit, "surface"),
     stroke: roleVar(kit, "border"),
     radius: roleVar(kit, "radiusMd"),
-  }, index);
+  }, index, move);
   pinModes(kit, row);
   const caption = await ensureText(kit, row, "Caption", words.caption, roleStyle("textLabel"), roleVar(kit, "textMuted"), 0);
   const instances = ensureFrame(
@@ -237,8 +259,11 @@ async function examplesRow(kit: Kit, content: ComponentsContent, section: FrameN
   return instances;
 }
 
-/** A page frame with its header: the page's title and description. Updated in place. */
-async function pageFrame(kit: Kit, page: PageNode, frameName: string, title: string, description: string): Promise<FrameNode> {
+/**
+ * A page frame with its header: the page's title and description. Updated in place. With `introWidth` (component
+ * sections), the header is that wide and the description wraps in it.
+ */
+async function pageFrame(kit: Kit, page: PageNode, frameName: string, title: string, description: string, introWidth?: number): Promise<FrameNode> {
   let root = page.children.find((n) => n.name === frameName && n.type === "FRAME") as FrameNode | undefined;
   if (!root) {
     root = figma.createFrame();
@@ -253,9 +278,10 @@ async function pageFrame(kit: Kit, page: PageNode, frameName: string, title: str
   });
   root.setPluginData(pluginKey(), "generated");
   pinModes(kit, root);
-  const header = ensureFrame(root, "Header", { gap: roleVar(kit, "spaceMd") }, 0);
+  const header = ensureFrame(root, "Header", introWidth === undefined ? { gap: roleVar(kit, "spaceMd") } : { gap: roleVar(kit, "spaceMd"), width: introWidth }, 0);
   await ensureText(kit, header, "Title", title, roleStyle("textDisplay"), roleVar(kit, "text"), 0);
-  await ensureText(kit, header, "Description", description, roleStyle("textBody"), roleVar(kit, "textMuted"), 1);
+  const intro = await ensureText(kit, header, "Description", description, roleStyle("textBody"), roleVar(kit, "textMuted"), 1);
+  if (introWidth !== undefined) wrap(intro);
   return root;
 }
 
@@ -301,6 +327,28 @@ async function retirePrevious(pages: PageNode[], fallback: PageNode) {
   }
 }
 
+/** The page frame's intro width with component sections. */
+const INTRO_WIDTH = 720;
+
+/** Variant labels without component sections: each published component in a section frame goes into its Variants frame, where it was. */
+async function labelSectionFrames(kit: Kit, root: FrameNode) {
+  for (const section of root.children) {
+    if (section.type !== "FRAME" || !section.name.startsWith("Section/")) continue;
+    for (const child of [...section.children]) {
+      const index = section.children.indexOf(child);
+      const comp =
+        child.type === "COMPONENT_SET" || child.type === "COMPONENT"
+          ? child
+          : child.type === "FRAME" && child.name.startsWith("Variants/")
+            ? (child.children.find((c) => c.type === "COMPONENT_SET" || c.type === "COMPONENT") as ComponentNode | ComponentSetNode | undefined)
+            : undefined;
+      if (!comp) continue;
+      const f = await variantsFrame(kit, section, comp);
+      if (section.children.indexOf(f) !== index) section.insertChild(index, f);
+    }
+  }
+}
+
 /**
  * Builds the component pages in place: with one Components page, its frame is `content.title`; with component pages
  * (`figma.componentPages`), one frame per page, named and titled as the page. Then the design system's sections and
@@ -316,12 +364,17 @@ export async function buildComponentsPage<T>(
   const { figma: config, docs } = setup();
   const multi = !!config.componentPages;
   const annotated = config.componentPages?.layout === "annotated";
+  const sectionsOn = multi && !!config.componentSections;
+  const cardsOn = config.guidanceColumn === "cards";
+  if (sectionsOn && !content.contents) throw new Error("The Components page's words have no contents heading (components.contents): figma.componentSections draws with it");
+  drawnCardsByComponent.clear();
   const roots = new Map<string, FrameNode>();
   if (multi) {
     for (const name of componentPageNames()) {
       const p = pageNamed(name);
       if (!p) throw new Error(`The component page "${name}" doesn't exist (figma.componentPages.pages must be library pages)`);
-      roots.set(name, await pageFrame(kit, p, name, name, content.pages?.[name] ?? content.description));
+      const intro = content.pages?.[name] ?? content.description;
+      roots.set(name, sectionsOn ? await pageFrame(kit, p, name, contentsHeading(content.contents!.heading, name), intro, INTRO_WIDTH) : await pageFrame(kit, p, name, name, intro));
     }
   } else {
     roots.set(page.name, await pageFrame(kit, page, content.title, content.title, content.description));
@@ -330,28 +383,69 @@ export async function buildComponentsPage<T>(
   let testRoot: FrameNode | undefined;
   let testIndex = 1;
   const first = [...roots.values()][0];
+  // With component sections: each page's sections in the order they were made, and the right column → its section.
+  const pageSections = new Map<string, PageSection[]>();
+  const sectionOf = new Map<string, PageSection>();
+  /** Notes which component a section documents (the first name the design system hands for it). */
+  const noteComponent = (right: FrameNode, name: string) => {
+    const s = sectionOf.get(right.id);
+    if (s && s.component === undefined) s.component = name;
+  };
+  /** Where pre.10's frames for a section may be found (its section frame on the page frame), to move them in. */
+  const moveFrom = (right: FrameNode): FrameMove | undefined => {
+    const old = sectionOf.get(right.id)?.old;
+    return old ? { previousParents: [old] } : undefined;
+  };
+  /** The header card or cards: in the section's guidance column with sections; else in the section frame. */
+  const header = async (section: FrameNode, index: number, name: string): Promise<FrameNode> => {
+    const parts = sectionsOn ? partsOf(section) : undefined;
+    if (parts) {
+      noteComponent(section, name);
+      if (cardsOn) return cardsNote(kit, content, parts.guidance, name);
+      const card = await headerNote(kit, content, parts.guidance, 0, name);
+      prune(parts.guidance, [card]);
+      return card;
+    }
+    if (!cardsOn) return headerNote(kit, content, section, index, name);
+    section.children.find((c) => c.type === "FRAME" && c.name === `Header/${name}`)?.remove();
+    return cardsNote(kit, content, ensureFrame(section, `Guidance/${name}`, { gap: roleVar(kit, "spaceLg") }, index), name);
+  };
 
   const scaffold: ComponentsScaffold = {
     root: first,
     roots,
-    section: (index, title, on) => {
+    section: async (index, title, on) => {
       const name = on ?? (roots.has(title) ? title : [...roots.keys()][0]);
       const root = roots.get(name);
       if (!root) throw new Error(`The section "${title}" is for the page "${name}", which isn't a component page`);
-      return ensureSection(kit, content, root, index, title);
+      if (!sectionsOn) return ensureSection(kit, content, root, index, title);
+      const parts = await ensureComponentSection(kit, pageOf(root)!, title);
+      const list = pageSections.get(name) ?? [];
+      pageSections.set(name, list);
+      let s = list.find((x) => x.title === title);
+      if (!s) {
+        s = { title, old: root.children.find((c): c is FrameNode => c.type === "FRAME" && c.name === `Section/${title}`) };
+        list.push(s);
+      }
+      sectionOf.set(parts.right.id, s);
+      return parts.right;
     },
-    usage: (section, index, name) => (annotated ? headerNote(kit, content, section, index, name) : usageNote(kit, content, section, index, name)),
-    header: (section, index, name) => headerNote(kit, content, section, index, name),
-    examples: (section, index, name, options) => examplesRow(kit, content, section, index, name, !!options?.stacked),
+    usage: (section, index, name) => (annotated ? header(section, index, name) : usageNote(kit, content, section, index, name)),
+    header,
+    examples: (section, index, name, options) => {
+      noteComponent(section, name);
+      return examplesRow(kit, content, section, index, name, !!options?.stacked, moveFrom(section));
+    },
     annotations: async (section, index, name) => {
+      noteComponent(section, name);
       const a = docs.docFor(name)?.annotations;
-      const existing = section.children.find((c) => c.type === "FRAME" && c.name === `Annotations/${name}`);
+      const existing = section.children.find((c) => c.type === "FRAME" && c.name === `Annotations/${name}`) ?? sectionOf.get(section.id)?.old?.children.find((c) => c.type === "FRAME" && c.name === `Annotations/${name}`);
       if (!a) {
         existing?.remove();
         return null;
       }
       const row = section.children.find((c): c is FrameNode => c.type === "FRAME" && c.name === `Examples/${name}`);
-      return drawAnnotations(kit, content, section, index, name, a, row);
+      return drawAnnotations(kit, content, section, index, name, a, row, moveFrom(section));
     },
     test: async (name, move) => {
       if (config.testPage === undefined) throw new Error(`test("${name}"): the config has no figma.testPage`);
@@ -371,7 +465,12 @@ export async function buildComponentsPage<T>(
     },
   };
   const built = await hooks.sections(scaffold);
-  for (const root of roots.values()) await usageDetails(kit, root);
+  if (sectionsOn) {
+    for (const [name, root] of roots) await finishSectionsPage(kit, pageOf(root)!, root, pageSections.get(name) ?? []);
+  } else {
+    for (const root of roots.values()) await usageDetails(kit, root);
+    if (config.variantLabels) for (const root of roots.values()) await labelSectionFrames(kit, root);
+  }
   if (hooks.after) await hooks.after(scaffold, built);
   if (multi) await retirePrevious(previous, pageOf(first)!);
   return { root: first, built };

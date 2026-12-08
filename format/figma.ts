@@ -177,6 +177,30 @@ export interface ComponentsContent {
   annotations?: { title: string; settings: string; accessibility: string; wording: string; do: string; dont: string };
   /** The test page's description, under its name. */
   test?: { description: string };
+  /**
+   * The page frame's heading under `figma.componentSections`: a pattern with "{category}" for the page's name
+   * ("{category} — Contents" → "Data — Contents").
+   */
+  contents?: { heading: string };
+  /** The guidance cards' titles and labels (`figma.guidanceColumn: "cards"`; plugin/core/plan.ts CardWords). */
+  cards?: {
+    description: string;
+    definition: string;
+    usage: string;
+    code: string;
+    category: string;
+    status: string;
+    builtFrom: string;
+    properties: string;
+    parts: string;
+    behavior: string;
+    layout: string;
+    use: string;
+    dont: string;
+    related: string;
+    storybook: string;
+    none: string;
+  };
 }
 
 /**

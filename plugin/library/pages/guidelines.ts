@@ -5,7 +5,8 @@
 // Each section is a frame "Guideline/<name>", each entry "Component/<name>", each related link a text layer
 // "Related/<target label>": documentation links point at them (docLinks.ts). Words come from format/figma.ts
 // GuidelinesContent; tokens and text styles are the config's roles. Documentation only, so it is redrawn on every
-// build at the same place.
+// build at the same place. With `figma.guidance: "sections"` (pre.11), "Component usage" isn't drawn: each component's
+// guidance is in its section on its category page, and the page keeps the design system's own sections (the hook).
 
 import type { GuidelinesContent } from "../../../format/figma";
 import { targetLabel, type DocTarget } from "../../../format/docs";
@@ -118,7 +119,8 @@ export async function buildGuidelines(kit: Kit, page: PageNode, content: Guideli
     related: (parent, targets) => relatedLinks(kit, content, parent, targets),
   };
   await hooks.sections(scaffold);
-  if (content.componentUsage) await componentUsage(kit, scaffold, content.componentUsage);
+  // With figma.guidance "sections" (pre.11's F9), each component's guidance lives in its section: no Component usage here.
+  if (content.componentUsage && setup().figma.guidance !== "sections") await componentUsage(kit, scaffold, content.componentUsage);
   if (content.footer !== undefined) await pageFooter(kit, doc.root, content.footer);
   docPageDone(content.title, doc);
   return doc.root;

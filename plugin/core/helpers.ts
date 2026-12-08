@@ -7,6 +7,7 @@ import { tokenGroup } from "./tokens";
 import { created, updated, warn } from "./log";
 import { pluginKey, setup } from "./setup";
 import { roleVar } from "./roles";
+import { DIVIDER, pageOrder } from "./plan";
 
 export { pluginKey } from "./setup";
 
@@ -401,11 +402,65 @@ export function isDontExample(node: BaseNode): boolean {
   return false;
 }
 
+/** The label pages `figma.pageGroups` adds (plan.ts pageOrder); none without it. */
+export const labelPageNames = (): string[] => {
+  const groups = setup().figma.pageGroups;
+  return groups ? pageOrder(groups, libraryPages()).labels : [];
+};
+
+/**
+ * With `figma.pageGroups` (pre.11's F8): the planned order (plan.ts pageOrder) at the start of the page list: each
+ * library page and label page found by name or made, each divider matched by position (one found further on is moved
+ * up, as a probe in real Figma showed works; else one is made). A brand-new file's empty "Page 1" becomes the first page. Returns the library pages.
+ */
+async function ensureGroupedPages(groups: NonNullable<ReturnType<typeof setup>["figma"]["pageGroups"]>): Promise<Map<string, PageNode>> {
+  const pages = new Map<string, PageNode>();
+  const library = libraryPages();
+  const { order } = pageOrder(groups, library);
+  for (const [i, item] of order.entries()) {
+    const kids = figma.root.children;
+    if (item === DIVIDER) {
+      if (kids[i]?.isPageDivider) continue;
+      const later = kids.slice(i + 1).find((p) => p.isPageDivider);
+      if (later) figma.root.insertChild(i, later);
+      else {
+        figma.root.insertChild(i, figma.createPageDivider());
+        created(`Page divider at ${i + 1}`);
+      }
+      continue;
+    }
+    let page = kids.find((p) => p.name === item && !p.isPageDivider);
+    if (!page && i === 0) {
+      const blank = kids.find((p) => p.name === "Page 1");
+      if (blank) {
+        await blank.loadAsync();
+        if (blank.children.length === 0) {
+          blank.name = item;
+          page = blank;
+          created(`Page ${item} (renamed from Page 1)`);
+        }
+      }
+    }
+    if (!page) {
+      page = figma.createPage();
+      page.name = item;
+      created(library.includes(item) ? `Page ${item}` : `Label page ${item}`);
+    }
+    await page.loadAsync();
+    if (figma.root.children.indexOf(page) !== i) figma.root.insertChild(i, page);
+    if (library.includes(item)) pages.set(item, page);
+  }
+  return pages;
+}
+
 /**
  * Ensures the library's pages exist in order, at the start of the page list. A brand-new
- * file's empty "Page 1" becomes the first page instead of being left behind.
+ * file's empty "Page 1" becomes the first page instead of being left behind. With `figma.pageGroups`, with their
+ * dividers and label pages (ensureGroupedPages).
  */
 export async function ensurePages(): Promise<Map<string, PageNode>> {
+  const groups = setup().figma.pageGroups;
+  if (groups) return ensureGroupedPages(groups);
   const pages = new Map<string, PageNode>();
   for (const [i, name] of libraryPages().entries()) {
     let page = figma.root.children.find((p) => p.name === name);

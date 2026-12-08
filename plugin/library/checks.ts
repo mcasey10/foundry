@@ -14,6 +14,7 @@
 //     exist, and every marker's layer path walks through the example (the failure names the step).
 //   • With figma.codeSyntax.web: every published variable's Web code syntax is its CSS custom property, and no
 //     unpublished variable has one (core/codeSyntax.ts).
+//   • With pre.11's opt-in layouts, each one's own check (pre11Checks.ts); side markers are walked with the markers.
 
 import { isOneSentence, targetLabel } from "../../format/docs";
 import { codeSyntaxProblems, webCodeSyntax } from "../core/codeSyntax";
@@ -25,6 +26,7 @@ import { setup, logPrefix } from "../core/setup";
 import { walkPath, type TreeNode } from "../core/plan";
 import { notedProblems } from "../core/problems";
 import { exampleIn } from "./pages/annotations";
+import { pre11Checks } from "./pre11Checks";
 
 export const LIBRARY_CHECK_FAILED = "Library check failed";
 
@@ -133,6 +135,11 @@ function annotationLayerProblems(componentPages: PageNode[]): { problems: string
       const walk = walkPath(example as unknown as TreeNode, m.path);
       if (!walk.ok) problems.push(`${name}: marker ${i + 1} [${m.path.join(" › ") || "the example itself"}] on "${a.example}": ${walk.reason}`);
     }
+    // Side markers (pre.11), numbered after the top markers.
+    for (const [i, m] of (a.sideMarkers ?? []).entries()) {
+      const walk = walkPath(example as unknown as TreeNode, m.path);
+      if (!walk.ok) problems.push(`${name}: side marker ${a.markers.length + i + 1} [${m.path.join(" › ")}] on "${a.example}": ${walk.reason}`);
+    }
   }
   return { problems, blocks };
 }
@@ -143,7 +150,7 @@ function annotationLayerProblems(componentPages: PageNode[]): { problems: string
  * noted while drawing (a header card's status, say) are reported here too. A design system's check row may be async
  * (it reads instances' main components where it walks them).
  */
-export async function checkLibrary(kit: Kit, componentPages: PageNode[], testPage?: PageNode) {
+export async function checkLibrary(kit: Kit, componentPages: PageNode[], testPage?: PageNode, options: { idsBefore?: Map<string, string> } = {}) {
   const { docs, definitions, tokenModel, checks, figma: config } = setup();
   const { docFor, components: COMPONENT_DOCS } = docs;
   const COMPONENTS = definitions.components;
@@ -214,6 +221,10 @@ export async function checkLibrary(kit: Kit, componentPages: PageNode[], testPag
     failures.push(...codeSyntaxProblems(variables));
     extra.push(`${variables.length} variables' Web code syntax (CSS custom property)`);
   }
+  // pre.11's opt-in layouts, each checked only when its switch is on (pre11Checks.ts).
+  const pre11 = await pre11Checks(componentPages, options.idsBefore);
+  failures.push(...pre11.problems);
+  extra.push(...pre11.extra);
 
   for (const f of failures) warn(`${LIBRARY_CHECK_FAILED} — ${f}`);
   console.log(

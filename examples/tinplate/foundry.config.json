@@ -151,6 +151,36 @@
     "codeSyntax": {
       "web": true
     },
+    "componentSections": true,
+    "guidanceColumn": "cards",
+    "annotationLayout": "r3",
+    "stackSetsWiderThan": 1440,
+    "variantLabels": true,
+    "pageGroups": [
+      {
+        "pages": [
+          "Read me"
+        ]
+      },
+      {
+        "pages": [
+          "Foundations"
+        ]
+      },
+      {
+        "label": "Components",
+        "pages": [
+          "Actions",
+          "Status"
+        ]
+      },
+      {
+        "pages": [
+          "Test"
+        ]
+      }
+    ],
+    "guidance": "sections",
     "examples": []
   },
   "roles": {
@@ -182,7 +212,8 @@
     "spaceXl": "space/large",
     "space2xl": "space/large",
     "pagePadding": "space/large",
-    "barHeight": "space/large"
+    "barHeight": "space/large",
+    "card": "theme/page"
   },
   "site": {
     "out": "site",

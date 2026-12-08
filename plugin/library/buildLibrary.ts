@@ -9,7 +9,8 @@
 
 import { buildVariables } from "../core/variables";
 import { buildTextStyles } from "../core/textStyles";
-import { ensurePages, useStrokeScale, Kit, libraryPages, redrawnPages, linkInstanceProblems, componentPageNames } from "../core/helpers";
+import { ensurePages, useStrokeScale, Kit, libraryPages, redrawnPages, linkInstanceProblems, componentPageNames, labelPageNames, pageNamed } from "../core/helpers";
+import { componentIds } from "./pages/sections";
 import { report, warn } from "../core/log";
 import { setup, BuildResult } from "../core/setup";
 import { clearProblems } from "../core/problems";
@@ -24,8 +25,10 @@ import { checkLibrary, LIBRARY_CHECK_FAILED } from "./checks";
 function linkCheckPages(): string[] {
   const redrawn = redrawnPages();
   const names = libraryPages().filter((name) => !redrawn.includes(name));
+  // Label pages (figma.pageGroups) are the library's own and always empty: not other pages to check.
+  const labels = labelPageNames();
   for (const p of figma.root.children) {
-    if (!p.isPageDivider && !redrawn.includes(p.name) && !names.includes(p.name)) names.push(p.name);
+    if (!p.isPageDivider && !redrawn.includes(p.name) && !names.includes(p.name) && !labels.includes(p.name)) names.push(p.name);
   }
   return names;
 }
@@ -41,6 +44,8 @@ export async function buildLibrary(): Promise<BuildResult> {
   useStrokeScale(kit);
 
   const pages = await ensurePages();
+  // With component sections: each published component's id before anything moves (the section check compares them).
+  const idsBefore = config.componentSections ? componentIds(componentPageNames().map((name) => pages.get(name) ?? pageNamed(name)).filter((p): p is PageNode => !!p)) : undefined;
 
   let focus: SceneNode | undefined;
   let focusPage: PageNode | undefined;
@@ -55,7 +60,7 @@ export async function buildLibrary(): Promise<BuildResult> {
   // Documentation links point at Guidelines and Patterns frames, which were just redrawn; then check the library.
   const componentPages = componentPageNames().map((name) => pages.get(name)!);
   if (componentPages.length) await applyDocLinks(componentPages, pages);
-  await checkLibrary(kit, componentPages, config.testPage === undefined ? undefined : pages.get(config.testPage));
+  await checkLibrary(kit, componentPages, config.testPage === undefined ? undefined : pages.get(config.testPage), { idsBefore });
   // Link text inside instances must follow its component (and so the link text styles and their underline).
   for (const p of checks.linkPages.map((name) => pages.get(name)).filter((page): page is PageNode => !!page)) {
     for (const problem of await linkInstanceProblems(p)) warn(`${LIBRARY_CHECK_FAILED} — ${problem}`);
