@@ -267,10 +267,10 @@ async function drawContents(kit: Kit, root: FrameNode, parts: { s: PageSection; 
   prune(list, rows);
 }
 
-/** The page frame's "Contents" frame, after its header. */
+/** The page frame's "Contents" frame, after its header: its lines 8 apart (spaceMd), as the approved picture. */
 function frameIn(kit: Kit, root: FrameNode, name: string): FrameNode {
   const index = root.children.findIndex((c) => c.name === "Header") + 1;
-  return ensureFrame(root, name, { gap: roleVar(kit, "spaceSm") }, index);
+  return ensureFrame(root, name, { gap: roleVar(kit, "spaceMd") }, index);
 }
 
 /** A text of fixed width that grows downwards. */
