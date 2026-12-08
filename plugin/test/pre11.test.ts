@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   CALLOUT,
+  CARD_LABELS,
   DIVIDER,
   LABELS,
   RIGHT_COLUMN,
@@ -19,6 +20,7 @@ import {
   boxesOverlap,
   calloutPlaces,
   cardProblems,
+  columnLabelsCrowded,
   columnProblems,
   contentsHeading,
   contentsList,
@@ -179,18 +181,22 @@ test("cards: the four cards, their blocks and lines, from the registry and the d
   const { cards, problems } = guidanceCards(FUND, CARD_WORDS);
   assert.deepEqual(problems, []);
   assert.deepEqual(cards.map((c) => c.layer), ["Card/Description", "Card/Definition", "Card/Usage guidance", "Card/In code"]);
-  assert.deepEqual(cards[0].blocks, [
-    { layer: "Summary", lines: ["One fund in a list. Modes say how it's managed."], bullets: false },
-    { layer: "Facts", lines: ["Category: Data", "Status: Ready", "Built from: Data/Badge"], bullets: false },
-  ]);
-  assert.deepEqual(cards[1].blocks, [
-    { layer: "Variants/Mode", label: "Mode", lines: ["automated — managed by the system", "active", "inactive — no longer held"], bullets: true },
-    { layer: "Variants foot", lines: ["Every mode keeps the figures aligned right."], bullets: false },
-    { layer: "Properties", label: "Properties", lines: ["Symbol — the fund's ticker-like code", "Show badge"], bullets: true },
-    { layer: "Parts", label: "Parts", lines: ["Symbol over name", "Figures aligned right"], bullets: true },
-    { layer: "Behavior", label: "Behavior", lines: ["Expands to show its lots"], bullets: true },
-  ]);
-  assert.deepEqual(cards[2].blocks[0].lines, ["Use when: a list shows funds", "Don't use when: one figure stands alone", "Related: Guidelines › Figures"]);
+  // The facts and usage as two columns, labels 120 wide and muted (the approved pictures).
+  const facts = cards[0].blocks[1];
+  assert.deepEqual(cards[0].blocks[0], { layer: "Summary", lines: ["One fund in a list. Modes say how it's managed."], bullets: false });
+  assert.deepEqual([facts.layer, facts.lines, facts.bullets, facts.labelWidth, facts.labelStrong, facts.rowGap], ["Facts", ["Category\tData", "Status\tReady", "Built from\tData/Badge"], false, CARD_LABELS.facts, undefined, "spaceXs"]);
+  assert.deepEqual(facts.rows, [{ label: "Category", value: "Data" }, { label: "Status", value: "Ready" }, { label: "Built from", value: "Data/Badge" }]);
+  // The Definition: an axis with notes and the properties with notes as two columns (values 200 wide, strong); a value
+  // or property without a note keeps its row with no value.
+  const [mode, foot, props, parts, behavior] = cards[1].blocks;
+  assert.deepEqual([mode.layer, mode.label, mode.lines, mode.bullets, mode.labelWidth, mode.labelStrong], ["Variants/Mode", "Mode", ["automated\tmanaged by the system", "active", "inactive\tno longer held"], false, CARD_LABELS.values, true]);
+  assert.deepEqual(foot, { layer: "Variants foot", lines: ["Every mode keeps the figures aligned right."], bullets: false });
+  assert.deepEqual([props.layer, props.label, props.lines, props.labelWidth], ["Properties", "Properties", ["Symbol\tthe fund's ticker-like code", "Show badge"], CARD_LABELS.values]);
+  assert.deepEqual(parts, { layer: "Parts", label: "Parts", lines: ["Symbol over name", "Figures aligned right"], bullets: true });
+  assert.deepEqual(behavior, { layer: "Behavior", label: "Behavior", lines: ["Expands to show its lots"], bullets: true });
+  const usage = cards[2].blocks[0];
+  assert.deepEqual([usage.lines, usage.labelWidth, usage.rowGap], [["Use when\ta list shows funds", "Don't use when\tone figure stands alone", "Related\tGuidelines › Figures"], CARD_LABELS.usage, "spaceMd"]);
+  assert.deepEqual([CARD_LABELS.facts, CARD_LABELS.usage, CARD_LABELS.values, CARD_LABELS.settings], [120, 120, 200, 160]);
   assert.deepEqual(cards[3].blocks, [
     { layer: "Code", lines: ["Import FundRow from the package", "Pass mode, not a class"], bullets: true },
     { layer: "Storybook link", lines: ["Storybook"], bullets: false, url: FUND.storybook },
@@ -250,15 +256,17 @@ test("cards: the check passes the cards as drawn and names stale text, lost bull
   assert.deepEqual(cardProblems("Data/Fund row", cards, drawn, 672), []);
   const stale = structuredClone(drawn);
   stale.texts[0].characters = "An old summary.";
-  stale.texts[2].bullets = [false, false, false];
+  stale.texts[5].bullets = [false, false];
   stale.texts[3].width = 0;
+  stale.texts[1].characters = "Category: Data\nStatus: Ready\nBuilt from: Data/Badge";
   stale.cards.pop();
   stale.texts = stale.texts.filter((t) => t.layer !== "Code");
   assert.deepEqual(cardProblems("Data/Fund row", cards, stale, 672), [
     "Data/Fund row: the cards are [Card/Description, Card/Definition, Card/Usage guidance], the registry gives [Card/Description, Card/Definition, Card/Usage guidance, Card/In code]",
     'Data/Fund row: the Description card\'s "Summary" reads "An old summary."; the registry gives "One fund in a list. Modes say how it\'s managed."',
-    'Data/Fund row: the Definition card\'s "Variants/Mode" has lines without their bullets',
+    'Data/Fund row: the Description card\'s "Facts" reads "Category: Data\\nStatus: Ready\\nBuilt from: Data/Badge"; the registry gives "Category\\tData\\nStatus\\tReady\\nBuilt from\\tData/Badge"',
     'Data/Fund row: the Definition card\'s "Variants foot" is 0 wide; 672, the card\'s inside',
+    'Data/Fund row: the Definition card\'s "Parts" has lines without their bullets',
     'Data/Fund row: the In code card has no text "Code"',
   ]);
 });
@@ -438,9 +446,41 @@ test("labels: the check passes labels inside their spans and off the set, and na
   bad.splice(2, 1);
   assert.deepEqual(labelProblems("Data/Badge", labels, bad, setBox), [
     "Data/Badge: the variant labels are [columnAxis:Tone, column:warning, column:info, column:success, rowAxis:Icon, row:warning, row:clock, row:info, row:check]; the definitions give [columnAxis:Tone, column:warning, column:neutral, column:info, column:success, rowAxis:Icon, row:warning, row:clock, row:info, row:check]",
-    "Data/Badge: the label \"warning\" is centered at 308, outside its column's span 88–164.8",
+    "Data/Badge: the label \"warning\" starts at 288, not at its column's start 88",
     "Data/Badge: the label \"check\" overlaps the set",
+    "Data/Badge: the labels \"warning\" and \"info\" overlap",
   ]);
+});
+
+// Copper's Figure: five 16 px columns, 32 apart; "toward" (40) would run into "away".
+const figureItems: LayoutItem[] = ["none", "gain", "loss", "toward", "away"].flatMap((d) =>
+  [["large", 16, 24], ["medium", 14, 20], ["small", 12, 16]].map(([s, w, h]) => ({ props: { Direction: d, Size: s as string }, width: w as number, extent: h as number }))
+);
+
+test("labels: crowded column labels alternate over two lines, each at its column's start; labels that fit stay on one", () => {
+  const widths = [29, 24, 23, 40, 30];
+  const { labels, set } = variantLabels(figureItems, "Direction", 46, 16, 16, widths);
+  const cols = labels.filter((l) => l.kind === "column");
+  assert.equal(set.y, 16 * 3 + 4 * 2 + 24);
+  assert.deepEqual(cols.map((l) => l.x - set.x), [16, 48, 80, 112, 144]);
+  const near = set.y - 24 - 16, far = near - 4 - 16;
+  assert.deepEqual(cols.map((l) => l.y), [near, far, near, far, near]);
+  assert.equal(labels.find((l) => l.kind === "columnAxis")!.y, far - 4 - 16);
+  // As drawn at those widths: no two labels overlap, none is over the set, each starts at its column.
+  const g = variantLayout(figureItems, "Direction");
+  const drawn = labels.map((l) => ({ kind: l.kind, text: l.text, x: l.x, y: l.y, width: l.kind === "column" ? widths[cols.indexOf(l)] : 40, height: 16, span: l.span }));
+  assert.deepEqual(labelProblems("Data/Figure", labels, drawn, { x: set.x, y: set.y, width: g.width, height: g.height }), []);
+  // On one line (no widths given, as before), "toward" and "away" would overlap: the check names them.
+  const one = variantLabels(figureItems, "Direction", 46);
+  const oneCols = one.labels.filter((l) => l.kind === "column");
+  const oneDrawn = one.labels.map((l) => ({ kind: l.kind, text: l.text, x: l.x, y: l.y, width: l.kind === "column" ? widths[oneCols.indexOf(l)] : 40, height: 16, span: l.span }));
+  assert.ok(labelProblems("Data/Figure", one.labels, oneDrawn, { x: one.set.x, y: one.set.y, width: g.width, height: g.height }).includes('Data/Figure: the labels "toward" and "away" overlap'));
+  // Badge's labels fit their columns: one line, the approved positions.
+  const badge = variantLabels(badgeItems, "Tone", 60, 16, 16, [46, 46, 22, 47]);
+  assert.deepEqual(badge, variantLabels(badgeItems, "Tone", 60));
+  assert.equal(columnLabelsCrowded([16, 48, 80], [29, 23, 20]), true);
+  assert.equal(columnLabelsCrowded([16, 48, 80], [24, 24, 20]), false, "exactly LABELS.clear between them is enough");
+  assert.equal(columnLabelsCrowded([16, 108.8, 201.6], [46, 46, 22]), false);
 });
 
 // ------------------------------------------------------------ Page groups
@@ -549,7 +589,14 @@ test("layout roles: every role defined passes; a missing one is named with its l
   assert.deepEqual(layoutRoleProblems(ALL_ON, every(), true), []);
   const { spaceMd, ...noSpaceMd } = every();
   assert.ok(spaceMd);
-  assert.deepEqual(layoutRoleProblems(ALL_ON, noSpaceMd, true), ["figma.componentSections draws with roles.spaceMd, which foundry.config.json doesn't define"]);
+  assert.deepEqual(layoutRoleProblems(ALL_ON, noSpaceMd, true), [
+    "figma.componentSections draws with roles.spaceMd, which foundry.config.json doesn't define",
+    "figma.guidanceColumn draws with roles.spaceMd, which foundry.config.json doesn't define",
+  ]);
+  // The approved section spacing comes from roles too, so a design system without space3xl is told before a build.
+  const { space3xl, ...noSpace3xl } = every();
+  assert.ok(space3xl);
+  assert.deepEqual(layoutRoleProblems({ componentSections: true }, noSpace3xl, true), ["figma.componentSections draws with roles.space3xl, which foundry.config.json doesn't define"]);
   // Off, nothing is asked for.
   assert.deepEqual(layoutRoleProblems({}, {}, true), []);
 });

@@ -211,6 +211,7 @@
     "spaceLg": "space/large",
     "spaceXl": "space/large",
     "space2xl": "space/large",
+    "space3xl": "space/large",
     "pagePadding": "space/large",
     "barHeight": "space/large",
     "card": "theme/page"

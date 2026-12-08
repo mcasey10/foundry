@@ -459,9 +459,9 @@ export function pre11ConfigProblems(figma: Pre11Config): string[] {
  * cards.ts, so a role added there must be added here too.
  */
 export const LAYOUT_ROLES: Record<"componentSections" | "guidanceColumn" | "annotationLayout" | "variantLabels", { tokens: string[]; text: string[]; either?: string[] }> = {
-  componentSections: { tokens: ["surface", "text", "textMuted", "accent", "spaceMd", "spaceLg", "spaceXl"], text: ["textTitle", "textBody"] },
-  guidanceColumn: { tokens: ["text", "accent", "border", "radiusMd", "spaceXs", "spaceLg"], text: ["textHeading", "textBodyStrong", "textBody"], either: ["card", "panel"] },
-  annotationLayout: { tokens: ["accent", "onAccent", "radiusPill", "spaceXs", "spaceLg", "spaceXl"], text: ["textCaption", "textBody"] },
+  componentSections: { tokens: ["surface", "text", "textMuted", "accent", "spaceMd", "spaceLg", "spaceXl", "space2xl", "space3xl"], text: ["textTitle", "textBody"] },
+  guidanceColumn: { tokens: ["text", "textMuted", "accent", "border", "radiusMd", "spaceXs", "spaceMd", "spaceXl"], text: ["textHeading", "textBodyStrong", "textBody"], either: ["card", "panel"] },
+  annotationLayout: { tokens: ["text", "accent", "onAccent", "radiusPill", "spaceXs", "spaceLg", "spaceXl"], text: ["textCaption", "textBody", "textBodyStrong"] },
   variantLabels: { tokens: ["text", "textMuted"], text: ["textLabel"] },
 };
 
@@ -615,13 +615,43 @@ export interface CardWords {
   none: string;
 }
 
-/** A block of a card: an optional label, then its lines (one text), bulleted or not; `url` makes the text a link. */
+/**
+ * A block of a card: an optional label, then its lines (one text), bulleted or not; `url` makes the text a link. A
+ * block with `rows` is drawn as two columns instead, a row frame for each pair: the label `labelWidth` wide (muted, or
+ * strong), the value filling the rest; its `lines` are then each row as "label<TAB>value" (or the label alone), which
+ * is how the cards check reads the drawn rows.
+ */
 export interface CardBlock {
   layer: string;
   label?: string;
   lines: string[];
   bullets: boolean;
   url?: string;
+  rows?: CardRow[];
+  /** The label column's width (CARD_LABELS) and look, and the space between rows (a role), for a block with rows. */
+  labelWidth?: number;
+  labelStrong?: boolean;
+  rowGap?: "spaceXs" | "spaceMd";
+}
+
+/** One row of a two-column block: a label and its value (empty when there's no note). */
+export interface CardRow {
+  label: string;
+  value: string;
+}
+
+/**
+ * The label columns' widths, as the approved pictures draw them: the Description card's facts and the Usage guidance
+ * card's lines 120, the Definition's values (with their notes) 200, the annotation block's Key settings 160.
+ */
+export const CARD_LABELS = { facts: 120, usage: 120, values: 200, settings: 160 };
+
+/** A two-column block's lines, as the cards check reads them: "label<TAB>value", or the label alone. */
+export const rowLines = (rows: CardRow[]) => rows.map((r) => (r.value ? `${r.label}\t${r.value}` : r.label));
+
+/** A two-column block. */
+function rowsBlock(layer: string, rows: CardRow[], o: { label?: string; labelWidth: number; labelStrong?: boolean; rowGap: "spaceXs" | "spaceMd" }): CardBlock {
+  return { layer, label: o.label, lines: rowLines(rows), bullets: false, rows, labelWidth: o.labelWidth, labelStrong: o.labelStrong, rowGap: o.rowGap };
 }
 
 export interface GuidanceCard {
@@ -654,18 +684,26 @@ export interface CardsInput {
   statuses?: readonly string[];
 }
 
-const noteLine = (name: string, note?: string) => (note ? `${name} — ${note}` : name);
-
-/** The Definition card's blocks: the variants (a note per value), a foot line, the properties, then parts, behavior, layout. */
+/**
+ * The Definition card's blocks: the variants (a note per value), a foot line, the properties, then parts, behavior,
+ * layout. An axis with notes, and the properties with notes, are two columns (each value or property, then its note);
+ * without notes they stay bullet lists.
+ */
 function definitionBlocks(input: CardsInput, words: CardWords): CardBlock[] {
   const d = input.doc.definition;
   const blocks: CardBlock[] = [];
   for (const [axis, values] of Object.entries(input.variants)) {
-    blocks.push({ layer: `Variants/${axis}`, label: axis, lines: values.map((v) => noteLine(v, d?.variantNotes?.[axis]?.[v])), bullets: true });
+    const notes = d?.variantNotes?.[axis];
+    if (notes && Object.keys(notes).length) {
+      blocks.push(rowsBlock(`Variants/${axis}`, values.map((v) => ({ label: v, value: notes[v] ?? "" })), { label: axis, labelWidth: CARD_LABELS.values, labelStrong: true, rowGap: "spaceXs" }));
+    } else blocks.push({ layer: `Variants/${axis}`, label: axis, lines: [...values], bullets: true });
   }
   if (d?.variantFoot) blocks.push({ layer: "Variants foot", lines: [d.variantFoot], bullets: false });
   if (input.properties.length) {
-    blocks.push({ layer: "Properties", label: words.properties, lines: input.properties.map((p) => noteLine(p.name, d?.propertyNotes?.[p.name])), bullets: true });
+    const notes = d?.propertyNotes;
+    if (notes && Object.keys(notes).length) {
+      blocks.push(rowsBlock("Properties", input.properties.map((p) => ({ label: p.name, value: notes[p.name] ?? "" })), { label: words.properties, labelWidth: CARD_LABELS.values, labelStrong: true, rowGap: "spaceXs" }));
+    } else blocks.push({ layer: "Properties", label: words.properties, lines: input.properties.map((p) => p.name), bullets: true });
   }
   if (!d) {
     if (input.doc.details.trim()) blocks.push({ layer: "Details", lines: [input.doc.details], bullets: false });
@@ -694,15 +732,16 @@ export function guidanceCards(input: CardsInput, words: CardWords): { cards: Gui
     if (!allowed.includes(a.status)) problems.push(`${name}: status "${a.status}" isn't one of ${allowed.length ? allowed.map((s) => `"${s}"`).join(", ") : "the status words (content.components.statuses has none)"}`);
     if (sentenceCount(a.summary) > 2) problems.push(`${name}: the summary is ${sentenceCount(a.summary)} sentences; at most two`);
   }
-  const facts = [`${words.category}: ${input.category}`];
-  if (a) facts.push(`${words.status}: ${a.status}`);
-  facts.push(`${words.builtFrom}: ${input.builtFrom.length ? input.builtFrom.join(", ") : words.none}`);
+  const facts: CardRow[] = [{ label: words.category, value: input.category }];
+  if (a) facts.push({ label: words.status, value: a.status });
+  facts.push({ label: words.builtFrom, value: input.builtFrom.length ? input.builtFrom.join(", ") : words.none });
   const summary = a ? a.summary : doc.description;
   const description: CardBlock[] = [];
   if (summary.trim()) description.push({ layer: "Summary", lines: [summary], bullets: false });
-  description.push({ layer: "Facts", lines: facts, bullets: false });
-  const usage: CardBlock[] = [{ layer: "Usage", lines: [`${words.use}: ${doc.use}`, `${words.dont}: ${doc.dont}`], bullets: false }];
-  if (input.related.length) usage[0].lines.push(`${words.related}: ${input.related.join(", ")}`);
+  description.push(rowsBlock("Facts", facts, { labelWidth: CARD_LABELS.facts, rowGap: "spaceXs" }));
+  const usageRows: CardRow[] = [{ label: words.use, value: doc.use }, { label: words.dont, value: doc.dont }];
+  if (input.related.length) usageRows.push({ label: words.related, value: input.related.join(", ") });
+  const usage: CardBlock[] = [rowsBlock("Usage", usageRows, { labelWidth: CARD_LABELS.usage, rowGap: "spaceMd" })];
   const code: CardBlock[] = [];
   if (doc.code?.length) code.push({ layer: "Code", lines: [...doc.code], bullets: true });
   if (input.storybook) code.push({ layer: "Storybook link", lines: [words.storybook], bullets: false, url: input.storybook });
@@ -745,7 +784,7 @@ export function definitionProblems(name: string, d: DefinitionWords | undefined,
   // Coverage, as drawn: each value once in its axis's block, each property once in Properties.
   const placeholder: CardWords = { description: "", definition: "", usage: "", code: "", category: "", status: "", builtFrom: "", properties: "Properties", parts: "", behavior: "", layout: "", use: "", dont: "", related: "", storybook: "", none: "" };
   const blocks = definitionBlocks({ name, category: "", builtFrom: [], variants: def.variants, properties: def.properties, doc: { description: "", details: "", use: "", dont: "", definition: d } , related: [] }, placeholder);
-  const named = (line: string, item: string) => line === item || line.startsWith(`${item} — `);
+  const named = (line: string, item: string) => line === item || line.startsWith(`${item}\t`);
   for (const [axis, values] of Object.entries(def.variants)) {
     const lines = blocks.find((b) => b.layer === `Variants/${axis}`)?.lines ?? [];
     for (const v of new Set(values)) {
@@ -870,8 +909,21 @@ export function setLayoutProblems(name: string, variants: (Box & { name: string 
 
 // ------------------------------------------------------------ Variant labels
 
-/** Variant labels' spacing: 12 from the set to the row labels, 24 from the column labels to the set, 16 px lines, 4 between the axis and the values. */
-export const LABELS = { rowGap: 12, above: 24, line: 16, axisGap: 4, cornerGap: 8 };
+/**
+ * Variant labels' spacing: 12 from the set to the row labels, 24 from the column labels to the set, 16 px lines, 4
+ * between the axis and the values (and between two lines of column labels); column labels on one line keep `clear`
+ * (8) between them, else they alternate over two lines.
+ */
+export const LABELS = { rowGap: 12, above: 24, line: 16, axisGap: 4, cornerGap: 8, clear: 8 };
+
+/**
+ * Whether a set's column labels must alternate over two lines: some label (its drawn width) would come closer than
+ * LABELS.clear to the next column's start. `colX` are the columns' starts, `widths` the labels' widths, in order.
+ */
+export function columnLabelsCrowded(colX: readonly number[], widths: readonly number[]): boolean {
+  for (let i = 0; i + 1 < colX.length; i++) if (colX[i] + (widths[i] ?? 0) + LABELS.clear > colX[i + 1]) return true;
+  return false;
+}
 
 export interface VariantLabel {
   kind: "columnAxis" | "column" | "rowAxis" | "row";
@@ -888,20 +940,25 @@ export interface VariantLabel {
  * with two or more rows, the row properties' names in the corner, then a label left of each row, LABELS.rowGap from the
  * set, level with the row's top line (top + (min(row height, 40) − 16) / 2). A row of two or more properties reads
  * "Axis=value, Axis=value", as Figma names the variant. A single variant gets none. `rowLabelWidth` is the widest row
- * label as drawn (the corner's included). Returns the labels and where the set goes.
+ * label as drawn (the corner's included). `columnWidths`, the column labels as drawn, in order: when they're crowded
+ * (columnLabelsCrowded), the column labels alternate over two lines (the first, third, … on the line nearer the set),
+ * each still at its column's start, and the axis name goes above both. Returns the labels and where the set goes.
  */
-export function variantLabels(items: LayoutItem[], columnProp: string, rowLabelWidth: number, pad = 16, gap = 16): { labels: VariantLabel[]; set: { x: number; y: number } } {
+export function variantLabels(items: LayoutItem[], columnProp: string, rowLabelWidth: number, pad = 16, gap = 16, columnWidths?: readonly number[]): { labels: VariantLabel[]; set: { x: number; y: number } } {
   const g = variantGrid(items, columnProp, pad, gap);
   const hasCols = columnProp !== "" && g.cols.length > 1;
   const hasRows = g.rows.length > 1;
+  const twoLines = hasCols && !!columnWidths && columnLabelsCrowded(g.colX, columnWidths);
   const set = {
     x: hasRows ? rowLabelWidth + LABELS.rowGap : 0,
-    y: hasCols ? LABELS.line * 2 + LABELS.axisGap + LABELS.above : hasRows ? LABELS.line + LABELS.cornerGap : 0,
+    y: hasCols ? LABELS.line * (twoLines ? 3 : 2) + LABELS.axisGap * (twoLines ? 2 : 1) + LABELS.above : hasRows ? LABELS.line + LABELS.cornerGap : 0,
   };
   const labels: VariantLabel[] = [];
   if (hasCols) {
-    labels.push({ kind: "columnAxis", text: columnProp, x: set.x + pad, y: set.y - LABELS.above - LABELS.line - LABELS.axisGap - LABELS.line });
-    g.cols.forEach((c, i) => labels.push({ kind: "column", text: c, x: set.x + g.colX[i], y: set.y - LABELS.above - LABELS.line, span: [set.x + g.colX[i], set.x + g.colX[i] + g.colW[i]] }));
+    const near = set.y - LABELS.above - LABELS.line;
+    const far = near - LABELS.axisGap - LABELS.line;
+    labels.push({ kind: "columnAxis", text: columnProp, x: set.x + pad, y: (twoLines ? far : near) - LABELS.axisGap - LABELS.line });
+    g.cols.forEach((c, i) => labels.push({ kind: "column", text: c, x: set.x + g.colX[i], y: twoLines && i % 2 === 1 ? far : near, span: [set.x + g.colX[i], set.x + g.colX[i] + g.colW[i]] }));
   }
   if (hasRows) {
     labels.push({ kind: "rowAxis", text: g.rowAxes.join(" · "), x: 0, y: set.y - (hasCols ? LABELS.above : LABELS.cornerGap) - LABELS.line });
@@ -922,19 +979,26 @@ export interface LabelFact extends Box {
 }
 
 /**
- * The labels check (variantLabels): the labels are the ones variantLabels gives (the same texts, in order), each column or row
- * label's center lies within its column's or row's span, and no label overlaps the set.
+ * The labels check (variantLabels): the labels are the ones variantLabels gives (the same texts, in order), each column
+ * label starts at its column's start and each row label's center lies within its row's span (within 0.5 px), no label
+ * overlaps the set, and no two labels overlap.
  */
 export function labelProblems(component: string, expected: VariantLabel[], drawn: LabelFact[], set: Box): string[] {
   const problems: string[] = [];
   const want = expected.map((l) => `${l.kind}:${l.text}`), got = drawn.map((l) => `${l.kind}:${l.text}`);
   if (JSON.stringify(want) !== JSON.stringify(got)) problems.push(`${component}: the variant labels are [${got.join(", ")}]; the definitions give [${want.join(", ")}]`);
+  const r = (n: number) => Math.round(n * 100) / 100;
   for (const l of drawn) {
-    if (l.span) {
-      const center = l.kind === "column" ? l.x + l.width / 2 : l.y + l.height / 2;
-      if (center < l.span[0] - 0.5 || center > l.span[1] + 0.5) problems.push(`${component}: the label "${l.text}" is centered at ${Math.round(center * 100) / 100}, outside its ${l.kind}'s span ${Math.round(l.span[0] * 100) / 100}–${Math.round(l.span[1] * 100) / 100}`);
+    if (l.span && l.kind === "column") {
+      if (Math.abs(l.x - l.span[0]) > 0.5) problems.push(`${component}: the label "${l.text}" starts at ${r(l.x)}, not at its column's start ${r(l.span[0])}`);
+    } else if (l.span) {
+      const center = l.y + l.height / 2;
+      if (center < l.span[0] - 0.5 || center > l.span[1] + 0.5) problems.push(`${component}: the label "${l.text}" is centered at ${r(center)}, outside its row's span ${r(l.span[0])}–${r(l.span[1])}`);
     }
     if (boxesOverlap(l, set)) problems.push(`${component}: the label "${l.text}" overlaps the set`);
+  }
+  for (let i = 0; i < drawn.length; i++) {
+    for (let j = i + 1; j < drawn.length; j++) if (boxesOverlap(drawn[i], drawn[j])) problems.push(`${component}: the labels "${drawn[i].text}" and "${drawn[j].text}" overlap`);
   }
   return problems;
 }

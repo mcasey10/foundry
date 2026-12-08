@@ -219,23 +219,26 @@ All notable changes to Foundry are recorded here. The format follows
   - `figma.componentSections`: each component's documentation in its own top-level Figma section named after its leaf
     name, its set (and pre.10's examples row and annotation block) moved in, never recreated; the page frame holds
     "<Category> — Contents" (`components.contents.heading`), the intro and a contents line per component linked to its
-    section (`plugin/library/pages/sections.ts`);
+    section (`plugin/library/pages/sections.ts`); the row's spacing from the roles (`space2xl`, `spaceXl`,
+    `space3xl`);
   - `figma.guidanceColumn: "cards"`: the guidance column in four cards (Description, Definition, Usage guidance, In
     code; `components.cards`, the optional `card` role), from the registry's new optional `definition` and `code`
-    fields (`DocDefinition`), falling back to `details` (`plugin/library/pages/cards.ts`); `check:docs` checks each
-    `definition`;
+    fields (`DocDefinition`), falling back to `details` (`plugin/library/pages/cards.ts`); label and value pairs as
+    two columns (`CARD_LABELS`); `check:docs` checks each `definition`;
   - `figma.annotationLayout: "two-column"`: the annotation block's notes beside numbered circles and its right column at the
-    example's center line, 448 to 720 px wide; the registry's optional `sideMarkers` (0 to 6) down the example's side;
+    example's center line, 448 to 720 px wide, key settings as two columns; the registry's optional `sideMarkers` (0
+    to 6) down the example's side;
   - `figma.stackSetsWiderThan`: a set wider than this is laid out in one column;
-  - `figma.variantLabels`: each set's columns and rows labelled outside it, in a "Variants/<name>" frame;
+  - `figma.variantLabels`: each set's columns and rows labelled outside it, in a "Variants/<name>" frame; crowded
+    column labels alternate over two lines;
   - `figma.pageGroups`: page dividers and "❖ <LABEL>" label pages between groups of library pages;
   - `figma.guidance: "sections"`: guidance in each component's section; no "Component usage" on the Guidelines page,
     and links to a component's guidance open its section;
   - the cover helpers `placeScaled` and `callouts` for a montage hook.
 
   Every number comes from a pure function in `plugin/core/plan.ts` (`sectionPlaces`, `contentsList`, `guidanceCards`,
-  `definitionProblems`, `annotationColumns`, `markerNumbers`, `stackedColumnProp`, `variantLabels`, `pageOrder`,
-  `scaledPlacement`, `calloutPlaces`), tested in `plugin/test/pre11.test.ts`; each layout has a library check
+  `definitionProblems`, `annotationColumns`, `markerNumbers`, `stackedColumnProp`, `variantLabels`,
+  `columnLabelsCrowded`, `pageOrder`, `scaledPlacement`, `calloutPlaces`), tested in `plugin/test/pre11.test.ts`; each layout has a library check
   (`plugin/library/pre11Checks.ts`) whose pure core is tested with the cases that must fail, and `check:plugin` checks
   the keys together (`pre11ConfigProblems`) and fails, one line for each, on a role a switched-on layout draws with
   that `roles` doesn't define (`layoutRoleProblems`; `LAYOUT_ROLES`, which a test keeps in step with the layouts'

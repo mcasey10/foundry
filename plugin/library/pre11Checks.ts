@@ -183,7 +183,8 @@ export async function pre11Checks(componentPages: PageNode[], idsBefore?: Map<st
         return { kind: t.getPluginData("labelKind") as VariantLabel["kind"], text: t.characters, x: t.x, y: t.y, width: t.width, height: t.height, span: span ? (JSON.parse(span) as [number, number]) : undefined };
       });
       const rowWidth = Math.ceil(Math.max(0, ...drawn.filter((l) => l.kind === "row" || l.kind === "rowAxis").map((l) => l.width)));
-      const expected = variantLabels(items, comp.getPluginData(COLUMN_PROP_KEY), rowWidth);
+      const columnWidths = drawn.filter((l) => l.kind === "column").map((l) => l.width);
+      const expected = variantLabels(items, comp.getPluginData(COLUMN_PROP_KEY), rowWidth, undefined, undefined, columnWidths);
       problems.push(...labelProblems(comp.name, expected.labels, drawn, { x: comp.x, y: comp.y, width: comp.width, height: comp.height }));
       labelled++;
     }

@@ -12,7 +12,7 @@ import { Kit, pageOf } from "../../core/helpers";
 import { ensureFrame, ensureText, prune } from "../../core/ensure";
 import { roleVar, roleStyle } from "../../core/roles";
 import { setup } from "../../core/setup";
-import { categoryOf, guidanceCards, insideWidth, type CardBlock, type GuidanceCard } from "../../core/plan";
+import { categoryOf, guidanceCards, insideWidth, rowLines, type CardBlock, type GuidanceCard } from "../../core/plan";
 import { noteProblem } from "../../core/problems";
 
 /** A card's width, as the header card's. */
@@ -28,12 +28,43 @@ function writeBullets(t: TextNode, bullets: boolean) {
   t.setRangeListOptions(0, end, { type: bullets ? "UNORDERED" : "NONE" });
 }
 
-/** One block of a card: its label (if any) and its text, matched by layer name. */
+/**
+ * A two-column block (block.rows): a frame named as the block, a row frame "Row <n>" for each pair, the label
+ * `labelWidth` wide (muted, or strong) and the value filling the rest, spaceXl apart; rows block.rowGap apart.
+ */
+async function drawRows(kit: Kit, card: FrameNode, block: CardBlock, index: number): Promise<FrameNode> {
+  const f = ensureFrame(card, block.layer, { gap: roleVar(kit, block.rowGap ?? "spaceXs") }, index);
+  if (f.layoutSizingHorizontal !== "FILL") f.layoutSizingHorizontal = "FILL";
+  const rows: SceneNode[] = [];
+  for (const [i, r] of (block.rows ?? []).entries()) {
+    const row = ensureFrame(f, `Row ${i + 1}`, { direction: "HORIZONTAL", gap: roleVar(kit, "spaceXl") }, i);
+    if (row.layoutSizingHorizontal !== "FILL") row.layoutSizingHorizontal = "FILL";
+    const label = await ensureText(kit, row, "Label", r.label, roleStyle(block.labelStrong ? "textBodyStrong" : "textBody"), roleVar(kit, block.labelStrong ? "text" : "textMuted"), 0);
+    if (label.textAutoResize !== "HEIGHT") label.textAutoResize = "HEIGHT";
+    if (label.width !== block.labelWidth) label.resize(block.labelWidth ?? 120, label.height);
+    const kept: SceneNode[] = [label];
+    if (r.value) {
+      const value = await ensureText(kit, row, "Value", r.value, roleStyle("textBody"), roleVar(kit, "text"), 1);
+      if (value.layoutSizingHorizontal !== "FILL") value.layoutSizingHorizontal = "FILL";
+      kept.push(value);
+    }
+    prune(row, kept);
+    rows.push(row);
+  }
+  prune(f, rows);
+  return f;
+}
+
+/** One block of a card: its label (if any) and its text (or its rows), matched by layer name. */
 async function drawBlock(kit: Kit, card: FrameNode, block: CardBlock, keep: SceneNode[]) {
   if (block.label) {
     const label = await ensureText(kit, card, `${block.layer} label`, block.label, roleStyle("textBodyStrong"), roleVar(kit, "text"), keep.length);
     if (label.layoutSizingHorizontal !== "FILL") label.layoutSizingHorizontal = "FILL";
     keep.push(label);
+  }
+  if (block.rows) {
+    keep.push(await drawRows(kit, card, block, keep.length));
+    return;
   }
   const t = await ensureText(kit, card, block.layer, block.lines.join("\n"), roleStyle("textBody"), roleVar(kit, block.url ? "accent" : "text"), keep.length);
   if (t.layoutSizingHorizontal !== "FILL") t.layoutSizingHorizontal = "FILL";
@@ -74,8 +105,8 @@ export async function drawCards(kit: Kit, content: ComponentsContent, column: Fr
   const frames: SceneNode[] = [];
   for (const [i, card] of cards.entries()) {
     const f = ensureFrame(column, card.layer, {
-      gap: roleVar(kit, "spaceXs"),
-      padding: roleVar(kit, "spaceLg"),
+      gap: roleVar(kit, "spaceMd"),
+      padding: roleVar(kit, "spaceXl"),
       width: CARD_WIDTH,
       fill: cardFill(kit),
       stroke: roleVar(kit, "border"),
@@ -90,10 +121,25 @@ export async function drawCards(kit: Kit, content: ComponentsContent, column: Fr
   return cards;
 }
 
-/** The cards as drawn in a guidance column, for the cards check: each card's name, and each text's characters, bullets and width. */
+/**
+ * The cards as drawn in a guidance column, for the cards check: each card's name, and each text's characters, bullets
+ * and width. A two-column block (a frame of row frames) reads as its rows' "label<TAB>value" lines (plan.ts rowLines),
+ * its width the block's.
+ */
 export function drawnCards(column: FrameNode) {
   const cards = column.children.filter((c): c is FrameNode => c.type === "FRAME" && c.name.startsWith("Card/"));
   const texts: { card: string; layer: string; characters: string; bullets: boolean[]; width: number }[] = [];
+  for (const card of cards) {
+    for (const block of card.children.filter((c): c is FrameNode => c.type === "FRAME")) {
+      const rows = block.children.filter((r): r is FrameNode => r.type === "FRAME").map((r) => {
+        const label = r.findChild((n) => n.type === "TEXT" && n.name === "Label") as TextNode | null;
+        const value = r.findChild((n) => n.type === "TEXT" && n.name === "Value") as TextNode | null;
+        return { label: label?.characters ?? "", value: value?.characters ?? "" };
+      });
+      const lines = rowLines(rows);
+      texts.push({ card: card.name, layer: block.name, characters: lines.join("\n"), bullets: lines.map(() => false), width: block.width });
+    }
+  }
   for (const card of cards) texts.push(...
     (card.children.filter((c) => c.type === "TEXT" && c.name !== "Title" && !c.name.endsWith(" label")) as TextNode[]).map((t) => {
       const lines = t.characters.split("\n");

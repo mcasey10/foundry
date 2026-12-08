@@ -15,8 +15,9 @@
 //     at its layer's vertical center (markerEdges, vertical), numbered after the top markers; their notes follow.
 //   • `figma.annotationLayout: "two-column"`: the notes beside numbered circles, 448 wide, on the left ("Body" › "Notes");
 //     key settings, accessibility and wording in the right column ("Body" › "Right"), which starts at the example's
-//     center line, never closer than 32 to the notes, 448 to 720 wide (plan.ts annotationColumns); do and don't stacked
-//     under a wide example, side by side for a tall one. No center line is drawn.
+//     center line, never closer than 32 to the notes, 448 to 720 wide (plan.ts annotationColumns); key settings as two
+//     columns ("Settings" › "Row <n>": the property 160 wide, then its note); do and don't stacked under a wide
+//     example, side by side for a tall one. No center line is drawn.
 
 import type { ComponentsContent } from "../../../format/figma";
 import type { ComponentAnnotations } from "../../../format/docs";
@@ -24,7 +25,7 @@ import { Kit, frame, text, solid, pluginKey } from "../../core/helpers";
 import { ensureFrame, type FrameMove } from "../../core/ensure";
 import { created } from "../../core/log";
 import { setup } from "../../core/setup";
-import { RIGHT_COLUMN, SIDE_STRIP, annotationColumns, annotationWidths, markerEdges, markerNumbers, pairStacked, walkPath } from "../../core/plan";
+import { CARD_LABELS, RIGHT_COLUMN, SIDE_STRIP, annotationColumns, annotationWidths, markerEdges, markerNumbers, pairStacked, walkPath } from "../../core/plan";
 import { roleVar, roleStyle } from "../../core/roles";
 
 /** The marker circles' size, and the height of the strip they sit in (circle, then a line that stops 4 above the copy). */
@@ -280,7 +281,24 @@ export async function drawAnnotations(
     }
     const right = frame("Right", { gap: roleVar(kit, "spaceLg"), width: cols.width });
     body.appendChild(right);
-    for (const [layer, title, lines] of [["Settings", words.settings, settings], ["Accessibility", words.accessibility, a.accessibility], ["Wording", words.wording, a.wording]] as const) {
+    // Key settings as two columns (each property, CARD_LABELS.settings wide, then its note), as the approved picture.
+    const set = frame("Settings", { gap: roleVar(kit, "spaceXs"), width: cols.width });
+    right.appendChild(set);
+    set.layoutSizingHorizontal = "FILL";
+    await heading(kit, set, words.settings);
+    for (const [i, s] of a.settings.entries()) {
+      const row = frame(`Row ${i + 1}`, { direction: "HORIZONTAL", gap: roleVar(kit, "spaceXl"), width: cols.width });
+      set.appendChild(row);
+      row.layoutSizingHorizontal = "FILL";
+      const label = await text(kit, s.property, roleStyle("textBodyStrong"), roleVar(kit, "text"));
+      row.appendChild(label);
+      label.textAutoResize = "HEIGHT";
+      label.resize(CARD_LABELS.settings, label.height);
+      const note = await bodyText(kit, s.note);
+      row.appendChild(note);
+      note.layoutSizingHorizontal = "FILL";
+    }
+    for (const [layer, title, lines] of [["Accessibility", words.accessibility, a.accessibility], ["Wording", words.wording, a.wording]] as const) {
       await list(kit, right, layer, title, [...lines], cols.width);
       (right.children[right.children.length - 1] as FrameNode).layoutSizingHorizontal = "FILL";
     }

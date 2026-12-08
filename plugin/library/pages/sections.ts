@@ -68,14 +68,16 @@ export async function ensureComponentSection(kit: Kit, page: PageNode, title: st
   if (section.getPluginData(pluginKey()) !== "generated") section.setPluginData(pluginKey(), "generated");
   bindFill(section, roleVar(kit, "surface"));
   pinSection(kit, section);
-  const row = ensureFrame(section, `Row/${title}`, { gap: roleVar(kit, "spaceXl") }, 0);
+  // The approved spacing, from the roles: the title 24 over the columns (space2xl), the cards 16 apart (spaceXl), the
+  // right column's set, examples and annotations 32 apart (space3xl).
+  const row = ensureFrame(section, `Row/${title}`, { gap: roleVar(kit, "space2xl") }, 0);
   if (row.x !== SECTION_PAD.side) row.x = SECTION_PAD.side;
   if (row.y !== SECTION_PAD.top) row.y = SECTION_PAD.top;
   const name = await ensureText(kit, row, "Title", title, roleStyle("textTitle"), roleVar(kit, "text"), 0);
   const columns = ensureFrame(row, "Columns", { direction: "HORIZONTAL", gap: COLUMN_GAP }, 1);
   prune(row, [name, columns]);
-  const guidance = ensureFrame(columns, "Guidance", { gap: roleVar(kit, "spaceLg") }, 0);
-  const right = ensureFrame(columns, "Right", { gap: roleVar(kit, "spaceXl") }, 1);
+  const guidance = ensureFrame(columns, "Guidance", { gap: roleVar(kit, "spaceXl") }, 0);
+  const right = ensureFrame(columns, "Right", { gap: roleVar(kit, "space3xl") }, 1);
   prune(columns, [guidance, right]);
   return { section, row, guidance, right };
 }
@@ -147,12 +149,14 @@ export async function variantsFrame(kit: Kit, right: FrameNode, comp: ComponentN
   if (comp.type === "COMPONENT_SET") {
     const { items } = layoutItems(comp);
     const columnProp = comp.getPluginData(COLUMN_PROP_KEY);
-    // The row labels are drawn first: their width sets where the set goes.
+    // The labels are drawn first: the row labels' width sets where the set goes, and the column labels' widths whether
+    // they alternate over two lines.
     const first = variantLabels(items, columnProp, 0);
     const texts = new Map<VariantLabel, TextNode>();
     for (const l of first.labels) texts.set(l, await labelText(kit, labels, l));
     const rowWidth = Math.max(0, ...first.labels.filter((l) => l.kind === "row" || l.kind === "rowAxis").map((l) => texts.get(l)!.width));
-    const placed = variantLabels(items, columnProp, Math.ceil(rowWidth));
+    const columnWidths = first.labels.filter((l) => l.kind === "column").map((l) => texts.get(l)!.width);
+    const placed = variantLabels(items, columnProp, Math.ceil(rowWidth), undefined, undefined, columnWidths);
     placed.labels.forEach((l, i) => {
       const t = texts.get(first.labels[i])!;
       t.setPluginData("labelSpan", l.span ? JSON.stringify(l.span) : "");
