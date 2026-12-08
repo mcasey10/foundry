@@ -1,17 +1,17 @@
 // pre.11's library checks, one per opt-in layout, each run only when its switch is on (run from checks.ts). Each
 // gathers what it reads in Figma and hands it to its pure core in plan.ts, which Node tests with the cases that must
 // fail; a failure is a library-check failure like any other.
-//   • componentSections (F1, F2): every documented component in exactly one section of its leaf name, at the page's top
+//   • componentSections: every documented component in exactly one section of its leaf name, at the page's top
 //     level, its id the one it had before the build; sections don't overlap; every contents line a NODE link to its section.
-//   • guidanceColumn "cards" (F3): the cards on the page are this build's cards from the registry, text, bullets and width.
-//   • annotationLayout "r3" (F4): each block's right column where annotationColumns says, within 1 px.
-//   • stackSetsWiderThan (F6): every set's variants don't overlap and sit inside its padding, stacked or not.
-//   • variantLabels (F7): each component in its "Variants/<name>" frame, its labels the definitions', inside their spans,
+//   • guidanceColumn "cards": the cards on the page are this build's cards from the registry, text, bullets and width.
+//   • annotationLayout "r3": each block's right column where annotationColumns says, within 1 px.
+//   • stackSetsWiderThan: every set's variants don't overlap and sit inside its padding, stacked or not.
+//   • variantLabels: each component in its "Variants/<name>" frame, its labels the definitions', inside their spans,
 //     off the set.
-//   • pageGroups (F8): the page order is the planned one; every label page is empty.
-//   • guidance "sections" (F9): every documented component's guidance in its section; a link into the file opens it.
-//   • the cover helpers (F10): the cover's size, its instance linked, every callout's layer found.
-// Side markers (F5) are walked with the top markers in checks.ts.
+//   • pageGroups: the page order is the planned one; every label page is empty.
+//   • guidance "sections": every documented component's guidance in its section; a link into the file opens it.
+//   • the cover helpers: the cover's size, its instance linked, every callout's layer found.
+// Side markers are walked with the top markers in checks.ts.
 
 import { pageOf, labelPageNames } from "../core/helpers";
 import { setup } from "../core/setup";

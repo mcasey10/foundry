@@ -452,7 +452,7 @@ export function pre11ConfigProblems(figma: Pre11Config): string[] {
   return problems;
 }
 
-// ------------------------------------------------------------ F1: one Figma section per component
+// ------------------------------------------------------------ Component sections: one Figma section per component
 
 /** A component section's padding: 40 at the sides and bottom, 72 at the top (room for Figma's own name label). */
 export const SECTION_PAD = { side: 40, top: 72, bottom: 40 };
@@ -488,7 +488,7 @@ export interface SectionFact {
 }
 
 /**
- * The section check (F1): every documented component sits in exactly one section, named after its leaf name, at the
+ * The section check (componentSections): every documented component sits in exactly one section, named after its leaf name, at the
  * page's top level (Figma leaves a section appended to a frame on the page without a word, a probe in real Figma showed), and its id
  * is the one it had before the build (moved, never recreated). The boxes, when given, never overlap.
  */
@@ -507,7 +507,7 @@ export function sectionProblems(facts: SectionFact[], boxes: (Box & { name: stri
   return problems;
 }
 
-// ------------------------------------------------------------ F2: the page frame's heading and contents
+// ------------------------------------------------------------ The page frame's heading and contents
 
 /** The page frame's heading: the words' pattern with "{category}" replaced ("{category} — Contents" → "Data — Contents"). */
 export function contentsHeading(pattern: string, category: string): string {
@@ -538,7 +538,7 @@ export interface ContentsFact {
   target?: { type: string; name: string; page: string } | null;
 }
 
-/** The contents check (F2): every contents line's link is a NODE link to the section of the same name on its page. */
+/** The contents check (componentSections): every contents line's link is a NODE link to the section of the same name on its page. */
 export function contentsProblems(facts: ContentsFact[]): string[] {
   const problems: string[] = [];
   for (const f of facts) {
@@ -553,7 +553,7 @@ export function contentsProblems(facts: ContentsFact[]): string[] {
   return problems;
 }
 
-// ------------------------------------------------------------ F3: the guidance column in four cards
+// ------------------------------------------------------------ The guidance column in four cards
 
 /** A component's Definition card words (format/docs.ts DocDefinition, by shape). */
 export interface DefinitionWords {
@@ -742,7 +742,7 @@ export interface CardTextFact {
 }
 
 /**
- * The cards check (F3): the drawn cards are exactly the registry's (no card missing, none stale), each block's text
+ * The cards check (guidanceColumn "cards"): the drawn cards are exactly the registry's (no card missing, none stale), each block's text
  * equals its lines, its bullet lines are bulleted (Figma resets them when the characters change), and each
  * text is as wide as its card's inside (`width`, within 1 px).
  */
@@ -766,7 +766,7 @@ export function cardProblems(component: string, expected: GuidanceCard[], drawn:
   return problems;
 }
 
-// ------------------------------------------------------------ F4: the annotation block's right column
+// ------------------------------------------------------------ The annotation block's right column
 
 /** The r3 annotation block: numbered circles beside notes 448 wide; the right column 448 to 720 wide, 32 from the notes. */
 export const RIGHT_COLUMN = { circle: 20, circleGap: 8, notes: 448, minGap: 32, rightMin: 448, rightMax: 720 };
@@ -786,7 +786,7 @@ export function annotationColumns(example: { left: number; width: number }): { n
 /** Do and Don't stacked under a wide example (wider than tall), side by side for a tall one. */
 export const pairStacked = (example: Size) => example.width > example.height;
 
-/** The annotation-columns check (F4): the block's right column starts where annotationColumns says, within 1 px. */
+/** The annotation-columns check (annotationLayout "r3"): the block's right column starts where annotationColumns says, within 1 px. */
 export function columnProblems(facts: { component: string; example: { left: number; width: number }; rightX: number; rightWidth: number }[]): string[] {
   const problems: string[] = [];
   for (const f of facts) {
@@ -797,7 +797,7 @@ export function columnProblems(facts: { component: string; example: { left: numb
   return problems;
 }
 
-// ------------------------------------------------------------ F5: side markers
+// ------------------------------------------------------------ Side markers
 
 /** The numbers of a component's markers: the top markers 1 to n, then the side markers n + 1 onwards. */
 export function markerNumbers(a: { markers: readonly unknown[]; sideMarkers?: readonly unknown[] }): { top: number[]; side: number[] } {
@@ -808,7 +808,7 @@ export function markerNumbers(a: { markers: readonly unknown[]; sideMarkers?: re
 /** The side markers' strip: 40 wide, beside the copy, never inside the instance. */
 export const SIDE_STRIP = 40;
 
-// ------------------------------------------------------------ F6: wide sets stack
+// ------------------------------------------------------------ Wide sets stack
 
 /** The column property a set is laid out with: `columnProp`, or "" (one column) when its grid would be wider than `threshold`. */
 export function stackedColumnProp(items: LayoutItem[], columnProp: string, threshold?: number, pad = 16, gap = 16): string {
@@ -817,7 +817,7 @@ export function stackedColumnProp(items: LayoutItem[], columnProp: string, thres
 }
 
 /**
- * The set-layout check (F6, and every set under it): a set's variants don't overlap and sit inside its padding (`pad`),
+ * The set-layout check (stackSetsWiderThan, and every set under it): a set's variants don't overlap and sit inside its padding (`pad`),
  * stacked or not. `variants` are the variants' boxes in the set; `set` is its size.
  */
 export function setLayoutProblems(name: string, variants: (Box & { name: string })[], set: Size, pad = 16): string[] {
@@ -831,7 +831,7 @@ export function setLayoutProblems(name: string, variants: (Box & { name: string 
   return problems;
 }
 
-// ------------------------------------------------------------ F7: variant labels
+// ------------------------------------------------------------ Variant labels
 
 /** Variant labels' spacing: 12 from the set to the row labels, 24 from the column labels to the set, 16 px lines, 4 between the axis and the values. */
 export const LABELS = { rowGap: 12, above: 24, line: 16, axisGap: 4, cornerGap: 8 };
@@ -885,7 +885,7 @@ export interface LabelFact extends Box {
 }
 
 /**
- * The labels check (F7): the labels are the ones variantLabels gives (the same texts, in order), each column or row
+ * The labels check (variantLabels): the labels are the ones variantLabels gives (the same texts, in order), each column or row
  * label's center lies within its column's or row's span, and no label overlaps the set.
  */
 export function labelProblems(component: string, expected: VariantLabel[], drawn: LabelFact[], set: Box): string[] {
@@ -902,7 +902,7 @@ export function labelProblems(component: string, expected: VariantLabel[], drawn
   return problems;
 }
 
-// ------------------------------------------------------------ F8: page groups
+// ------------------------------------------------------------ Page groups
 
 /** A group of library pages, with an optional label (a label page opens the group). */
 export interface PageGroup {
@@ -943,7 +943,7 @@ export function pageOrder(groups: PageGroup[], library: readonly string[]): { or
   return { order, labels, problems };
 }
 
-/** The page-order check (F8): the file's first pages are the planned order, and every label page is empty. */
+/** The page-order check (pageGroups): the file's first pages are the planned order, and every label page is empty. */
 export function pageOrderProblems(order: readonly string[], actual: readonly string[], labelPages: { name: string; children: number }[]): string[] {
   const problems: string[] = [];
   const head = actual.slice(0, order.length);
@@ -952,7 +952,7 @@ export function pageOrderProblems(order: readonly string[], actual: readonly str
   return problems;
 }
 
-// ------------------------------------------------------------ F9: guidance in its section
+// ------------------------------------------------------------ Guidance in its section
 
 /** The Guidelines page's sections in order: the design system's own (the hook's), then "Component usage" unless guidance is in sections. */
 export function guidelinesSections(hook: readonly string[], componentUsage: string | undefined, guidance?: "sections"): string[] {
@@ -968,7 +968,7 @@ export interface GuidanceFact {
   link?: { type: string; name: string } | null;
 }
 
-/** The guidance check (F9): every documented component has its guidance in its own section, and a link into the file opens that section. */
+/** The guidance check (guidance "sections"): every documented component has its guidance in its own section, and a link into the file opens that section. */
 export function guidanceProblems(facts: GuidanceFact[]): string[] {
   const problems: string[] = [];
   for (const f of facts) {
@@ -980,7 +980,7 @@ export function guidanceProblems(facts: GuidanceFact[]): string[] {
   return problems;
 }
 
-// ------------------------------------------------------------ F10: the cover's scaled instance and callouts
+// ------------------------------------------------------------ The cover's scaled instance and callouts
 
 /** The cover's callouts: 32 px circles 4 apart, a 40 px line to the card, a text block 440 wide, 16 from the circle. */
 export const CALLOUT = { circle: 32, gap: 4, line: 40, textWidth: 440, textGap: 16 };
@@ -1011,7 +1011,7 @@ export function calloutPlaces(card: Box, centers: number[], titleRight: number):
   return { circles, lines, texts, problems };
 }
 
-/** The cover check (F10): the cover frame's size, its instance linked to its main, and every callout's layer found. */
+/** The cover check (placeScaled and callouts): the cover frame's size, its instance linked to its main, and every callout's layer found. */
 export function coverProblems(f: { width: number; height: number; expected: Size; linked?: boolean; callouts: { layer: string; found: boolean }[] }): string[] {
   const problems: string[] = [];
   if (f.width !== f.expected.width || f.height !== f.expected.height) problems.push(`the cover frame is ${f.width} × ${f.height}; ${f.expected.width} × ${f.expected.height}`);

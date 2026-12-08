@@ -67,7 +67,7 @@ test("config: every switch off is no problem; each switch's needs are said", () 
   assert.deepEqual(pre11ConfigProblems({ stackSetsWiderThan: 0 }), ["figma.stackSetsWiderThan is 0; it is a width in px, above 0"]);
 });
 
-// ------------------------------------------------------------ F1 sections
+// ------------------------------------------------------------ Component sections
 
 test("sections: each is its row + 40 / 40 / 72, 160 apart, and none overlap", () => {
   const rows = [{ width: 2159, height: 900 }, { width: 1200, height: 400 }, { width: 800, height: 300 }];
@@ -105,7 +105,7 @@ test("sections: the check's failures", () => {
   );
 });
 
-// ------------------------------------------------------------ F2 contents
+// ------------------------------------------------------------ Contents
 
 test("contents: the heading follows the pattern; each component once, in page order, with its description", () => {
   assert.equal(contentsHeading("{category} — Contents", "Data"), "Data — Contents");
@@ -136,7 +136,7 @@ test("contents: the check passes NODE links to the section of the same name, and
   );
 });
 
-// ------------------------------------------------------------ F3 cards
+// ------------------------------------------------------------ Cards
 
 const CARD_WORDS: CardWords = {
   description: "Description", definition: "Definition", usage: "Usage guidance", code: "In code",
@@ -257,7 +257,7 @@ test("cards: the check passes the cards as drawn and names stale text, lost bull
   ]);
 });
 
-// ------------------------------------------------------------ F4 annotation columns
+// ------------------------------------------------------------ Annotation columns
 
 test("annotation columns: the Fund row (1375 wide) starts its right column at its center line, 687.5 wide", () => {
   assert.deepEqual(annotationColumns({ left: 0, width: 1375 }), { notesEnd: 476, x: 687.5, width: 687.5, gap: 211.5 });
@@ -291,7 +291,7 @@ test("annotation columns: the check passes within 1 px and says where the column
   ]);
 });
 
-// ------------------------------------------------------------ F5 side markers
+// ------------------------------------------------------------ Side markers
 
 const SCENARIO: ComponentAnnotations = {
   status: "Ready",
@@ -344,7 +344,7 @@ test("side markers: placed down the side by the same markerEdges rule, 4 apart",
   assert.deepEqual(edges.map(round), side.map((c) => round(c - 10)));
 });
 
-// ------------------------------------------------------------ F6 stacking
+// ------------------------------------------------------------ Stacking
 
 const fundItems: LayoutItem[] = ["automated", "active", "inactive"].map((m, i) => ({ props: { Mode: m }, width: 1375, extent: i === 2 ? 64.5 : 97 }));
 const badgeItems: LayoutItem[] = ["warning", "clock", "info", "check"].flatMap((icon) =>
@@ -379,7 +379,7 @@ test("stacking: the set-layout check passes a laid-out set and names overlaps an
   ]);
 });
 
-// ------------------------------------------------------------ F7 variant labels
+// ------------------------------------------------------------ Variant labels
 
 test("labels: Badge's four columns at x 16, 108.8, … (16 gaps), the rows to the left, the axes named", () => {
   const { labels, set } = variantLabels(badgeItems, "Tone", 60);
@@ -430,7 +430,7 @@ test("labels: the check passes labels inside their spans and off the set, and na
   ]);
 });
 
-// ------------------------------------------------------------ F8 page groups
+// ------------------------------------------------------------ Page groups
 
 const COPPER_PAGES = ["Cover", "Read me", "Foundations", "Controls", "Input", "Data", "Feedback", "Overlay", "Navigation", "Guidelines", "Patterns", "Test"];
 const COPPER_GROUPS = [
@@ -469,7 +469,7 @@ test("page groups: the check passes the planned order with empty label pages, an
   ]);
 });
 
-// ------------------------------------------------------------ F9 guidance in sections
+// ------------------------------------------------------------ Guidance in sections
 
 test("guidance in sections: no Component usage; the hook's sections in order", () => {
   const hook = ["Color and meaning", "Figures", "Words", "When room runs out"];
@@ -490,7 +490,7 @@ test("guidance in sections: the check passes guidance in its section and links t
   ]);
 });
 
-// ------------------------------------------------------------ F10 cover
+// ------------------------------------------------------------ Cover
 
 test("cover: Copper's card (448 × 1025) scales to 800 high (0.78), its right edge 96 from the cover's", () => {
   const p = scaledPlacement({ width: 448, height: 1025, rootWidth: 1920, rootHeight: 960, vpad: 80, right: 96 });

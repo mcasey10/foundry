@@ -1,5 +1,5 @@
-// pre.11's component sections (`figma.componentSections`, F1), the page frame's contents (F2) and the variant labels
-// (`figma.variantLabels`, F7). Each component's documentation lives in its own Figma section at the top level of its
+// pre.11's component sections (`figma.componentSections`), the page frame's contents and the variant labels
+// (`figma.variantLabels`). Each component's documentation lives in its own Figma section at the top level of its
 // category page (Figma's editor won't hold a section in a frame, and a section appended to one stays on the page without
 // a word, as a probe in real Figma showed), named after the component's leaf name:
 //
@@ -7,8 +7,8 @@
 //     Row/<title>                             the title, then two columns 64 apart
 //       Title
 //       Columns
-//         Guidance                            the cards (F3) or the header card
-//         Right                               the set (in "Variants/<name>" with its labels, F7), Examples, Annotations
+//         Guidance                            the cards or the header card
+//         Right                               the set (in "Variants/<name>" with its labels), Examples, Annotations
 //
 // Sections, rows and columns are matched by name and updated in place; a set (and the examples row and annotation block
 // of pre.10's layout) is moved in, never recreated, so ids and instances stay (the probe confirmed it). The sections are placed one
@@ -98,7 +98,7 @@ function componentOn(page: PageNode, name: string): ComponentNode | ComponentSet
     | undefined;
 }
 
-// ------------------------------------------------------------ F7: variant labels
+// ------------------------------------------------------------ Variant labels
 
 /** A set's variants as the layout reads them, in the set's order. */
 function layoutItems(set: ComponentSetNode): { items: LayoutItem[]; comps: ComponentNode[] } {
@@ -171,6 +171,20 @@ export async function variantsFrame(kit: Kit, right: FrameNode, comp: ComponentN
   return f;
 }
 
+/**
+ * With `figma.variantLabels` off: each "Variants/<name>" frame in `container` (left from a build with it on) gives its
+ * component back to `container`, where the frame was, and is removed with its labels. Nothing to do on a file that never
+ * had labels.
+ */
+export function unwrapVariants(container: FrameNode) {
+  for (const f of [...container.children]) {
+    if (f.type !== "FRAME" || !f.name.startsWith("Variants/")) continue;
+    const comp = f.children.find((c) => c.type === "COMPONENT_SET" || c.type === "COMPONENT");
+    if (comp) container.insertChild(container.children.indexOf(f), comp);
+    f.remove();
+  }
+}
+
 // ------------------------------------------------------------ Finishing a page
 
 /** One section of a page, in the order the design system made them: its title and its component (if it named one). */
@@ -204,7 +218,10 @@ export async function finishSectionsPage(kit: Kit, page: PageNode, root: FrameNo
     const comp = s.component ? componentOn(page, s.component) : undefined;
     if (comp) {
       if (labelsOn) await variantsFrame(kit, p.right, comp);
-      else if (comp.parent !== p.right) p.right.insertChild(0, comp);
+      else {
+        unwrapVariants(p.right);
+        if (comp.parent !== p.right) p.right.insertChild(0, comp);
+      }
     }
     // The right column's order: the set (or its Variants frame), the examples row, the annotation block, then the rest.
     const rank = (n: SceneNode) =>

@@ -5,7 +5,7 @@
 // style, so each line sets its own size in the text styles' font family. Documentation only, so it is redrawn on every
 // build at the same place.
 //
-// pre.11 (F10), for the montage hook, each opt-in: `placeScaled` scales an instance (InstanceNode.rescale, so it stays
+// pre.11, for the montage hook, each opt-in: `placeScaled` scales an instance (InstanceNode.rescale, so it stays
 // linked) to the cover's height less a padding above and below and puts it at the right edge (plan.ts
 // scaledPlacement); `callouts` points at named layers of that instance with numbered circles, a line to the card, and a
 // right-aligned label (and a muted line) on the left (plan.ts calloutPlaces). The library checks then confirm the cover's

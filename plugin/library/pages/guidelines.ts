@@ -119,7 +119,7 @@ export async function buildGuidelines(kit: Kit, page: PageNode, content: Guideli
     related: (parent, targets) => relatedLinks(kit, content, parent, targets),
   };
   await hooks.sections(scaffold);
-  // With figma.guidance "sections" (pre.11's F9), each component's guidance lives in its section: no Component usage here.
+  // With figma.guidance "sections" (pre.11), each component's guidance lives in its section: no Component usage here.
   if (content.componentUsage && setup().figma.guidance !== "sections") await componentUsage(kit, scaffold, content.componentUsage);
   if (content.footer !== undefined) await pageFooter(kit, doc.root, content.footer);
   docPageDone(content.title, doc);

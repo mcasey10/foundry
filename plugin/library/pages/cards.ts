@@ -1,4 +1,4 @@
-// The guidance column in four cards (`figma.guidanceColumn: "cards"`, pre.11's F3), in place of the header card: the
+// The guidance column in four cards (`figma.guidanceColumn: "cards"`, pre.11), in place of the header card: the
 // frames "Card/Description", "Card/Definition", "Card/Usage guidance" and "Card/In code" in the column
 // "Guidance/<name>", each drawn only when it has something in it, their lines from plan.ts guidanceCards (the
 // documentation registry's fields, the definitions table and what the build read). Updated in place: each card and text

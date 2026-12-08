@@ -20,13 +20,13 @@
 //   • `figma.testPage`: a page for checks; `test(name)` gives the frame "Test/<name>" on it, updated in place.
 //
 // pre.11's opt-in layouts, each off without its key (with all of them off, the pages are drawn exactly as before):
-//   • `figma.componentSections` (F1, F2; sections.ts): `section()` gives a Figma section per component on its page and
+//   • `figma.componentSections` (sections.ts): `section()` gives a Figma section per component on its page and
 //     returns its right column (the set, examples row and annotation block go there; the header card or cards go in its
 //     guidance column). The page frame holds "<Category> — Contents" (content.components.contents.heading), the page's
 //     intro and the contents. pre.10's section frames hand over their examples rows and annotation blocks (moved) and are
 //     emptied of the scaffold's own frames.
-//   • `figma.guidanceColumn: "cards"` (F3; cards.ts): four cards in place of the header card.
-//   • `figma.variantLabels` (F7; sections.ts): each set in a "Variants/<name>" frame with its labels.
+//   • `figma.guidanceColumn: "cards"` (cards.ts): four cards in place of the header card.
+//   • `figma.variantLabels` (sections.ts): each set in a "Variants/<name>" frame with its labels.
 
 import type { ComponentsContent } from "../../../format/figma";
 import { targetLabel } from "../../../format/docs";
@@ -39,7 +39,7 @@ import { categoryOf, contentsHeading, guidanceTarget, headerCard, type GuidanceC
 import { noteProblem } from "../../core/problems";
 import { drawAnnotations } from "./annotations";
 import { drawCards } from "./cards";
-import { ensureComponentSection, finishSectionsPage, partsOf, variantsFrame, type PageSection } from "./sections";
+import { ensureComponentSection, finishSectionsPage, partsOf, unwrapVariants, variantsFrame, type PageSection } from "./sections";
 
 /** The cards drawn in this build, by component (the cards check compares them with what's on the page). */
 export const drawnCardsByComponent = new Map<string, GuidanceCard[]>();
@@ -75,7 +75,10 @@ export interface ComponentsScaffold {
   annotations(section: FrameNode, index: number, name: string): Promise<FrameNode | null>;
   /** The frame "Test/<name>" on the test page (`figma.testPage`), in call order; `move` finds it where it was before. */
   test(name: string, move?: FrameMove): Promise<FrameNode>;
-  /** The sections on the previous pages (`figma.componentPages.previous`), all of them or those titled `title`. */
+  /**
+   * The sections on the previous pages (`figma.componentPages.previous`), all of them or those titled `title`; with
+   * `figma.componentSections`, also pre.10's section frames still on the component pages' frames.
+   */
   previous(title?: string): FrameNode[];
 }
 
@@ -228,7 +231,7 @@ async function headerNote(kit: Kit, content: ComponentsContent, section: FrameNo
   return card;
 }
 
-/** The cards of the component `name` (F3): in the guidance column `column`, drawn from the registry. */
+/** The cards of the component `name` (guidanceColumn "cards"): in the guidance column `column`, drawn from the registry. */
 async function cardsNote(kit: Kit, content: ComponentsContent, column: FrameNode, name: string): Promise<FrameNode> {
   const comp = componentNamed(column, name);
   const cards = await drawCards(kit, content, column, name, comp, comp ? await builtFrom(comp) : []);
@@ -461,6 +464,9 @@ export async function buildComponentsPage<T>(
       const found: FrameNode[] = [];
       const wanted = (s: SceneNode): s is FrameNode => s.type === "FRAME" && (title === undefined ? s.name.startsWith("Section/") : s.name === `Section/${title}`);
       for (const p of previous) for (const root of p.children) if (root.type === "FRAME") found.push(...root.children.filter(wanted));
+      // With component sections, pre.10's section frames on the component pages' own frames too: frames the design
+      // system made beside a component move from there into its section (ensureFrame's previousParents).
+      if (sectionsOn) for (const root of roots.values()) found.push(...root.children.filter(wanted));
       return found;
     },
   };
@@ -470,6 +476,7 @@ export async function buildComponentsPage<T>(
   } else {
     for (const root of roots.values()) await usageDetails(kit, root);
     if (config.variantLabels) for (const root of roots.values()) await labelSectionFrames(kit, root);
+    else for (const root of roots.values()) for (const s of root.children) if (s.type === "FRAME" && s.name.startsWith("Section/")) unwrapVariants(s);
   }
   if (hooks.after) await hooks.after(scaffold, built);
   if (multi) await retirePrevious(previous, pageOf(first)!);

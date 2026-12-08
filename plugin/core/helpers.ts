@@ -409,19 +409,23 @@ export const labelPageNames = (): string[] => {
 };
 
 /**
- * With `figma.pageGroups` (pre.11's F8): the planned order (plan.ts pageOrder) at the start of the page list: each
+ * With `figma.pageGroups` (pre.11): the planned order (plan.ts pageOrder) at the start of the page list: each
  * library page and label page found by name or made, each divider matched by position (one found further on is moved
- * up, as a probe in real Figma showed works; else one is made). A brand-new file's empty "Page 1" becomes the first page. Returns the library pages.
+ * up, as a probe in real Figma showed works; else one is made). A divider directly before a page outside the plan (an
+ * example's, ensurePage) is left where it is. A brand-new file's empty "Page 1" becomes the first page. Returns the
+ * library pages.
  */
 async function ensureGroupedPages(groups: NonNullable<ReturnType<typeof setup>["figma"]["pageGroups"]>): Promise<Map<string, PageNode>> {
   const pages = new Map<string, PageNode>();
   const library = libraryPages();
   const { order } = pageOrder(groups, library);
+  const planned = new Set(order.filter((item) => item !== DIVIDER));
   for (const [i, item] of order.entries()) {
     const kids = figma.root.children;
     if (item === DIVIDER) {
       if (kids[i]?.isPageDivider) continue;
-      const later = kids.slice(i + 1).find((p) => p.isPageDivider);
+      const rest = kids.slice(i + 1);
+      const later = rest.find((p, j) => p.isPageDivider && !(rest[j + 1] && !rest[j + 1].isPageDivider && !planned.has(rest[j + 1].name)));
       if (later) figma.root.insertChild(i, later);
       else {
         figma.root.insertChild(i, figma.createPageDivider());

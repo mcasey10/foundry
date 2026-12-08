@@ -11,9 +11,9 @@
 // reported by the library checks (checks.ts), which walk the same paths on the examples row.
 //
 // pre.11, opt-in:
-//   • `sideMarkers` in the entry's annotations (F5): markers down the copy's left side in a 40 px strip beside it, each
+//   • `sideMarkers` in the entry's annotations: markers down the copy's left side in a 40 px strip beside it, each
 //     at its layer's vertical center (markerEdges, vertical), numbered after the top markers; their notes follow.
-//   • `figma.annotationLayout: "r3"` (F4): the notes beside numbered circles, 448 wide, on the left ("Body" › "Notes");
+//   • `figma.annotationLayout: "r3"`: the notes beside numbered circles, 448 wide, on the left ("Body" › "Notes");
 //     key settings, accessibility and wording in the right column ("Body" › "Right"), which starts at the example's
 //     center line, never closer than 32 to the notes, 448 to 720 wide (plan.ts annotationColumns); do and don't stacked
 //     under a wide example, side by side for a tall one. No center line is drawn.
@@ -111,7 +111,7 @@ function centersOf(copy: InstanceNode, list: { path: string[] }[], axis: "x" | "
   });
 }
 
-/** The side markers' strip (F5): SIDE_STRIP wide, as tall as the copy; circles at the layers' vertical centers, lines to 4 px short of the copy. */
+/** The side markers' strip: SIDE_STRIP wide, as tall as the copy; circles at the layers' vertical centers, lines to 4 px short of the copy. */
 async function sideMarkers(kit: Kit, parent: FrameNode, copy: InstanceNode, a: ComponentAnnotations) {
   const list = a.sideMarkers ?? [];
   const numbers = markerNumbers(a).side;
