@@ -17,6 +17,8 @@
 //   • pre.11's opt-in layouts agree (core/plan.ts pre11ConfigProblems): sections, cards, the two-column annotation block and
 //     variant labels need the annotated component pages; guidance in sections needs the sections; page groups list
 //     figma.pages exactly, in order;
+//   • every role a switched-on layout draws with is defined in `roles` (core/plan.ts layoutRoleProblems; text-style
+//     roles only when the design system has text styles), so a missing one is named here, not by a stopped build;
 //   • each collection that aliases others: no name is in two of them (an alias resolves to the one holding it),
 //     and every alias in the token file resolves.
 // Not run by the build; run it after changing the manifest or the config's figma part.
@@ -27,7 +29,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadConfig } from "../config/load.mjs";
-import { planComponentPages, pre11ConfigProblems, pageOrder } from "./core/plan.ts";
+import { planComponentPages, pre11ConfigProblems, layoutRoleProblems, pageOrder } from "./core/plan.ts";
 import { codeSyntaxPlanProblems } from "./core/codeSyntax.ts";
 
 const { root, config } = loadConfig();
@@ -85,6 +87,7 @@ if (figma.componentPages || figma.testPage !== undefined) {
 
 const pre11 = pre11ConfigProblems(figma);
 problems.push(...pre11);
+problems.push(...layoutRoleProblems(figma, config.roles ?? {}, !!config.tokens.typography));
 const switches = ["componentSections", "guidanceColumn", "annotationLayout", "stackSetsWiderThan", "variantLabels", "pageGroups", "guidance"].filter((k) => figma[k] !== undefined);
 if (switches.length) planned += `, pre.11 layouts: ${switches.join(", ")}`;
 if (figma.pageGroups) {

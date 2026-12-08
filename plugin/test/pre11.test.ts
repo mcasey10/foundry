@@ -3,7 +3,10 @@
 // (the Fund row's right column, Badge's labels, the cover's card and callouts). No Figma: plain data in, plain data out.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   CALLOUT,
   DIVIDER,
@@ -26,6 +29,8 @@ import {
   guidanceProblems,
   guidelinesSections,
   insideWidth,
+  LAYOUT_ROLES,
+  layoutRoleProblems,
   labelPageName,
   labelProblems,
   leafName,
@@ -533,4 +538,43 @@ test("cover: the check passes a 1920 × 960 cover with a linked instance and fou
     "the cover's instance isn't linked to its main component",
     'the cover\'s callout "Funds slot" found no such layer in the instance',
   ]);
+});
+
+// The roles a switched-on layout draws with: check:plugin names a missing one before a build stops on it.
+const ALL_ON = { componentSections: true, guidanceColumn: "cards", annotationLayout: "two-column", variantLabels: true } as const;
+const every = (extra: string[] = []) =>
+  Object.fromEntries([...new Set(Object.values(LAYOUT_ROLES).flatMap((r) => [...r.tokens, ...r.text, ...(r.either ?? []), ...extra]))].map((r) => [r, `x/${r}`]));
+
+test("layout roles: every role defined passes; a missing one is named with its layout", () => {
+  assert.deepEqual(layoutRoleProblems(ALL_ON, every(), true), []);
+  const { spaceMd, ...noSpaceMd } = every();
+  assert.ok(spaceMd);
+  assert.deepEqual(layoutRoleProblems(ALL_ON, noSpaceMd, true), ["figma.componentSections draws with roles.spaceMd, which foundry.config.json doesn't define"]);
+  // Off, nothing is asked for.
+  assert.deepEqual(layoutRoleProblems({}, {}, true), []);
+});
+
+test("layout roles: text-style roles only with text styles; the cards need card or panel", () => {
+  const { textLabel, ...noLabel } = every();
+  assert.ok(textLabel);
+  assert.deepEqual(layoutRoleProblems({ variantLabels: true }, noLabel, false), []);
+  assert.deepEqual(layoutRoleProblems({ variantLabels: true }, noLabel, true), ["figma.variantLabels draws with roles.textLabel (a text style), which foundry.config.json doesn't define"]);
+  const { card, panel, ...neither } = every();
+  assert.ok(card && panel);
+  assert.deepEqual(layoutRoleProblems({ guidanceColumn: "cards" }, { ...neither, panel }, true), []);
+  assert.deepEqual(layoutRoleProblems({ guidanceColumn: "cards" }, neither, true), ["figma.guidanceColumn draws with roles.card or, without it, roles.panel; foundry.config.json defines neither"]);
+});
+
+test("layout roles: the lists cover every role sections.ts and cards.ts draw with", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const types = readFileSync(join(here, "../../config/types.ts"), "utf8");
+  const block = types.slice(types.indexOf("export interface Roles"));
+  const keys = [...block.slice(0, block.indexOf("\n}")).matchAll(/^\s+([A-Za-z0-9]+)\??:/gm)].map((m) => m[1]);
+  const named = (file: string) => [...new Set([...readFileSync(join(here, "../library/pages", file), "utf8").matchAll(/"([A-Za-z0-9]+)"/g)].map((m) => m[1]).filter((s) => keys.includes(s)))];
+  const listed = (...layouts: (keyof typeof LAYOUT_ROLES)[]) => new Set(layouts.flatMap((l) => [...LAYOUT_ROLES[l].tokens, ...LAYOUT_ROLES[l].text, ...(LAYOUT_ROLES[l].either ?? [])]));
+  const sections = listed("componentSections", "variantLabels");
+  assert.deepEqual(named("sections.ts").filter((r) => !sections.has(r)), [], "sections.ts names roles that LAYOUT_ROLES doesn't list for componentSections or variantLabels");
+  const cards = listed("guidanceColumn");
+  assert.deepEqual(named("cards.ts").filter((r) => !cards.has(r)), [], "cards.ts names roles that LAYOUT_ROLES doesn't list for guidanceColumn");
+  assert.ok(keys.length > 30, `Roles read from config/types.ts: ${keys.length}`);
 });

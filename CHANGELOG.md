@@ -237,7 +237,9 @@ All notable changes to Foundry are recorded here. The format follows
   `definitionProblems`, `annotationColumns`, `markerNumbers`, `stackedColumnProp`, `variantLabels`, `pageOrder`,
   `scaledPlacement`, `calloutPlaces`), tested in `plugin/test/pre11.test.ts`; each layout has a library check
   (`plugin/library/pre11Checks.ts`) whose pure core is tested with the cases that must fail, and `check:plugin` checks
-  the keys together (`pre11ConfigProblems`). The author guide documents them.
+  the keys together (`pre11ConfigProblems`) and fails, one line for each, on a role a switched-on layout draws with
+  that `roles` doesn't define (`layoutRoleProblems`; `LAYOUT_ROLES`, which a test keeps in step with the layouts'
+  code). The author guide documents them.
 
 ### Changed
 

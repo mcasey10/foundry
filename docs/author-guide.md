@@ -1010,6 +1010,10 @@ pure function in [`plugin/core/plan.ts`](../plugin/core/plan.ts), tested by `tes
 (`plugin/library/pre11Checks.ts`) whose pure core is tested with the cases that must fail. `check:plugin` checks the
 keys together (`pre11ConfigProblems`): sections, cards, the two-column block and variant labels need
 `componentPages.layout: "annotated"`; guidance in sections needs the sections; page groups list `figma.pages` exactly.
+It also names, one line for each, every role a switched-on layout draws with that `roles` doesn't define
+(`layoutRoleProblems`, from `LAYOUT_ROLES`; text-style roles only when the design system has text styles; the cards
+need `card` or `panel`), so a missing role stops the check, not the build. A test keeps `LAYOUT_ROLES` in step with the
+roles `sections.ts` and `cards.ts` name.
 Tinplate turns on every one it can show (it has no cover and no Guidelines page).
 
 | Key | What it draws | Library check |

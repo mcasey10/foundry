@@ -452,6 +452,35 @@ export function pre11ConfigProblems(figma: Pre11Config): string[] {
   return problems;
 }
 
+/**
+ * The roles each opt-in layout draws with, so check:plugin can name a missing one before a build stops on it: `tokens`
+ * always, `text` (text-style roles) only when the design system has text styles (`tokens.typography`), and `either`,
+ * a list of which one is enough (the cards' fill: `card`, else `panel`). plugin/test/pre11.test.ts reads sections.ts and
+ * cards.ts, so a role added there must be added here too.
+ */
+export const LAYOUT_ROLES: Record<"componentSections" | "guidanceColumn" | "annotationLayout" | "variantLabels", { tokens: string[]; text: string[]; either?: string[] }> = {
+  componentSections: { tokens: ["surface", "text", "textMuted", "accent", "spaceMd", "spaceLg", "spaceXl"], text: ["textTitle", "textBody"] },
+  guidanceColumn: { tokens: ["text", "accent", "border", "radiusMd", "spaceXs", "spaceLg"], text: ["textHeading", "textBodyStrong", "textBody"], either: ["card", "panel"] },
+  annotationLayout: { tokens: ["accent", "onAccent", "radiusPill", "spaceXs", "spaceLg", "spaceXl"], text: ["textCaption", "textBody"] },
+  variantLabels: { tokens: ["text", "textMuted"], text: ["textLabel"] },
+};
+
+/**
+ * What's missing from the config's roles for the layouts switched on (check:plugin): each role a layout draws with that
+ * `roles` doesn't define. Text-style roles count only with text styles (`hasTextStyles`).
+ */
+export function layoutRoleProblems(figma: Pre11Config, roles: Record<string, string | undefined>, hasTextStyles: boolean): string[] {
+  const problems: string[] = [];
+  const on = { componentSections: !!figma.componentSections, guidanceColumn: !!figma.guidanceColumn, annotationLayout: !!figma.annotationLayout, variantLabels: !!figma.variantLabels };
+  for (const [key, need] of Object.entries(LAYOUT_ROLES) as [keyof typeof LAYOUT_ROLES, (typeof LAYOUT_ROLES)[keyof typeof LAYOUT_ROLES]][]) {
+    if (!on[key]) continue;
+    for (const role of need.tokens) if (!roles[role]) problems.push(`figma.${key} draws with roles.${role}, which foundry.config.json doesn't define`);
+    if (hasTextStyles) for (const role of need.text) if (!roles[role]) problems.push(`figma.${key} draws with roles.${role} (a text style), which foundry.config.json doesn't define`);
+    if (need.either && !need.either.some((r) => roles[r])) problems.push(`figma.${key} draws with roles.${need.either.join(" or, without it, roles.")}; foundry.config.json defines neither`);
+  }
+  return problems;
+}
+
 // ------------------------------------------------------------ Component sections: one Figma section per component
 
 /** A component section's padding: 40 at the sides and bottom, 72 at the top (room for Figma's own name label). */
