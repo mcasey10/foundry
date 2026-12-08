@@ -460,8 +460,8 @@ export function pre11ConfigProblems(figma: Pre11Config): string[] {
  */
 export const LAYOUT_ROLES: Record<"componentSections" | "guidanceColumn" | "annotationLayout" | "variantLabels", { tokens: string[]; text: string[]; either?: string[] }> = {
   componentSections: { tokens: ["surface", "text", "textMuted", "accent", "spaceMd", "spaceLg", "spaceXl", "space2xl", "space3xl"], text: ["textTitle", "textBody"] },
-  guidanceColumn: { tokens: ["text", "textMuted", "accent", "border", "radiusMd", "spaceXs", "spaceMd", "spaceXl"], text: ["textHeading", "textBodyStrong", "textBody"], either: ["card", "panel"] },
-  annotationLayout: { tokens: ["text", "accent", "onAccent", "radiusPill", "spaceXs", "spaceLg", "spaceXl"], text: ["textCaption", "textBody", "textBodyStrong"] },
+  guidanceColumn: { tokens: ["text", "textMuted", "accent", "border", "radiusMd", "spaceXs", "spaceMd", "spaceXl"], text: ["textHeading", "textBodyStrong", "textBody", "textLabel"], either: ["card", "panel"] },
+  annotationLayout: { tokens: ["text", "border", "accent", "onAccent", "radiusPill", "spaceXs", "spaceLg", "spaceXl"], text: ["textCaption", "textBody", "textBodyStrong"] },
   variantLabels: { tokens: ["text", "textMuted"], text: ["textLabel"] },
 };
 
@@ -613,16 +613,22 @@ export interface CardWords {
   /** The text of the Storybook link, the In code card's last line. */
   storybook: string;
   none: string;
+  /** The Definition's sub-heading over the variants (the others are `properties`, `parts`, `behavior`, `layout`). */
+  variants: string;
+  /** Each property type's name, by Figma's type (TEXT, BOOLEAN, INSTANCE_SWAP, SLOT); a type not named shows as itself. */
+  propertyTypes: Record<string, string>;
 }
 
 /**
- * A block of a card: an optional label, then its lines (one text), bulleted or not; `url` makes the text a link. A
- * block with `rows` is drawn as two columns instead, a row frame for each pair: the label `labelWidth` wide (muted, or
- * strong), the value filling the rest; its `lines` are then each row as "label<TAB>value" (or the label alone), which
- * is how the cards check reads the drawn rows.
+ * A block of a card: an optional sub-heading (small capitals, muted), an optional label, then its lines (one text),
+ * bulleted or not; `url` makes the text a link. A block with `rows` is drawn as two columns instead, a row frame for
+ * each pair: the label `labelWidth` wide (muted, or strong), the value filling the rest; with `rules`, each row has a
+ * hairline above it. Its `lines` are then each row as rowLines writes it, which is how the cards check reads the drawn
+ * rows.
  */
 export interface CardBlock {
   layer: string;
+  heading?: string;
   label?: string;
   lines: string[];
   bullets: boolean;
@@ -632,12 +638,19 @@ export interface CardBlock {
   labelWidth?: number;
   labelStrong?: boolean;
   rowGap?: "spaceXs" | "spaceMd";
+  rules?: boolean;
 }
 
-/** One row of a two-column block: a label and its value (empty when there's no note). */
+/**
+ * One row of a two-column block: a label and its value (empty when there's no note). `type` is a property's type
+ * name, shown small and muted after the label; a `group` row's label is a type name (small, muted) and its value the
+ * properties of that type, which goes under the label when it doesn't fit beside it on one line (rowStacks).
+ */
 export interface CardRow {
   label: string;
   value: string;
+  type?: string;
+  group?: boolean;
 }
 
 /**
@@ -646,13 +659,25 @@ export interface CardRow {
  */
 export const CARD_LABELS = { facts: 120, usage: 120, values: 200, settings: 160 };
 
-/** A two-column block's lines, as the cards check reads them: "label<TAB>value", or the label alone. */
-export const rowLines = (rows: CardRow[]) => rows.map((r) => (r.value ? `${r.label}\t${r.value}` : r.label));
+/** A two-column block's lines, as the cards check reads them: "label[ type]<TAB>value", or the label alone. */
+export const rowLines = (rows: readonly CardRow[]) => rows.map((r) => `${r.label}${r.type ? ` ${r.type}` : ""}${r.value ? `\t${r.value}` : ""}`);
+
+/**
+ * Whether a group row's value goes under its label: when, set on one line, it's wider than the value column (the
+ * block's inside less the label column and the gap between them).
+ */
+export const rowStacks = (valueWidth: number, inside: number, labelWidth: number, gap: number) => valueWidth > inside - labelWidth - gap;
 
 /** A two-column block. */
-function rowsBlock(layer: string, rows: CardRow[], o: { label?: string; labelWidth: number; labelStrong?: boolean; rowGap: "spaceXs" | "spaceMd" }): CardBlock {
-  return { layer, label: o.label, lines: rowLines(rows), bullets: false, rows, labelWidth: o.labelWidth, labelStrong: o.labelStrong, rowGap: o.rowGap };
+function rowsBlock(layer: string, rows: CardRow[], o: { heading?: string; label?: string; labelWidth: number; labelStrong?: boolean; rowGap: "spaceXs" | "spaceMd"; rules?: boolean }): CardBlock {
+  const block: CardBlock = { layer, label: o.label, lines: rowLines(rows), bullets: false, rows, labelWidth: o.labelWidth, labelStrong: o.labelStrong, rowGap: o.rowGap };
+  if (o.heading) block.heading = o.heading;
+  if (o.rules) block.rules = true;
+  return block;
 }
+
+/** The order property types are grouped in; any other type follows. */
+const TYPE_ORDER = ["TEXT", "BOOLEAN", "INSTANCE_SWAP", "SLOT"];
 
 export interface GuidanceCard {
   /** The card's frame name ("Card/Description"). */
@@ -685,32 +710,44 @@ export interface CardsInput {
 }
 
 /**
- * The Definition card's blocks: the variants (a note per value), a foot line, the properties, then parts, behavior,
- * layout. An axis with notes, and the properties with notes, are two columns (each value or property, then its note);
- * without notes they stay bullet lists.
+ * The Definition card's blocks, as the approved picture: under the sub-heading `variants`, each axis (its name as the
+ * label) with its values, then a foot line; under `properties`, the properties; then `parts`, `behavior` and `layout`
+ * as bullet lines under their sub-headings. An axis with notes is two columns with rules (each value, then its note;
+ * a value without a note keeps its row), without notes a bullet list. Properties are always two columns with rules:
+ * one with a note shows its name and type name, then the note; the others are grouped by type, a row per type (its
+ * name, then the properties of that type).
  */
 function definitionBlocks(input: CardsInput, words: CardWords): CardBlock[] {
   const d = input.doc.definition;
   const blocks: CardBlock[] = [];
-  for (const [axis, values] of Object.entries(input.variants)) {
+  const typeName = (t: string | undefined) => (t ? words.propertyTypes[t] ?? t : "");
+  for (const [i, [axis, values]] of Object.entries(input.variants).entries()) {
     const notes = d?.variantNotes?.[axis];
+    const heading = i === 0 ? words.variants : undefined;
     if (notes && Object.keys(notes).length) {
-      blocks.push(rowsBlock(`Variants/${axis}`, values.map((v) => ({ label: v, value: notes[v] ?? "" })), { label: axis, labelWidth: CARD_LABELS.values, labelStrong: true, rowGap: "spaceXs" }));
-    } else blocks.push({ layer: `Variants/${axis}`, label: axis, lines: [...values], bullets: true });
+      blocks.push(rowsBlock(`Variants/${axis}`, values.map((v) => ({ label: v, value: notes[v] ?? "" })), { heading, label: axis, labelWidth: CARD_LABELS.values, labelStrong: true, rowGap: "spaceXs", rules: true }));
+    } else {
+      const block: CardBlock = { layer: `Variants/${axis}`, label: axis, lines: [...values], bullets: true };
+      if (heading) block.heading = heading;
+      blocks.push(block);
+    }
   }
   if (d?.variantFoot) blocks.push({ layer: "Variants foot", lines: [d.variantFoot], bullets: false });
   if (input.properties.length) {
-    const notes = d?.propertyNotes;
-    if (notes && Object.keys(notes).length) {
-      blocks.push(rowsBlock("Properties", input.properties.map((p) => ({ label: p.name, value: notes[p.name] ?? "" })), { label: words.properties, labelWidth: CARD_LABELS.values, labelStrong: true, rowGap: "spaceXs" }));
-    } else blocks.push({ layer: "Properties", label: words.properties, lines: input.properties.map((p) => p.name), bullets: true });
+    const notes = d?.propertyNotes ?? {};
+    const rows: CardRow[] = input.properties.filter((p) => notes[p.name]).map((p) => ({ label: p.name, type: typeName(p.type) || undefined, value: notes[p.name] }));
+    const plain = input.properties.filter((p) => !notes[p.name]);
+    const types = [...new Set(plain.map((p) => p.type ?? ""))].sort((a, b) => (TYPE_ORDER.indexOf(a) + 1 || 99) - (TYPE_ORDER.indexOf(b) + 1 || 99));
+    for (const t of types) rows.push({ label: typeName(t) || words.none, value: plain.filter((p) => (p.type ?? "") === t).map((p) => p.name).join(", "), group: true });
+    for (const r of rows) if (!r.type) delete r.type;
+    blocks.push(rowsBlock("Properties", rows, { heading: words.properties, labelWidth: CARD_LABELS.values, labelStrong: true, rowGap: "spaceXs", rules: true }));
   }
   if (!d) {
     if (input.doc.details.trim()) blocks.push({ layer: "Details", lines: [input.doc.details], bullets: false });
     return blocks;
   }
-  for (const [layer, label, lines] of [["Parts", words.parts, d.parts], ["Behavior", words.behavior, d.behavior], ["Layout", words.layout, d.layout]] as const) {
-    if (lines?.length) blocks.push({ layer, label, lines: [...lines], bullets: true });
+  for (const [layer, heading, lines] of [["Parts", words.parts, d.parts], ["Behavior", words.behavior, d.behavior], ["Layout", words.layout, d.layout]] as const) {
+    if (lines?.length) blocks.push({ layer, heading, lines: [...lines], bullets: true });
   }
   return blocks;
 }
@@ -782,19 +819,25 @@ export function definitionProblems(name: string, d: DefinitionWords | undefined,
   }
   if (d?.variantFoot !== undefined && !d.variantFoot.trim()) problems.push(`${name}: the variants' foot line is empty`);
   // Coverage, as drawn: each value once in its axis's block, each property once in Properties.
-  const placeholder: CardWords = { description: "", definition: "", usage: "", code: "", category: "", status: "", builtFrom: "", properties: "Properties", parts: "", behavior: "", layout: "", use: "", dont: "", related: "", storybook: "", none: "" };
+  const placeholder: CardWords = { description: "", definition: "", usage: "", code: "", category: "", status: "", builtFrom: "", properties: "Properties", parts: "", behavior: "", layout: "", use: "", dont: "", related: "", storybook: "", none: "", variants: "", propertyTypes: {} };
   const blocks = definitionBlocks({ name, category: "", builtFrom: [], variants: def.variants, properties: def.properties, doc: { description: "", details: "", use: "", dont: "", definition: d } , related: [] }, placeholder);
-  const named = (line: string, item: string) => line === item || line.startsWith(`${item}\t`);
+  // What a block shows by name: a row's label (a group row's value lists its properties), or a bullet line.
+  const shown = (b: CardBlock | undefined): string[] => {
+    if (!b?.rows) return b?.lines ?? [];
+    const out: string[] = [];
+    for (const r of b.rows) out.push(...(r.group ? r.value.split(", ") : [r.label]));
+    return out;
+  };
   for (const [axis, values] of Object.entries(def.variants)) {
-    const lines = blocks.find((b) => b.layer === `Variants/${axis}`)?.lines ?? [];
+    const items = shown(blocks.find((b) => b.layer === `Variants/${axis}`));
     for (const v of new Set(values)) {
-      const n = lines.filter((l) => named(l, v)).length;
+      const n = items.filter((l) => l === v).length;
       if (n !== 1) problems.push(`${name}: the Definition shows ${axis}=${v} ${n} times; exactly once`);
     }
   }
-  const propLines = blocks.find((b) => b.layer === "Properties")?.lines ?? [];
+  const propItems = shown(blocks.find((b) => b.layer === "Properties"));
   for (const p of props) {
-    const n = propLines.filter((l) => named(l, p)).length;
+    const n = propItems.filter((l) => l === p).length;
     if (n !== 1) problems.push(`${name}: the Definition shows the property "${p}" ${n} times; exactly once`);
   }
   return problems;

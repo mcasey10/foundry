@@ -43,6 +43,7 @@ import {
   pairStacked,
   pre11ConfigProblems,
   reachRight,
+  rowStacks,
   scaledPlacement,
   sectionPlaces,
   sectionProblems,
@@ -151,6 +152,7 @@ const CARD_WORDS: CardWords = {
   description: "Description", definition: "Definition", usage: "Usage guidance", code: "In code",
   category: "Category", status: "Status", builtFrom: "Built from", properties: "Properties", parts: "Parts", behavior: "Behavior",
   layout: "Layout", use: "Use when", dont: "Don't use when", related: "Related", storybook: "Storybook", none: "none",
+  variants: "Variants", propertyTypes: { TEXT: "Text", BOOLEAN: "Boolean", INSTANCE_SWAP: "Instance", SLOT: "Slot" },
 };
 const FUND: CardsInput = {
   name: "Data/Fund row",
@@ -187,14 +189,16 @@ test("cards: the four cards, their blocks and lines, from the registry and the d
   assert.deepEqual(cards[0].blocks[0], { layer: "Summary", lines: ["One fund in a list. Modes say how it's managed."], bullets: false });
   assert.deepEqual([facts.layer, facts.lines, facts.bullets, facts.labelWidth, facts.labelStrong, facts.rowGap], ["Facts", ["Category\tData", "Status\tReady", "Built from\tData/Badge"], false, CARD_LABELS.facts, undefined, "spaceXs"]);
   assert.deepEqual(facts.rows, [{ label: "Category", value: "Data" }, { label: "Status", value: "Ready" }, { label: "Built from", value: "Data/Badge" }]);
-  // The Definition: an axis with notes and the properties with notes as two columns (values 200 wide, strong); a value
-  // or property without a note keeps its row with no value.
+  // The Definition, as the approved picture: under "Variants", each axis (its name the label) as two columns with rules
+  // (values 200 wide, strong; a value without a note keeps its row); under "Properties", a noted property with its type
+  // name, then the others grouped by type; parts and behavior under their sub-headings.
   const [mode, foot, props, parts, behavior] = cards[1].blocks;
-  assert.deepEqual([mode.layer, mode.label, mode.lines, mode.bullets, mode.labelWidth, mode.labelStrong], ["Variants/Mode", "Mode", ["automated\tmanaged by the system", "active", "inactive\tno longer held"], false, CARD_LABELS.values, true]);
+  assert.deepEqual([mode.layer, mode.heading, mode.label, mode.lines, mode.bullets, mode.labelWidth, mode.labelStrong, mode.rules], ["Variants/Mode", "Variants", "Mode", ["automated\tmanaged by the system", "active", "inactive\tno longer held"], false, CARD_LABELS.values, true, true]);
   assert.deepEqual(foot, { layer: "Variants foot", lines: ["Every mode keeps the figures aligned right."], bullets: false });
-  assert.deepEqual([props.layer, props.label, props.lines, props.labelWidth], ["Properties", "Properties", ["Symbol\tthe fund's ticker-like code", "Show badge"], CARD_LABELS.values]);
-  assert.deepEqual(parts, { layer: "Parts", label: "Parts", lines: ["Symbol over name", "Figures aligned right"], bullets: true });
-  assert.deepEqual(behavior, { layer: "Behavior", label: "Behavior", lines: ["Expands to show its lots"], bullets: true });
+  assert.deepEqual([props.layer, props.heading, props.label, props.lines, props.labelWidth, props.rules], ["Properties", "Properties", undefined, ["Symbol Text\tthe fund's ticker-like code", "Boolean\tShow badge"], CARD_LABELS.values, true]);
+  assert.deepEqual(props.rows, [{ label: "Symbol", type: "Text", value: "the fund's ticker-like code" }, { label: "Boolean", value: "Show badge", group: true }]);
+  assert.deepEqual(parts, { layer: "Parts", heading: "Parts", lines: ["Symbol over name", "Figures aligned right"], bullets: true });
+  assert.deepEqual(behavior, { layer: "Behavior", heading: "Behavior", lines: ["Expands to show its lots"], bullets: true });
   const usage = cards[2].blocks[0];
   assert.deepEqual([usage.lines, usage.labelWidth, usage.rowGap], [["Use when\ta list shows funds", "Don't use when\tone figure stands alone", "Related\tGuidelines › Figures"], CARD_LABELS.usage, "spaceMd"]);
   assert.deepEqual([CARD_LABELS.facts, CARD_LABELS.usage, CARD_LABELS.values, CARD_LABELS.settings], [120, 120, 200, 160]);
@@ -209,7 +213,27 @@ test("cards: without a definition, the Definition lists the variants and propert
   const def = cards.find((c) => c.layer === "Card/Definition")!;
   assert.deepEqual(def.blocks.map((b) => b.layer), ["Variants/Mode", "Properties", "Details"]);
   assert.deepEqual(def.blocks[0].lines, ["automated", "active", "inactive"]);
+  assert.equal(def.blocks[0].heading, "Variants");
+  // Without notes the properties are grouped by type, one row a type, in Text, Boolean, Instance, Slot order.
+  assert.deepEqual(def.blocks[1].lines, ["Text\tSymbol", "Boolean\tShow badge"]);
   assert.deepEqual(def.blocks[2].lines, [FUND.doc.details]);
+});
+
+test("cards: properties grouped by type in order, a type without a name shown as itself; each property shown once", () => {
+  const props = [
+    { name: "Slot", type: "SLOT" }, { name: "Show icon", type: "BOOLEAN" }, { name: "Label", type: "TEXT" },
+    { name: "Icon", type: "INSTANCE_SWAP" }, { name: "Value", type: "TEXT" }, { name: "Odd", type: "VARIANT_LIKE" },
+  ];
+  const { cards } = guidanceCards({ ...FUND, properties: props, doc: { ...FUND.doc, definition: { propertyNotes: { Label: "the words" } } } }, CARD_WORDS);
+  const p = cards[1].blocks.find((b) => b.layer === "Properties")!;
+  assert.deepEqual(p.lines, ["Label Text\tthe words", "Text\tValue", "Boolean\tShow icon", "Instance\tIcon", "Slot\tSlot", "VARIANT_LIKE\tOdd"]);
+  assert.deepEqual(definitionProblems("X", { propertyNotes: { Label: "the words" } }, { variants: {}, properties: props }), []);
+});
+
+test("cards: a group row's list goes under its label only when it doesn't fit beside it on one line", () => {
+  // Copper's card inside 686, the values' label column 200, 16 between: 470 for the list.
+  assert.equal(rowStacks(470, 686, CARD_LABELS.values, 16), false);
+  assert.equal(rowStacks(471, 686, CARD_LABELS.values, 16), true);
 });
 
 test("cards: no card is drawn empty; no In code card or Full guidance line while links point into Figma", () => {

@@ -12,7 +12,7 @@ import { Kit, pageOf } from "../../core/helpers";
 import { ensureFrame, ensureText, prune } from "../../core/ensure";
 import { roleVar, roleStyle } from "../../core/roles";
 import { setup } from "../../core/setup";
-import { categoryOf, guidanceCards, insideWidth, rowLines, type CardBlock, type GuidanceCard } from "../../core/plan";
+import { categoryOf, guidanceCards, insideWidth, rowLines, rowStacks, type CardBlock, type GuidanceCard } from "../../core/plan";
 import { noteProblem } from "../../core/problems";
 
 /** A card's width, as the header card's. */
@@ -30,21 +30,53 @@ function writeBullets(t: TextNode, bullets: boolean) {
 
 /**
  * A two-column block (block.rows): a frame named as the block, a row frame "Row <n>" for each pair, the label
- * `labelWidth` wide (muted, or strong) and the value filling the rest, spaceXl apart; rows block.rowGap apart.
+ * `labelWidth` wide (muted, or strong) and the value filling the rest, spaceXl apart; rows block.rowGap apart, or, with
+ * block.rules, touching, each with a hairline (the border role) above it and spaceXs above and below its words. A
+ * property's type name follows its name in the label column ("Label cell": the name, then "Type", small and muted,
+ * wrapping). A group row's label is a type name, small and muted; its value goes under the label when it doesn't fit
+ * beside it on one line (plan.ts rowStacks). `inside` is the card's inside width.
  */
-async function drawRows(kit: Kit, card: FrameNode, block: CardBlock, index: number): Promise<FrameNode> {
-  const f = ensureFrame(card, block.layer, { gap: roleVar(kit, block.rowGap ?? "spaceXs") }, index);
+async function drawRows(kit: Kit, card: FrameNode, block: CardBlock, index: number, inside: number): Promise<FrameNode> {
+  const f = ensureFrame(card, block.layer, { gap: block.rules ? 0 : roleVar(kit, block.rowGap ?? "spaceXs"), fillWidth: true }, index);
   if (f.layoutSizingHorizontal !== "FILL") f.layoutSizingHorizontal = "FILL";
+  const labelWidth = block.labelWidth ?? 120;
   const rows: SceneNode[] = [];
   for (const [i, r] of (block.rows ?? []).entries()) {
-    const row = ensureFrame(f, `Row ${i + 1}`, { direction: "HORIZONTAL", gap: roleVar(kit, "spaceXl") }, i);
+    const rowOptions = (stacked: boolean) => ({
+      direction: stacked ? ("VERTICAL" as const) : ("HORIZONTAL" as const),
+      gap: roleVar(kit, stacked ? "spaceXs" : "spaceXl"),
+      padding: block.rules ? { y: roleVar(kit, "spaceXs") } : 0,
+      stroke: block.rules ? roleVar(kit, "border") : undefined,
+      strokeSides: block.rules ? { top: 1, right: 0, bottom: 0, left: 0 } : undefined,
+    });
+    let row = ensureFrame(f, `Row ${i + 1}`, rowOptions(false), i);
+    // A group row's list is measured on one line, beside its label (the row's gap as drawn): if it doesn't fit, it
+    // goes under the label.
+    if (r.group && r.value) {
+      const probe = await ensureText(kit, row, "Value", r.value, roleStyle("textBody"), roleVar(kit, "text"), 1);
+      if (probe.textAutoResize !== "WIDTH_AND_HEIGHT") probe.textAutoResize = "WIDTH_AND_HEIGHT";
+      if (rowStacks(probe.width, inside, labelWidth, row.itemSpacing)) row = ensureFrame(f, `Row ${i + 1}`, rowOptions(true), i);
+    }
     if (row.layoutSizingHorizontal !== "FILL") row.layoutSizingHorizontal = "FILL";
-    const label = await ensureText(kit, row, "Label", r.label, roleStyle(block.labelStrong ? "textBodyStrong" : "textBody"), roleVar(kit, block.labelStrong ? "text" : "textMuted"), 0);
-    if (label.textAutoResize !== "HEIGHT") label.textAutoResize = "HEIGHT";
-    if (label.width !== block.labelWidth) label.resize(block.labelWidth ?? 120, label.height);
-    const kept: SceneNode[] = [label];
+    const kept: SceneNode[] = [];
+    const muted = r.group || !block.labelStrong;
+    const labelStyle = r.group ? "textLabel" : block.labelStrong ? "textBodyStrong" : "textBody";
+    if (r.type) {
+      const cell = ensureFrame(row, "Label cell", { direction: "HORIZONTAL", gap: roleVar(kit, "spaceXs"), wrap: true, width: labelWidth }, 0);
+      const name = await ensureText(kit, cell, "Label", r.label, roleStyle(labelStyle), roleVar(kit, muted ? "textMuted" : "text"), 0);
+      const type = await ensureText(kit, cell, "Type", r.type, roleStyle("textLabel"), roleVar(kit, "textMuted"), 1);
+      for (const t of [name, type]) if (t.textAutoResize !== "WIDTH_AND_HEIGHT") t.textAutoResize = "WIDTH_AND_HEIGHT";
+      prune(cell, [name, type]);
+      kept.push(cell);
+    } else {
+      const label = await ensureText(kit, row, "Label", r.label, roleStyle(labelStyle), roleVar(kit, muted ? "textMuted" : "text"), 0);
+      if (label.textAutoResize !== "HEIGHT") label.textAutoResize = "HEIGHT";
+      if (label.width !== labelWidth) label.resize(labelWidth, label.height);
+      kept.push(label);
+    }
     if (r.value) {
       const value = await ensureText(kit, row, "Value", r.value, roleStyle("textBody"), roleVar(kit, "text"), 1);
+      if (value.textAutoResize !== "HEIGHT") value.textAutoResize = "HEIGHT";
       if (value.layoutSizingHorizontal !== "FILL") value.layoutSizingHorizontal = "FILL";
       kept.push(value);
     }
@@ -55,15 +87,21 @@ async function drawRows(kit: Kit, card: FrameNode, block: CardBlock, index: numb
   return f;
 }
 
-/** One block of a card: its label (if any) and its text (or its rows), matched by layer name. */
-async function drawBlock(kit: Kit, card: FrameNode, block: CardBlock, keep: SceneNode[]) {
+/** One block of a card: its sub-heading and label (if any) and its text (or its rows), matched by layer name. */
+async function drawBlock(kit: Kit, card: FrameNode, block: CardBlock, keep: SceneNode[], inside: number) {
+  if (block.heading) {
+    const heading = await ensureText(kit, card, `${block.layer} heading`, block.heading, roleStyle("textLabel"), roleVar(kit, "textMuted"), keep.length);
+    if (heading.textCase !== "UPPER") heading.textCase = "UPPER";
+    if (heading.layoutSizingHorizontal !== "FILL") heading.layoutSizingHorizontal = "FILL";
+    keep.push(heading);
+  }
   if (block.label) {
     const label = await ensureText(kit, card, `${block.layer} label`, block.label, roleStyle("textBodyStrong"), roleVar(kit, "text"), keep.length);
     if (label.layoutSizingHorizontal !== "FILL") label.layoutSizingHorizontal = "FILL";
     keep.push(label);
   }
   if (block.rows) {
-    keep.push(await drawRows(kit, card, block, keep.length));
+    keep.push(await drawRows(kit, card, block, keep.length, inside));
     return;
   }
   const t = await ensureText(kit, card, block.layer, block.lines.join("\n"), roleStyle("textBody"), roleVar(kit, block.url ? "accent" : "text"), keep.length);
@@ -113,7 +151,8 @@ export async function drawCards(kit: Kit, content: ComponentsContent, column: Fr
       radius: roleVar(kit, "radiusMd"),
     }, i);
     const keep: SceneNode[] = [await ensureText(kit, f, "Title", card.title, roleStyle("textHeading"), roleVar(kit, "text"), 0)];
-    for (const block of card.blocks) await drawBlock(kit, f, block, keep);
+    const inside = insideWidth({ width: f.width, paddingLeft: f.paddingLeft, paddingRight: f.paddingRight, strokeWeight: typeof f.strokeWeight === "number" ? f.strokeWeight : 0, strokesIncludedInLayout: f.strokesIncludedInLayout });
+    for (const block of card.blocks) await drawBlock(kit, f, block, keep, inside);
     prune(f, keep);
     frames.push(f);
   }
@@ -132,16 +171,17 @@ export function drawnCards(column: FrameNode) {
   for (const card of cards) {
     for (const block of card.children.filter((c): c is FrameNode => c.type === "FRAME")) {
       const rows = block.children.filter((r): r is FrameNode => r.type === "FRAME").map((r) => {
-        const label = r.findChild((n) => n.type === "TEXT" && n.name === "Label") as TextNode | null;
+        const label = r.findOne((n) => n.type === "TEXT" && n.name === "Label") as TextNode | null;
+        const type = r.findOne((n) => n.type === "TEXT" && n.name === "Type") as TextNode | null;
         const value = r.findChild((n) => n.type === "TEXT" && n.name === "Value") as TextNode | null;
-        return { label: label?.characters ?? "", value: value?.characters ?? "" };
+        return { label: label?.characters ?? "", type: type?.characters, value: value?.characters ?? "" };
       });
       const lines = rowLines(rows);
       texts.push({ card: card.name, layer: block.name, characters: lines.join("\n"), bullets: lines.map(() => false), width: block.width });
     }
   }
   for (const card of cards) texts.push(...
-    (card.children.filter((c) => c.type === "TEXT" && c.name !== "Title" && !c.name.endsWith(" label")) as TextNode[]).map((t) => {
+    (card.children.filter((c) => c.type === "TEXT" && c.name !== "Title" && !c.name.endsWith(" label") && !c.name.endsWith(" heading")) as TextNode[]).map((t) => {
       const lines = t.characters.split("\n");
       let at = 0;
       const bullets = lines.map((l) => {

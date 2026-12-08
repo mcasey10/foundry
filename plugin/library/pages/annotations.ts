@@ -16,7 +16,8 @@
 //   • `figma.annotationLayout: "two-column"`: the notes beside numbered circles, 448 wide, on the left ("Body" › "Notes");
 //     key settings, accessibility and wording in the right column ("Body" › "Right"), which starts at the example's
 //     center line, never closer than 32 to the notes, 448 to 720 wide (plan.ts annotationColumns); key settings as two
-//     columns ("Settings" › "Row <n>": the property 160 wide, then its note); do and don't stacked under a wide
+//     columns ("Settings" › "Rows" › "Row <n>": the property 160 wide, then its note; a hairline above each row);
+//     do and don't stacked under a wide
 //     example, side by side for a tall one. No center line is drawn.
 
 import type { ComponentsContent } from "../../../format/figma";
@@ -281,14 +282,18 @@ export async function drawAnnotations(
     }
     const right = frame("Right", { gap: roleVar(kit, "spaceLg"), width: cols.width });
     body.appendChild(right);
-    // Key settings as two columns (each property, CARD_LABELS.settings wide, then its note), as the approved picture.
+    // Key settings as two columns (each property, CARD_LABELS.settings wide, then its note), each row with a hairline
+    // above it, as the approved picture.
     const set = frame("Settings", { gap: roleVar(kit, "spaceXs"), width: cols.width });
     right.appendChild(set);
     set.layoutSizingHorizontal = "FILL";
     await heading(kit, set, words.settings);
+    const rowsFrame = frame("Rows", { gap: 0, width: cols.width });
+    set.appendChild(rowsFrame);
+    rowsFrame.layoutSizingHorizontal = "FILL";
     for (const [i, s] of a.settings.entries()) {
-      const row = frame(`Row ${i + 1}`, { direction: "HORIZONTAL", gap: roleVar(kit, "spaceXl"), width: cols.width });
-      set.appendChild(row);
+      const row = frame(`Row ${i + 1}`, { direction: "HORIZONTAL", gap: roleVar(kit, "spaceXl"), width: cols.width, padding: { y: roleVar(kit, "spaceXs") }, stroke: roleVar(kit, "border"), strokeSides: { top: 1, right: 0, bottom: 0, left: 0 } });
+      rowsFrame.appendChild(row);
       row.layoutSizingHorizontal = "FILL";
       const label = await text(kit, s.property, roleStyle("textBodyStrong"), roleVar(kit, "text"));
       row.appendChild(label);

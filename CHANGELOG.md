@@ -224,10 +224,12 @@ All notable changes to Foundry are recorded here. The format follows
   - `figma.guidanceColumn: "cards"`: the guidance column in four cards (Description, Definition, Usage guidance, In
     code; `components.cards`, the optional `card` role), from the registry's new optional `definition` and `code`
     fields (`DocDefinition`), falling back to `details` (`plugin/library/pages/cards.ts`); label and value pairs as
-    two columns (`CARD_LABELS`); `check:docs` checks each `definition`;
+    two columns (`CARD_LABELS`); the Definition's sub-headings, its tables with a hairline above each row, and its
+    properties without notes grouped by type (the words `components.cards.variants` and `propertyTypes`); `check:docs`
+    checks each `definition`;
   - `figma.annotationLayout: "two-column"`: the annotation block's notes beside numbered circles and its right column at the
-    example's center line, 448 to 720 px wide, key settings as two columns; the registry's optional `sideMarkers` (0
-    to 6) down the example's side;
+    example's center line, 448 to 720 px wide, key settings as two columns with rules; the registry's optional
+    `sideMarkers` (0 to 6) down the example's side;
   - `figma.stackSetsWiderThan`: a set wider than this is laid out in one column;
   - `figma.variantLabels`: each set's columns and rows labelled outside it, in a "Variants/<name>" frame; crowded
     column labels alternate over two lines;

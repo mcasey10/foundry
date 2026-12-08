@@ -91,6 +91,8 @@ const content = {
       related: "Related",
       storybook: "Storybook",
       none: "none",
+      variants: "Variants",
+      propertyTypes: { TEXT: "Text", BOOLEAN: "Boolean", INSTANCE_SWAP: "Instance", SLOT: "Slot" },
     },
   },
 } satisfies FigmaContent;

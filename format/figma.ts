@@ -203,6 +203,10 @@ export interface ComponentsContent {
     related: string;
     storybook: string;
     none: string;
+    /** The Definition's sub-heading over the variants. */
+    variants: string;
+    /** Each property type's name, by Figma's type: TEXT, BOOLEAN, INSTANCE_SWAP, SLOT. */
+    propertyTypes: Record<string, string>;
   };
 }
 
