@@ -234,7 +234,8 @@ All notable changes to Foundry are recorded here. The format follows
   - `figma.pageGroups`: page dividers and "❖ <LABEL>" label pages between groups of library pages;
   - `figma.guidance: "sections"`: guidance in each component's section; no "Component usage" on the Guidelines page,
     and links to a component's guidance open its section;
-  - the cover helpers `placeScaled` and `callouts` for a montage hook.
+  - the cover helpers `placeScaled` and `callouts` for a montage hook, the callouts kept clear of the title block as far
+    as its widest line reaches (`reachRight`), and the tagline's optional `wrap`, which sets it at `titleWidth`.
 
   Every number comes from a pure function in `plugin/core/plan.ts` (`sectionPlaces`, `contentsList`, `guidanceCards`,
   `definitionProblems`, `annotationColumns`, `markerNumbers`, `stackedColumnProp`, `variantLabels`,

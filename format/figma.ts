@@ -143,8 +143,11 @@ export interface CoverContent {
   eyebrow?: CoverType & { text: string };
   /** The name; `nudge` moves it left so a round first letter lines up optically with the lines around it. */
   name: CoverType & { nudge?: number };
-  /** The tagline; `breakAfter` starts a second line after that word. */
-  tagline?: CoverType & { breakAfter?: string };
+  /**
+   * The tagline; `breakAfter` starts a second line after that word. With `wrap` (pre.11), it wraps at `titleWidth`
+   * instead of running at its natural width, so it stays inside the title block.
+   */
+  tagline?: CoverType & { breakAfter?: string; wrap?: boolean };
   /** The version, in an outlined pill. */
   version?: CoverType & { text: Words };
   /** An address under the version, underlined so it isn't marked by color alone. */

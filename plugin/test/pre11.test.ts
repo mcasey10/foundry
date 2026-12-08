@@ -42,6 +42,7 @@ import {
   pageOrderProblems,
   pairStacked,
   pre11ConfigProblems,
+  reachRight,
   scaledPlacement,
   sectionPlaces,
   sectionProblems,
@@ -551,6 +552,18 @@ test("cover: Copper's card (448 × 1025) scales to 800 high (0.78), its right ed
   assert.equal(p.height, 800);
   assert.equal(round(p.x), 1474.34);
   assert.equal(p.y, 80);
+});
+
+test("cover: the title block reaches as far as its widest line, so a tagline running past it is caught", () => {
+  // Copper's title block (800 at x 96) with a tagline at its natural width (1023): it reaches 1119, past the callouts'
+  // text at 946.34, so calloutPlaces names it; wrapped at 800, it reaches 896 and clears them.
+  const p = scaledPlacement({ width: 448, height: 1011, rootWidth: 1920, rootHeight: 960, vpad: 80, right: 96 });
+  const long = reachRight({ x: 96, width: 800 }, [{ x: 0, width: 569 }, { x: 0, width: 800 }, { x: 0, width: 1023 }]);
+  assert.equal(long, 1119);
+  assert.deepEqual(calloutPlaces(p, [100, 300, 500], long).problems.length, 1);
+  const wrapped = reachRight({ x: 96, width: 800 }, [{ x: 0, width: 569 }, { x: 0, width: 800 }, { x: 0, width: 800 }]);
+  assert.equal(wrapped, 896);
+  assert.deepEqual(calloutPlaces(p, [100, 300, 500], wrapped).problems, []);
 });
 
 test("cover: the three approved callouts, from the parts' centers; circles 4 apart; the text clear of the title", () => {

@@ -8,8 +8,9 @@
 // pre.11, for the montage hook, each opt-in: `placeScaled` scales an instance (InstanceNode.rescale, so it stays
 // linked) to the cover's height less a padding above and below and puts it at the right edge (plan.ts
 // scaledPlacement); `callouts` points at named layers of that instance with numbered circles, a line to the card, and a
-// right-aligned label (and a muted line) on the left (plan.ts calloutPlaces). The library checks then confirm the cover's
-// size, that the instance is linked, and that every callout found its layer.
+// right-aligned label (and a muted line) on the left (plan.ts calloutPlaces), kept clear of the title block as far as its
+// widest line reaches (reachRight). The tagline's `wrap` sets it at the title block's width. The library checks then
+// confirm the cover's size, that the instance is linked, and that every callout found its layer.
 
 import type { CoverContent, CoverType } from "../../../format/figma";
 import { Kit, frame, bindFill, pluginKey } from "../../core/helpers";
@@ -17,7 +18,7 @@ import { warn } from "../../core/log";
 import { roleVar } from "../../core/roles";
 import { typography } from "../../core/tokens";
 import { noteProblem } from "../../core/problems";
-import { CALLOUT, calloutPlaces, scaledPlacement, type Box } from "../../core/plan";
+import { CALLOUT, calloutPlaces, reachRight, scaledPlacement, type Box } from "../../core/plan";
 import { docPage, docPageDone, docFacts, words, shownUrl } from "../docPage";
 
 /** The design system's own drawing on the cover. */
@@ -86,8 +87,10 @@ export async function callouts(kit: Kit, root: FrameNode, instance: InstanceNode
   if (record) record.callouts = found.map(({ p, node }) => ({ layer: p.layer, found: !!node }));
   const placed = found.filter((f) => f.node && f.node.absoluteBoundingBox);
   const centers = placed.map((f) => f.node!.absoluteBoundingBox!.y + f.node!.absoluteBoundingBox!.height / 2 - top);
+  // The title block's right edge, as far as its widest line reaches (a text set at its natural width can run past the
+  // block), so the callouts' text is kept clear of what's drawn, not just of the frame.
   const title = root.findChild((n) => n.name === "Title");
-  const titleRight = title ? title.x + title.width : 0;
+  const titleRight = title ? reachRight(title, "children" in title ? title.children : []) : 0;
   const card = { x: instance.x, y: instance.y, width: instance.width, height: instance.height };
   const { circles, lines, texts, problems } = calloutPlaces(card, centers, titleRight);
   for (const p of problems) noteProblem(p);
@@ -168,7 +171,13 @@ export async function buildCover(kit: Kit, page: PageNode, content: CoverContent
   if (content.tagline && facts.tagline) {
     const after = content.tagline.breakAfter;
     const chars = after ? facts.tagline.replace(` ${after} `, ` ${after}\n`) : facts.tagline;
-    title.appendChild(await coverText(kit, chars, content.tagline, roleVar(kit, "textMuted")));
+    const tagline = await coverText(kit, chars, content.tagline, roleVar(kit, "textMuted"));
+    title.appendChild(tagline);
+    // pre.11, opt-in: wrapped at the title block's width (else at its natural width, as before).
+    if (content.tagline.wrap) {
+      tagline.textAutoResize = "HEIGHT";
+      tagline.resize(content.titleWidth, tagline.height);
+    }
   }
   if (content.version) {
     const version = frame("Version", {

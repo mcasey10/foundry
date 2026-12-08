@@ -1032,8 +1032,11 @@ height? })` scales a fresh instance to the cover's height less `vpad` above and 
 linked; `rescale` multiplies, so an instance already scaled is refused) and puts it `right` from the right edge
 (`scaledPlacement`); `callouts(kit, root, instance, parts)` gives each `{ layer, label, line? }` a numbered 32 px circle
 at the layer's vertical center, a 40 px line to the card and a right-aligned label (and a muted line) 440 px wide on
-the left (`calloutPlaces`; a callout that would reach the title block is a library-check failure). The cover's library
-check confirms its size, that the instance is linked, and that every callout found its layer.
+the left (`calloutPlaces`; a callout that would reach the title block, as far as its widest line reaches (`reachRight`),
+is a library-check failure). The cover's `tagline.wrap: true` (in its words, `CoverContent`) sets the tagline at
+`titleWidth`, so it wraps inside the title block instead of running at its natural width; without it the tagline is as
+before. The cover's library check confirms its size, that the instance is linked, and that every callout found its
+layer.
 
 ### Reading a build's console
 

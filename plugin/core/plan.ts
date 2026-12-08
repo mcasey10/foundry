@@ -1097,9 +1097,17 @@ export function scaledPlacement(input: { width: number; height: number; rootWidt
 }
 
 /**
+ * How far right a block reaches: its own right edge, or its widest child's when one runs past it (a text at its natural
+ * width can be wider than the frame holding it). `children` are in the block's coordinates.
+ */
+export function reachRight(block: { x: number; width: number }, children: readonly { x: number; width: number }[]): number {
+  return block.x + Math.max(block.width, ...children.map((c) => c.x + c.width));
+}
+
+/**
  * The callouts beside a placed card: for each part's vertical center (in the card, already scaled), a circle placed by
  * markerEdges (CALLOUT.gap apart), a line from it to the card's edge, and a right-aligned text block left of the circle.
- * Problems: a text block that reaches `titleRight` (the title block's right edge).
+ * Problems: a text block that reaches `titleRight` (how far the title block reaches, reachRight).
  */
 export function calloutPlaces(card: Box, centers: number[], titleRight: number): { circles: Box[]; lines: Box[]; texts: Box[]; problems: string[] } {
   const { edges } = markerEdges(centers, card.height, CALLOUT.circle, CALLOUT.gap);
