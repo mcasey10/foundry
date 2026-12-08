@@ -742,6 +742,14 @@ export interface CardTextFact {
 }
 
 /**
+ * A frame's inside width: its width less its side padding, and less its stroke on both sides when Figma counts strokes in
+ * the layout (a card's 1 px border does: 720 − 12 − 12 − 2 = 694).
+ */
+export function insideWidth(f: { width: number; paddingLeft: number; paddingRight: number; strokeWeight?: number; strokesIncludedInLayout?: boolean }): number {
+  return f.width - f.paddingLeft - f.paddingRight - (f.strokesIncludedInLayout ? 2 * (f.strokeWeight ?? 0) : 0);
+}
+
+/**
  * The cards check (guidanceColumn "cards"): the drawn cards are exactly the registry's (no card missing, none stale), each block's text
  * equals its lines, its bullet lines are bulleted (Figma resets them when the characters change), and each
  * text is as wide as its card's inside (`width`, within 1 px).

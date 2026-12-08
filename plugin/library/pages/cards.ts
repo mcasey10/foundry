@@ -12,7 +12,7 @@ import { Kit, pageOf } from "../../core/helpers";
 import { ensureFrame, ensureText, prune } from "../../core/ensure";
 import { roleVar, roleStyle } from "../../core/roles";
 import { setup } from "../../core/setup";
-import { categoryOf, guidanceCards, type CardBlock, type GuidanceCard } from "../../core/plan";
+import { categoryOf, guidanceCards, insideWidth, type CardBlock, type GuidanceCard } from "../../core/plan";
 import { noteProblem } from "../../core/problems";
 
 /** A card's width, as the header card's. */
@@ -106,6 +106,10 @@ export function drawnCards(column: FrameNode) {
       return { card: card.name, layer: t.name, characters: t.characters, bullets, width: t.width };
     })
   );
-  const inner = cards.length ? cards[0].width - cards[0].paddingLeft - cards[0].paddingRight : CARD_WIDTH;
+  // The card's border counts in its layout (strokesIncludedInLayout), so the inside leaves it out too.
+  const c = cards[0];
+  const inner = c
+    ? insideWidth({ width: c.width, paddingLeft: c.paddingLeft, paddingRight: c.paddingRight, strokeWeight: c.strokes.length && typeof c.strokeWeight === "number" ? c.strokeWeight : 0, strokesIncludedInLayout: c.strokesIncludedInLayout })
+    : CARD_WIDTH;
   return { cards: cards.map((c) => c.name), texts, inner };
 }

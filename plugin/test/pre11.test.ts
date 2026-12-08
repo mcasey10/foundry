@@ -25,6 +25,7 @@ import {
   guidanceCards,
   guidanceProblems,
   guidelinesSections,
+  insideWidth,
   labelPageName,
   labelProblems,
   leafName,
@@ -255,6 +256,13 @@ test("cards: the check passes the cards as drawn and names stale text, lost bull
     'Data/Fund row: the Definition card\'s "Variants foot" is 0 wide; 672, the card\'s inside',
     'Data/Fund row: the In code card has no text "Code"',
   ]);
+});
+
+test("cards: the inside width leaves out the border when Figma counts it in the layout", () => {
+  // Tinplate's card as Figma draws it: 720 wide, 12 padding each side, a 1 px border inside the layout.
+  assert.equal(insideWidth({ width: 720, paddingLeft: 12, paddingRight: 12, strokeWeight: 1, strokesIncludedInLayout: true }), 694);
+  assert.equal(insideWidth({ width: 720, paddingLeft: 12, paddingRight: 12, strokeWeight: 1, strokesIncludedInLayout: false }), 696);
+  assert.equal(insideWidth({ width: 720, paddingLeft: 24, paddingRight: 24, strokeWeight: 0, strokesIncludedInLayout: true }), 672);
 });
 
 // ------------------------------------------------------------ Annotation columns
