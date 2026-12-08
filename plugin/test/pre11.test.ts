@@ -54,7 +54,7 @@ const round = (n: number) => Math.round(n * 100) / 100;
 test("config: every switch off is no problem; each switch's needs are said", () => {
   assert.deepEqual(pre11ConfigProblems({}), []);
   assert.deepEqual(
-    pre11ConfigProblems({ componentSections: true, guidanceColumn: "cards", annotationLayout: "r3", variantLabels: true, guidance: "sections", componentPages: { layout: "annotated" } }),
+    pre11ConfigProblems({ componentSections: true, guidanceColumn: "cards", annotationLayout: "two-column", variantLabels: true, guidance: "sections", componentPages: { layout: "annotated" } }),
     []
   );
   assert.deepEqual(pre11ConfigProblems({ componentSections: true, variantLabels: true }), [

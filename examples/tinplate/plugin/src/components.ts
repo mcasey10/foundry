@@ -2,7 +2,7 @@
 // category; Tinplate's names have no folder, so foundry.config.json's componentPages.categories places them). Tinplate
 // turns on every pre.11 layout it can show, so each component has its own Figma section: its guidance cards on the left;
 // on the right the component with its variant labels, its examples row (named instances: what the annotations point at)
-// and, for Button, whose documentation entry has annotations, its annotation block (r3, with a side marker). The Test page holds every Button variant
+// and, for Button, whose documentation entry has annotations, its annotation block (two-column, with a side marker). The Test page holds every Button variant
 // in the Dark theme. The examples are reset before their properties are written, so a rebuild leaves each one as written
 // here; Button's variants are laid out again once built (a no-op here, as nothing grows after the set is made).
 

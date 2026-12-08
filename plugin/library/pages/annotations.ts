@@ -13,7 +13,7 @@
 // pre.11, opt-in:
 //   • `sideMarkers` in the entry's annotations: markers down the copy's left side in a 40 px strip beside it, each
 //     at its layer's vertical center (markerEdges, vertical), numbered after the top markers; their notes follow.
-//   • `figma.annotationLayout: "r3"`: the notes beside numbered circles, 448 wide, on the left ("Body" › "Notes");
+//   • `figma.annotationLayout: "two-column"`: the notes beside numbered circles, 448 wide, on the left ("Body" › "Notes");
 //     key settings, accessibility and wording in the right column ("Body" › "Right"), which starts at the example's
 //     center line, never closer than 32 to the notes, 448 to 720 wide (plan.ts annotationColumns); do and don't stacked
 //     under a wide example, side by side for a tall one. No center line is drawn.
@@ -234,7 +234,7 @@ export async function drawAnnotations(
   if (isNew) created(`Annotations ${name}`);
   for (const c of [...block.children]) c.remove();
   await heading(kit, block, words.title);
-  const r3 = setup().figma.annotationLayout === "r3";
+  const twoColumn = setup().figma.annotationLayout === "two-column";
   const side = a.sideMarkers?.length ? SIDE_STRIP : 0;
 
   const holder = frame("Example", {});
@@ -260,12 +260,12 @@ export async function drawAnnotations(
   const all = [...a.markers, ...(a.sideMarkers ?? [])];
   // The notes' lines are made first: the lists' width follows the size they're drawn at.
   const notes: TextNode[] = [];
-  for (const [i, m] of all.entries()) notes.push(await bodyText(kit, r3 ? m.note : `${i + 1}  ${m.note}`));
+  for (const [i, m] of all.entries()) notes.push(await bodyText(kit, twoColumn ? m.note : `${i + 1}  ${m.note}`));
   // Without markers (check:docs refuses that), the title's size stands in.
   const sample = notes[0] ?? (block.children[0] as TextNode);
   const widths = annotationWidths({ fontSize: sizeOf(sample), do: doExample?.width, dont: dontExample?.width });
   const settings = a.settings.map((s) => `${s.property} — ${s.note}`);
-  if (r3) {
+  if (twoColumn) {
     const cols = annotationColumns({ left: side, width: copy?.width ?? 0 });
     const body = frame("Body", { direction: "HORIZONTAL", gap: cols.gap });
     block.appendChild(body);
@@ -290,7 +290,7 @@ export async function drawAnnotations(
     await list(kit, block, "Accessibility", words.accessibility, a.accessibility, widths.notes);
     await list(kit, block, "Wording", words.wording, a.wording, widths.notes);
   }
-  const stacked = r3 && !!copy && pairStacked(copy);
+  const stacked = twoColumn && !!copy && pairStacked(copy);
   const pair = frame("Pair", { direction: stacked ? "VERTICAL" : "HORIZONTAL", gap: roleVar(kit, "spaceXl") });
   block.appendChild(pair);
   await sideOf(kit, pair, "do", words.do, doExample, a.pair.do.note, widths.do);

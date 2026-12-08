@@ -144,7 +144,7 @@
         },
         "componentSections": { "description": "Each component's documentation in its own top-level Figma section (named after its leaf name), its set moved in, never recreated; the page frame holds the heading, intro and contents. Needs componentPages.layout \"annotated\". Off without it.", "type": "boolean" },
         "guidanceColumn": { "description": "The guidance column in four cards (Description, Definition, Usage guidance, In code) in place of the header card. Needs componentPages.layout \"annotated\". Off without it.", "enum": ["cards"] },
-        "annotationLayout": { "description": "r3: numbered notes 448 wide on the left; key settings, accessibility and wording from the example's center line, 32 px from the notes at least. Off without it.", "enum": ["r3"] },
+        "annotationLayout": { "description": "two-column: numbered notes 448 wide on the left; key settings, accessibility and wording from the example's center line, 32 px from the notes at least. Off without it.", "enum": ["two-column"] },
         "stackSetsWiderThan": { "description": "A set whose variant grid would be wider than this (px) is laid out in one column. Off without it.", "type": "number", "minimum": 1 },
         "variantLabels": { "description": "Labels for each set's columns and rows, outside the set, in a frame \"Variants/<name>\" that holds them and the set. Needs componentPages.layout \"annotated\". Off without it.", "type": "boolean" },
         "pageGroups": {

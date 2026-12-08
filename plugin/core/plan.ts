@@ -421,7 +421,7 @@ export const leafName = (name: string) => name.slice(name.lastIndexOf("/") + 1);
 export interface Pre11Config {
   componentSections?: boolean;
   guidanceColumn?: "cards";
-  annotationLayout?: "r3";
+  annotationLayout?: "two-column";
   stackSetsWiderThan?: number;
   variantLabels?: boolean;
   pageGroups?: PageGroup[];
@@ -768,11 +768,11 @@ export function cardProblems(component: string, expected: GuidanceCard[], drawn:
 
 // ------------------------------------------------------------ The annotation block's right column
 
-/** The r3 annotation block: numbered circles beside notes 448 wide; the right column 448 to 720 wide, 32 from the notes. */
+/** The two-column annotation block: numbered circles beside notes 448 wide; the right column 448 to 720 wide, 32 from the notes. */
 export const RIGHT_COLUMN = { circle: 20, circleGap: 8, notes: 448, minGap: 32, rightMin: 448, rightMax: 720 };
 
 /**
- * Where the r3 block's right column (key settings, accessibility, wording) starts and how wide it is, measured from the
+ * Where the two-column block's right column (key settings, accessibility, wording) starts and how wide it is, measured from the
  * block's content edge: x = max(notesEnd + 32, the example's center line), width = max(448, min(720, the example's right
  * edge − x)), where notesEnd = circle + gap + notes = 476. `gap` is the space between the notes and the column.
  */
@@ -786,7 +786,7 @@ export function annotationColumns(example: { left: number; width: number }): { n
 /** Do and Don't stacked under a wide example (wider than tall), side by side for a tall one. */
 export const pairStacked = (example: Size) => example.width > example.height;
 
-/** The annotation-columns check (annotationLayout "r3"): the block's right column starts where annotationColumns says, within 1 px. */
+/** The annotation-columns check (annotationLayout "two-column"): the block's right column starts where annotationColumns says, within 1 px. */
 export function columnProblems(facts: { component: string; example: { left: number; width: number }; rightX: number; rightWidth: number }[]): string[] {
   const problems: string[] = [];
   for (const f of facts) {

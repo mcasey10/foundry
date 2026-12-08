@@ -161,7 +161,7 @@ export interface FoundryConfig {
     /** The guidance column in four cards: Description, Definition, Usage guidance, In code. */
     guidanceColumn?: "cards";
     /** The annotation block's notes beside numbered circles, its right column at the example's center line. */
-    annotationLayout?: "r3";
+    annotationLayout?: "two-column";
     /** A set whose variant grid would be wider than this (px) is laid out in one column. */
     stackSetsWiderThan?: number;
     /** Labels for each set's columns and rows, outside the set, in a "Variants/<name>" frame. */

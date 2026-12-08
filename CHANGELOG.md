@@ -224,7 +224,7 @@ All notable changes to Foundry are recorded here. The format follows
     code; `components.cards`, the optional `card` role), from the registry's new optional `definition` and `code`
     fields (`DocDefinition`), falling back to `details` (`plugin/library/pages/cards.ts`); `check:docs` checks each
     `definition`;
-  - `figma.annotationLayout: "r3"`: the annotation block's notes beside numbered circles and its right column at the
+  - `figma.annotationLayout: "two-column"`: the annotation block's notes beside numbered circles and its right column at the
     example's center line, 448 to 720 px wide; the registry's optional `sideMarkers` (0 to 6) down the example's side;
   - `figma.stackSetsWiderThan`: a set wider than this is laid out in one column;
   - `figma.variantLabels`: each set's columns and rows labelled outside it, in a "Variants/<name>" frame;
@@ -395,7 +395,7 @@ All notable changes to Foundry are recorded here. The format follows
 - `variantLayout` is drawn from `variantGrid`, which also gives the grid's columns, rows and their starts (the variant
   labels read them); its positions and sizes are unchanged (0.1.0-pre.11).
 - Tinplate opts in to every pre.11 layout it can show: component sections, cards (Button with a `definition` and `code`,
-  Badge falling back to `details`), the r3 annotation block with one side marker, stacking at 1440, variant labels,
+  Badge falling back to `details`), the two-column annotation block with one side marker, stacking at 1440, variant labels,
   page groups (a "❖ COMPONENTS" label page) and guidance in sections. Its own check row finds Button's examples row
   in the section. It has no cover and no Guidelines page, so the cover helpers and the Guidelines part aren't shown
   (0.1.0-pre.11).

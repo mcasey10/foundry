@@ -14,7 +14,7 @@
 //     css.groups entry, listed in css.rootOrder;
 //   • every example's command is a menu command, and its page isn't a library page;
 //   • figma.pinModes names collections that have that mode;
-//   • pre.11's opt-in layouts agree (core/plan.ts pre11ConfigProblems): sections, cards, the r3 annotation block and
+//   • pre.11's opt-in layouts agree (core/plan.ts pre11ConfigProblems): sections, cards, the two-column annotation block and
 //     variant labels need the annotated component pages; guidance in sections needs the sections; page groups list
 //     figma.pages exactly, in order;
 //   • each collection that aliases others: no name is in two of them (an alias resolves to the one holding it),

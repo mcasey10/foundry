@@ -153,7 +153,7 @@
     },
     "componentSections": true,
     "guidanceColumn": "cards",
-    "annotationLayout": "r3",
+    "annotationLayout": "two-column",
     "stackSetsWiderThan": 1440,
     "variantLabels": true,
     "pageGroups": [

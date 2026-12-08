@@ -4,7 +4,7 @@
 //   • componentSections: every documented component in exactly one section of its leaf name, at the page's top
 //     level, its id the one it had before the build; sections don't overlap; every contents line a NODE link to its section.
 //   • guidanceColumn "cards": the cards on the page are this build's cards from the registry, text, bullets and width.
-//   • annotationLayout "r3": each block's right column where annotationColumns says, within 1 px.
+//   • annotationLayout "two-column": each block's right column where annotationColumns says, within 1 px.
 //   • stackSetsWiderThan: every set's variants don't overlap and sit inside its padding, stacked or not.
 //   • variantLabels: each component in its "Variants/<name>" frame, its labels the definitions', inside their spans,
 //     off the set.
@@ -132,7 +132,7 @@ export async function pre11Checks(componentPages: PageNode[], idsBefore?: Map<st
     extra.push(`${checked} guidance column(s) of cards (text, bullets, width)`);
   }
 
-  if (config.annotationLayout === "r3") {
+  if (config.annotationLayout === "two-column") {
     const facts: Parameters<typeof columnProblems>[0] = [];
     for (const page of componentPages) {
       for (const block of page.findAll((n) => n.type === "FRAME" && n.name.startsWith("Annotations/")) as FrameNode[]) {
@@ -143,7 +143,7 @@ export async function pre11Checks(componentPages: PageNode[], idsBefore?: Map<st
         const holder = block.findChild((n) => n.type === "FRAME" && n.name === "Example") as FrameNode | null;
         const copy = a && holder ? (holder.findOne((n) => n.type === "INSTANCE" && n.name === a.example) as InstanceNode | null) : null;
         if (!body || !right || !copy) {
-          problems.push(`${name}: the annotation block has no ${!body ? '"Body"' : !right ? '"Right" column' : "example copy"} (figma.annotationLayout "r3")`);
+          problems.push(`${name}: the annotation block has no ${!body ? '"Body"' : !right ? '"Right" column' : "example copy"} (figma.annotationLayout "two-column")`);
           continue;
         }
         const ex = boxIn(copy, body);
@@ -151,7 +151,7 @@ export async function pre11Checks(componentPages: PageNode[], idsBefore?: Map<st
       }
     }
     problems.push(...columnProblems(facts));
-    extra.push(`${facts.length} r3 annotation block(s) (right column)`);
+    extra.push(`${facts.length} two-column annotation block(s) (right column)`);
   }
 
   if (config.stackSetsWiderThan !== undefined) {
