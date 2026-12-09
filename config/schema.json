@@ -204,6 +204,9 @@
         "radiusMd": { "$ref": "#/$defs/role" },
         "textBody": { "$ref": "#/$defs/role" },
         "mono": { "$ref": "#/$defs/role" },
+        "textDisabled": { "description": "A disabled button's text (the website's step-through).", "$ref": "#/$defs/role" },
+        "surfaceDisabled": { "description": "A disabled button's fill (the website's step-through).", "$ref": "#/$defs/role" },
+        "hairline": { "description": "The thinnest width, 1px: the box of text shown only to screen readers (the website's audience matrix).", "$ref": "#/$defs/role" },
         "accentSubtle": { "$ref": "#/$defs/role" },
         "note": { "$ref": "#/$defs/role" },
         "positiveBorder": { "$ref": "#/$defs/role" },
@@ -304,6 +307,32 @@
           "properties": {
             "pages": { "type": "array", "items": { "type": "string" } },
             "phoneWidth": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "family": {
+          "description": "A slim strip above every page's header that links the sites of a family in order, marks this one (current: one of their labels) and ends with a \"Built with\" link. Each address is the name of a constant in addresses.module. label names the strip for screen readers. Without it, no strip.",
+          "type": "object",
+          "required": ["label", "sites", "current"],
+          "additionalProperties": false,
+          "properties": {
+            "label": { "$ref": "#/$defs/text" },
+            "sites": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["label", "address"],
+                "additionalProperties": false,
+                "properties": { "label": { "$ref": "#/$defs/text" }, "address": { "$ref": "#/$defs/text" } }
+              }
+            },
+            "current": { "$ref": "#/$defs/text" },
+            "builtWith": {
+              "type": "object",
+              "required": ["label", "address"],
+              "additionalProperties": false,
+              "properties": { "label": { "$ref": "#/$defs/text" }, "address": { "$ref": "#/$defs/text" } }
+            }
           }
         }
       }

@@ -57,13 +57,13 @@ export function demoEvent(e: DemoEvent): string {
 export const REPLAY_CSS = `
 .events { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
 .event { display: grid; grid-template-columns: 4.5em 1fr; gap: 8px; align-items: baseline; font-size: 13px; }
-.when { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
-.event blockquote { margin: 0; padding: 0 0 0 12px; border-left: 2px solid var(--color-border-strong); }
+.when { color: role(textMuted); font-variant-numeric: tabular-nums; }
+.event blockquote { margin: 0; padding: 0 0 0 12px; border-left: 2px solid role(borderStrong); }
 .event blockquote p { margin: 0; }
-.event--tool span { color: var(--color-text-secondary); }
+.event--tool span { color: role(textMuted); }
 .event details summary { cursor: pointer; }
 .event details summary code { font-size: 12px; }
-.answer-label { margin: 8px 0 4px; color: var(--color-text-secondary); }
+.answer-label { margin: 8px 0 4px; color: role(textMuted); }
 .event pre, .event pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .event pre { margin: 0; }
 @media (max-width: 720px) { .event { grid-template-columns: 1fr; gap: 2px; } }

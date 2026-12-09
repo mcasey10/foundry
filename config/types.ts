@@ -71,6 +71,13 @@ export interface Roles {
   textBody?: string;
   /** The text style whose font code is set in (css.monoFallback without it). */
   mono?: string;
+  // The website's page renderers (site/render) use the roles above, radiusPill, and these:
+  /** A disabled button's text (the step-through's Previous and Next). */
+  textDisabled?: string;
+  /** A disabled button's fill. */
+  surfaceDisabled?: string;
+  /** The thinnest width, 1px: the box that holds text shown only to screen readers. */
+  hairline?: string;
   // The Figma plugin's documentation pages and drawing helpers use the roles above and these:
   /** A light accent fill: number badges, size and radius samples. */
   accentSubtle?: string;
@@ -189,6 +196,17 @@ export interface FoundryConfig {
     decks?: Path;
     llmsTxt?: Path;
     check?: { pages?: string[]; phoneWidth?: number };
+    /**
+     * A slim strip above every page's header (the token reference's too) that links the sites of a family, in order,
+     * marks this one (`current`, one of their labels), and ends with a "Built with" link. Each address is the name of a
+     * constant in addresses.module, never an address. `label` names the strip for screen readers. Without it, no strip.
+     */
+    family?: {
+      label: string;
+      sites: { label: string; address: string }[];
+      current: string;
+      builtWith?: { label: string; address: string };
+    };
   };
   docs?: { sync?: Path };
   /**

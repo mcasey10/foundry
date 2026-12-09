@@ -64,12 +64,17 @@ export interface TokenSiteCopy {
   title: string;
   description: string;
   heading: string;
-  /** The lead paragraph (HTML), given the color modes' names and the version, escaped. */
-  lead(values: { light: string; dark: string; version: string }): string;
+  /**
+   * The lead paragraph (HTML), given the version and the site's color modes (site.colorCollection), escaped: all of
+   * them in order as `modes`, and the first two as `light` and `dark`, whatever they are called.
+   */
+  lead(values: { light: string; dark: string; modes: string[]; version: string }): string;
   /** The sections, in order (three to a line in the page's own menu), each with its words. */
   sections: TokenSection[];
   /** The type specimens: text, tabular figures, and a monospace style. */
   samples: { text: string; numeric: string; mono: string };
+  /** The footer's words when the site has no page list (site.pages); with one, the page list's footer is used. */
+  footer?: SiteFooter;
 }
 
 /** The footer every page of the website shows, after the brand, the version and the link to the releases. */

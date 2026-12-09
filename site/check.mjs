@@ -1,6 +1,7 @@
 // Website check: opens every page of the built website (site/) in headless Chrome and fails if
 //   • a page has an axe violation, in any color mode (the system preference is emulated, as a reader's
-//     operating system would set it, and the page is confirmed to be in that mode before axe runs), as it
+//     operating system would set it; a mode that no media query selects, which only the color switch chooses, is set
+//     by its attribute, as the switch sets it; and the page is confirmed to be in that mode before axe runs), as it
 //     loads and as it is without JavaScript: a page that shows one part at a time shows all of it without, so
 //     every part is checked. (Its script marks what it adds, data-script-added, and the list it steps through,
 //     data-stepping; the check undoes both. Turning scripts off in Chrome would stop axe too.);
@@ -14,7 +15,13 @@
 //   • a page's link-preview picture (og:image) on this website isn't in site/ (the website's address comes from the
 //     AI export's index.json: the site's copy of it, the site.copy entry from ai.out, else ai.out itself);
 //   • a page's menu doesn't mark its own group and itself, and only those, or doesn't list its group's pages in
-//     order (site.nav: NAV in shell.mjs). A framed page (/example/) has a slim bar instead of the menu.
+//     order (site.nav: NAV in shell.mjs). A framed page (/example/) has a slim bar instead of the menu;
+//   • the color switch's pressed button (aria-pressed) isn't the mode on screen, in any mode, as loaded: that mode's,
+//     or System's while the reader's system chooses (a site whose modes have no media query has no System button;
+//     its summary counts these checks);
+//   • with site.family, a page's family strip doesn't list the family's sites in order with the "Built with" link
+//     last, doesn't mark this site and only it, or isn't one line that fits at phone width. Its links to the other
+//     sites are external, so they aren't followed; axe checks it with the rest of the page in every color mode.
 // Storybook (site/storybook/) is checked story by story by check:a11y; here only links into it are followed (and
 // axe doesn't reach into the frame on /example/, which shows a story).
 //
@@ -31,7 +38,7 @@ import { extname, join, normalize, resolve } from "node:path";
 import WebSocket from "ws";
 import { startChrome } from "../lib/chrome.mjs";
 import { commandLine } from "../config/load.mjs";
-import { NAV } from "./shell.mjs";
+import { NAV, SYSTEM_CHOICE } from "./shell.mjs";
 import { DESIGN_SYSTEM, collectionOf, colorModesOf, loadTokens } from "../tokens/load.mjs";
 
 const { root, config } = DESIGN_SYSTEM;
@@ -159,6 +166,26 @@ for (const group of NAV) {
   }
 }
 
+// The family strip (site.family): the sites in order, then the "Built with" link; this site marked, and only it.
+const FAMILY = config.site.family ?? null;
+let strips = 0;
+if (FAMILY) {
+  const expected = [...FAMILY.sites.map((s) => s.label), ...(FAMILY.builtWith ? [FAMILY.builtWith.label] : [])];
+  for (const page of PAGES) {
+    const html = readFileSync(join(site, page, "index.html"), "utf8");
+    const strip = /<nav class="site-family"[\s\S]*?<\/nav>/.exec(html)?.[0];
+    if (!strip) {
+      problems.push(`/${page}: has no family strip (site.family)`);
+      continue;
+    }
+    strips++;
+    const labels = labelsOf(strip, "href");
+    if (labels.join() !== expected.join()) problems.push(`/${page}: the family strip lists [${labels.join(", ")}], not [${expected.join(", ")}]`);
+    const here = labelsOf(strip, 'aria-current="true"');
+    if (here.join() !== FAMILY.current) problems.push(`/${page}: the family strip marks [${here.join(", ")}], not "${FAMILY.current}"`);
+  }
+}
+
 for (const page of PAGES) {
   const html = readFileSync(join(site, page, "index.html"), "utf8");
   for (const [, image] of html.matchAll(/<meta property="og:image" content="([^"]+)"/g)) {
@@ -245,20 +272,39 @@ async function checkSteps(tab, page) {
 }
 
 let runs = 0;
+let switches = 0;
 try {
   const tab = await openTab();
   for (const page of PAGES) {
-    for (const { mode: theme, value, scheme } of COLOR_MODES.modes) {
+    for (const { mode: theme, value, scheme, media } of COLOR_MODES.modes) {
       for (const script of [true, false]) {
         runs++;
         const where = `/${page} (${theme}${script ? "" : ", as without JavaScript"})`;
         await tab.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await tab.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
         await load(tab, `${origin}/${page}`);
-        const mode = await tab.evaluate(COLOR_MODES.current);
+        let mode = await tab.evaluate(COLOR_MODES.current);
+        // A mode no media query selects is chosen only by the color switch: press its button, as a reader does (and
+        // forget the choice it saves, so the next page loads as a new reader's would); without a button, set its
+        // attribute, as the switch does.
+        if (mode !== value && !media) {
+          await tab.evaluate(`(() => { const b = document.querySelector(${JSON.stringify(`.theme button[data-theme="${value}"]`)});
+            if (b) b.click(); else document.documentElement.setAttribute(${JSON.stringify(COLOR_MODES.attribute)}, ${JSON.stringify(value)});
+            try { localStorage.removeItem(${JSON.stringify(config.site.themeStorageKey)}); } catch (e) {} })()`);
+          mode = await tab.evaluate(COLOR_MODES.current);
+        }
         if (mode !== value) {
           problems.push(`${where}: rendered in ${mode}`);
           continue;
+        }
+        // The switch's pressed button is the mode on screen (aria-pressed, which screen readers announce): this mode's,
+        // or System's while no mode is set and the reader's system chooses.
+        if (script) {
+          const pressed = await tab.evaluate(`[...document.querySelectorAll('.theme button[aria-pressed="true"]')].map((b) => b.dataset.theme).join(",")`);
+          const set = await tab.evaluate(`document.documentElement.getAttribute(${JSON.stringify(COLOR_MODES.attribute)})`);
+          const want = set === null && SYSTEM_CHOICE ? "system" : value;
+          switches++;
+          if (pressed !== want) problems.push(`${where}: the color switch shows [${pressed}] pressed, not ${want}`);
         }
         if (!script)
           await tab.evaluate(`document.querySelectorAll("[data-script-added]").forEach((e) => e.remove());
@@ -280,6 +326,15 @@ try {
     await load(tab, `${origin}/${page}`);
     const widths = await tab.evaluate("({ scroll: document.documentElement.scrollWidth, view: innerWidth })");
     if (widths.scroll > widths.view) problems.push(`/${page}: scrolls sideways at phone width (${widths.scroll}px content in a ${widths.view}px window)`);
+    // The family strip: one line, all of it in view.
+    if (FAMILY) {
+      // One line: every link's box overlaps the first link's, top to bottom.
+      const strip = await tab.evaluate(`(() => { const s = document.querySelector(".site-family__inner"); if (!s) return null;
+        const boxes = [...s.querySelectorAll("a")].map((a) => a.getBoundingClientRect());
+        return { below: boxes.filter((b) => b.top >= boxes[0].bottom || b.bottom <= boxes[0].top).length, scroll: s.scrollWidth, view: s.clientWidth }; })()`);
+      if (strip && strip.below) problems.push(`/${page}: the family strip isn't one line at phone width (${strip.below} link(s) off the first line)`);
+      if (strip && strip.scroll > strip.view) problems.push(`/${page}: the family strip doesn't fit at phone width (${strip.scroll}px in ${strip.view}px)`);
+    }
   }
   tab.close();
 } finally {
@@ -291,6 +346,6 @@ for (const problem of problems) console.error(`  ✗ ${problem}`);
 const notYet = pending.size ? ` Not built yet, and allowed for now: ${[...pending].map((p) => `/${p}`).join(", ")}.` : "";
 console.log(
   `${PAGES.length} pages × ${THEMES.length} color modes (${THEMES.join(", ")}), as loaded and as without JavaScript, and phone width: ${runs} axe runs; ` +
-    `the step-throughs by keyboard; the menu on ${menus} pages; ${links} internal links followed (${stories} of them name a Storybook story or docs page) — ${problems.length} problem(s).${notYet}`
+    `the step-throughs by keyboard; the menu on ${menus} pages; ${FAMILY ? `the family strip on ${strips} pages; ` : ""}${SYSTEM_CHOICE ? "" : `the color switch's pressed button in ${switches} runs; `}${links} internal links followed (${stories} of them name a Storybook story or docs page) — ${problems.length} problem(s).${notYet}`
 );
 process.exit(problems.length ? 1 : 0);

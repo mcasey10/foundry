@@ -9,12 +9,13 @@
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { SITE, loadPages } from "./context";
-import { setFooter } from "./shell.mjs";
+import { setAddresses, setFooter } from "./shell.mjs";
 import type { PageList } from "./types";
 
 const site = resolve(SITE.root, SITE.config.site!.out!);
 const list: PageList = await loadPages();
 setFooter(list.footer);
+setAddresses(SITE.addresses);
 for (const page of list.pages) {
   mkdirSync(dirname(resolve(site, page.out)), { recursive: true });
   writeFileSync(resolve(site, page.out), await page.build(SITE));

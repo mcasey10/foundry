@@ -84,7 +84,7 @@ else
           ["content/figma.ts", "\"../../../", `"${P}`, 1],
           ["content/docs-sync.ts", "\"../../../", `"${P}`, 1],
           ["content/mcp.ts", "\"../../../", `"${P}`, 1],
-          ["content/site/pages.ts", "\"../../../../", `"${P}`, 3],
+          ["content/site/pages.ts", "\"../../../../", `"${P}`, 5],
           ["content/site/tokens.ts", "\"../../../../", `"${P}`, 1],
           ["plugin/src/main.ts", "\"../../../../", `"${P}`, 4],
           ["plugin/src/components.ts", "\"../../../../", `"${P}`, 4],

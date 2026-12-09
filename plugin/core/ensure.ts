@@ -251,9 +251,12 @@ export function relayoutVariants(set: ComponentSetNode, columnProp: string, vari
 
 /**
  * Returns an instance to its main component's state (`removeOverrides()`): layer, size and nested-instance overrides go;
- * slot content and the instance's own property values stay. `removeOverrides()` also gives the instance its main's name
- * back, so its own name is written again: the next build finds it by that name. The caller then writes every property
- * and value it means, so a rebuild leaves the instance exactly as the plugin writes it. Opt-in: call it before writing.
+ * the content of the instance's own slots and its own property values stay. Content it holds in a nested instance's slot
+ * (its own copy of that slot's content, such as words in a nested menu) goes with the overrides; in some long-lived files
+ * the slot then went on listing the removed layers, and reading them failed (author guide: "Resetting an instance").
+ * `removeOverrides()` also gives the instance its main's name back, so its own name is written again: the next build
+ * finds it by that name. The caller then writes every property and value it means, so a rebuild leaves the instance
+ * exactly as the plugin writes it. Opt-in: call it before writing.
  */
 export function resetInstance(instance: InstanceNode) {
   const name = instance.name;

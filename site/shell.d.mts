@@ -1,4 +1,9 @@
 // Generated from shell.mjs by lib/declarations.mjs (npm run declarations in Foundry): never edit it by hand.
+/**
+ * Whether the operating system can choose a mode: some mode has a media query. Without one, "System" would only mean
+ * the default mode, so the switch offers just the modes and starts on the default one (the mode on :root).
+ */
+export declare const SYSTEM_CHOICE: boolean;
 /** The font files the site serves, by weight (copied by the token site into site/fonts/); none without site.fonts. */
 export declare const FONT_FILES: any;
 export declare const esc: (s: any) => string;
@@ -33,6 +38,12 @@ export declare function setFooter(footer: {
     repository: string;
     notes: string[];
 }): void;
+/**
+ * The addresses module, as imported: site.family names its constants. Whatever renders pages hands it over first
+ * (site:pages, tokens:site), as it does the footer's words.
+ * @param {Record<string, unknown>} addresses
+ */
+export declare function setAddresses(addresses: Record<string, unknown>): void;
 /**
  * A whole page. `base` is the way back to the site root from the page ("" at the root, "../" one folder
  * down), so every link and the fonts work wherever the site is published. `current` is the NAV id. `css` may name

@@ -56,7 +56,7 @@ export const SETUP_CSS = `
 /* Commands wrap rather than scroll, so nothing needs scrolling sideways, at any width. Copying keeps them whole. */
 .setup pre, .setup pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 0 0 12px; }
-.choice { min-width: 0; border: 1px solid var(--color-border-default); border-radius: var(--radius-sm); padding: 12px 16px; }
+.choice { min-width: 0; border: 1px solid role(border); border-radius: role(radiusSm); padding: 12px 16px; }
 .choice h3, .choice h4 { margin: 0 0 4px; font-size: 13px; }
 .choice pre { margin: 0; }
 @media (max-width: 720px) { .choices { grid-template-columns: 1fr; } }
@@ -64,7 +64,7 @@ export const SETUP_CSS = `
 
 /** A prompt to ask an AI tool, inside a step (it sits among the AI page's rules, so a page adds it where they were). */
 export const PROMPT_CSS = `
-.prompt { margin: 0 0 16px; padding: 12px 16px; border-left: 3px solid var(--color-accent-default); background: var(--color-surface-hover); }
+.prompt { margin: 0 0 16px; padding: 12px 16px; border-left: 3px solid role(accent); background: role(hover); }
 .prompt p { margin: 0; }
 `;
 

@@ -10,19 +10,21 @@
 //   site/fonts/       The web font files (site.fonts: `files` from the folder `from`), with their license (`license`),
 //                     for every page of the website. Skipped, with a note, when a file isn't there: the pages then
 //                     use the font only if it's installed. Nothing without site.fonts
-// The site's addresses come from the export's index.json (written from the addresses module), and the footer's words
-// from the page list (site.pages). The rest of the website is built by site/pages.ts. Runs through tsx, since the
-// content modules are TypeScript. The contrast results come from foundry/tokens/load.mjs, the same code as `foundry
-// contrast`.
+// The site's addresses come from the export's index.json (written from the addresses module), or, for a design system
+// without the AI export (no `ai`), the repository's from the addresses module itself (addresses.repository). The
+// footer's words come from the page list (site.pages), or from the token reference's own words (`footer`) when there
+// is no page list. With site.family, the strip's addresses come from the addresses module. The rest of the website is
+// built by site/pages.ts. Runs through tsx, since the content modules are TypeScript. The contrast results come from
+// foundry/tokens/load.mjs, the same code as `foundry contrast`.
 //
 // Usage: foundry tokens:site   (output in site/, which is gitignored)
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { COLOR, DESIGN_SYSTEM, defaultModeOf, modesOf, loadTokens, entries, flattenPrimitives, aliasOf, evaluateContrast } from "./load.mjs";
+import { COLOR, DESIGN_SYSTEM, collectionOf, defaultModeOf, modesOf, loadTokens, entries, flattenPrimitives, aliasOf, evaluateContrast } from "./load.mjs";
 import { cssVar, cssClass, buildTokenCss } from "./css.mjs";
-import { FONT_FILES, esc, renderPage, setFooter } from "../site/shell.mjs";
+import { FONT_FILES, esc, renderPage, setAddresses, setFooter } from "../site/shell.mjs";
 
 // Paths from the design system's root (the folder of foundry.config.json): the site folder, the fonts, the export.
 const { root, config } = DESIGN_SYSTEM;
@@ -35,14 +37,32 @@ const [LIGHT, DARK] = modesOf(tokens, COLOR);
 // The fonts (site.fonts), from the package the code target loads (FONT_FILES in site/shell.mjs). Change both together.
 const FONTS = config.site.fonts ? resolve(root, config.site.fonts.from) : null;
 const HAS_FONTS = FONTS !== null && Object.values(FONT_FILES).every((file) => existsSync(resolve(FONTS, file)));
-/** The website's addresses, as the export wrote them from the addresses module. */
-const LINKS = JSON.parse(readFileSync(resolve(root, config.ai.out, "index.json"), "utf8")).links;
+const importModule = async (path) => await import(pathToFileURL(resolve(root, path)).href);
+const importDefault = async (path) => (await importModule(path)).default;
+/** The addresses module (addresses.module), when the strip or the links need it. */
+const ADDRESSES = config.addresses && (config.site.family || !config.ai) ? await importModule(config.addresses.module) : null;
+/**
+ * The website's addresses, as the export wrote them from the addresses module; without the export, the repository's
+ * from the module itself (no releases link then).
+ */
+function siteLinks() {
+  if (config.ai) return JSON.parse(readFileSync(resolve(root, config.ai.out, "index.json"), "utf8")).links;
+  const name = config.addresses?.repository;
+  const repository = name ? ADDRESSES?.[name] : undefined;
+  if (typeof repository !== "string") throw new Error("tokens:site: without the AI export (ai), the footer's repository link comes from addresses.repository, a constant of addresses.module, and there is none");
+  return { repository };
+}
+const LINKS = siteLinks();
 const VERSION = tokens.$meta?.version ?? "?";
-const importDefault = async (path) => (await import(pathToFileURL(resolve(root, path)).href)).default;
 /** The page's words: title, description, heading, lead, the sections and their words, type samples (site.tokenSite). */
 const COPY = await importDefault(config.site.tokenSite);
-// The footer every page shows, from the page list.
-setFooter((await importDefault(config.site.pages)).footer);
+// The footer every page shows, from the page list; without one, from the token reference's own words.
+const FOOTER = config.site.pages ? (await importDefault(config.site.pages)).footer : COPY.footer;
+if (!FOOTER) throw new Error(`tokens:site: no footer words: foundry.config.json has no site.pages, so ${config.site.tokenSite} gives them as \`footer\``);
+setFooter(FOOTER);
+if (ADDRESSES) setAddresses(ADDRESSES);
+/** The site's color modes (site.colorCollection), in order, for the lead. */
+const SITE_MODES = modesOf(tokens, collectionOf(config.site.colorCollection));
 
 // ------------------------------------------------------------ the collections each section shows
 
@@ -265,7 +285,7 @@ function buildHtml(results) {
   for (let i = 0; i < links.length; i += 3) menu.push(`  ${links.slice(i, i + 3).join("")}`);
   const main = `
 <h1>${esc(COPY.heading)}</h1>
-<p class="lead intro">${COPY.lead({ light: esc(LIGHT), dark: esc(DARK), version: esc(VERSION) })}</p>
+<p class="lead intro">${COPY.lead({ light: esc(LIGHT), dark: esc(DARK), modes: SITE_MODES.map((m) => esc(m)), version: esc(VERSION) })}</p>
 <nav aria-label="Token sections"><ul class="sections">
 ${menu.join("\n")}
 </ul></nav>

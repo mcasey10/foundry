@@ -24,21 +24,21 @@ export const STEPS_CSS = `
 .step { margin: 0 0 24px; }
 .step h3 { margin: 0 0 4px; font-size: 16px; }
 .step h3:focus { outline: none; }
-.step h3:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.step h3:focus-visible { outline: 2px solid role(focus); outline-offset: 2px; }
 `;
 
 /** The list of steps and Previous / Next that the script adds. */
 export const STEPPER_CSS = `
 /* The step-through, added by the script: without it, every step shows in order. */
 .stepper ol { list-style: none; margin: 16px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.stepper button, .step-controls button { font: inherit; font-size: 13px; padding: 4px 12px; border-radius: var(--radius-sm); border: 1px solid var(--color-border-strong); background: var(--color-surface-panel); color: var(--color-text-primary); cursor: pointer; }
-.stepper button[aria-current="step"] { border-color: var(--color-accent-default); box-shadow: inset 0 -2px 0 var(--color-accent-default); font-weight: 600; }
-.stepper button:focus-visible, .step-controls button:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.stepper button, .step-controls button { font: inherit; font-size: 13px; padding: 4px 12px; border-radius: role(radiusSm); border: 1px solid role(borderStrong); background: role(panel); color: role(text); cursor: pointer; }
+.stepper button[aria-current="step"] { border-color: role(accent); box-shadow: inset 0 -2px 0 role(accent); font-weight: 600; }
+.stepper button:focus-visible, .step-controls button:focus-visible { outline: 2px solid role(focus); outline-offset: 2px; }
 .step-controls { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
-.step-controls button:disabled { color: var(--color-text-disabled); background: var(--color-surface-disabled); border-color: var(--color-border-default); cursor: default; }
+.step-controls button:disabled { color: role(textDisabled); background: role(surfaceDisabled); border-color: role(border); cursor: default; }
 .steps[data-stepping] { list-style: none; padding-left: 0; }
 .steps[data-stepping] .step { margin: 0; }
-.step-count { font-size: 13px; color: var(--color-text-secondary); }
+.step-count { font-size: 13px; color: role(textMuted); }
 `;
 
 // The seven steps, one at a time: a list of the steps and Previous / Next, all buttons, so Tab reaches them and

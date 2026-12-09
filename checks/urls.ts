@@ -10,6 +10,8 @@
 //     the site's root path.
 // Its own addresses: the website (addresses.website), the repository (addresses.repository) and its raw files
 // (addresses.raw), and any Figma file or Community page on the Community page's host.
+// With site.family (the strip that links a family of sites), each constant it names must be an https address in the
+// module, and the site it marks as this one must name the website's constant (addresses.website, when named).
 // Each of the five is optional: an address the config doesn't name isn't looked for, and the summary says which. The
 // view-only file's id is the path segment after /design/, /file/ or /proto/ in its address; the raw files' address must
 // be under the repository's path when both are named; the repository's address may end in a slash.
@@ -107,6 +109,16 @@ const allowed = (url: string, file: string) => {
 
 const problems: string[] = [];
 let checked = 0;
+
+/** The family strip's constants (site.family): each an https address in the module; this site's, the website's. */
+const FAMILY = config.site?.family;
+const familyNames = FAMILY ? [...FAMILY.sites.map((s) => s.address), ...(FAMILY.builtWith ? [FAMILY.builtWith.address] : [])] : [];
+for (const name of familyNames) {
+  if (!/^https:\/\/[^\s/]+/.test(address(name))) problems.push(`site.family: ${name} in ${SITE_FILE} isn't an https address`);
+}
+const familyHere = FAMILY ? FAMILY.sites.find((s) => s.label === FAMILY.current) : undefined;
+if (FAMILY && !familyHere) problems.push(`site.family.current is "${FAMILY.current}", which isn't one of its sites' labels`);
+if (familyHere && A.website && familyHere.address !== A.website) problems.push(`site.family marks ${familyHere.label} as this site, with ${familyHere.address}; the website is addresses.website, ${A.website}`);
 for (const file of files) {
   if (file === SITE_FILE || file === PLUGIN_ADDRESSES || file === THIS_FILE) continue;
   let text: string;
@@ -137,5 +149,6 @@ for (const file of files) {
 
 for (const problem of problems) console.error(`  ✗ ${problem}`);
 const notLookedFor = unnamed.length ? ` (not looked for, as the config names none: ${unnamed.map((kind) => `addresses.${kind}`).join(", ")})` : "";
-console.log(`${checked} ${config.designSystem.name} addresses checked in ${files.length} files against ${SITE_FILE}${notLookedFor} — ${problems.length} problem(s).`);
+const familyNote = FAMILY ? `; the family strip's ${new Set(familyNames).size} address constant(s) read` : "";
+console.log(`${checked} ${config.designSystem.name} addresses checked in ${files.length} files against ${SITE_FILE}${notLookedFor}${familyNote} — ${problems.length} problem(s).`);
 process.exit(problems.length ? 1 : 0);

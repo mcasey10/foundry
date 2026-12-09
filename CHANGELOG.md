@@ -246,6 +246,24 @@ All notable changes to Foundry are recorded here. The format follows
   the keys together (`pre11ConfigProblems`) and fails, one line for each, on a role a switched-on layout draws with
   that `roles` doesn't define (`layoutRoleProblems`; `LAYOUT_ROLES`, which a test keeps in step with the layouts'
   code). The author guide documents them.
+- Article pages (0.1.0-pre.12): `ArticlePage` (`format/article.ts`), a page of explanation written as data: a title, a
+  lead, an optional contents list and sections of blocks (paragraph, list, steps, note, link list, excerpt, figure).
+  `articleHtml` and `ARTICLE_CSS` (`site/render/article.ts`) draw it in the page shell, styled by `roles`. A figure is
+  an image or a drawing whose shapes use the figure classes (`ink`, `muted`, `line`, `panel`, `accent`,
+  `accent-subtle`) instead of colors, so it takes any site's theme; `articleProblems` and `drawingProblems` list what
+  breaks the format, and the renderer stops on the first. Used only by a page that calls it. Tinplate has one, "How
+  it's built", with a small drawing.
+- The family strip (0.1.0-pre.12): `site.family` (the sites in order, each a label and the name of an address constant;
+  this site; an optional "Built with" link). The shell draws a slim strip above every page's header, the token
+  reference's and a framed page's too, with this site marked by `aria-current`; one line at phone width. `setAddresses`
+  hands the shell the addresses module (`site:pages` and `tokens:site` call it). `check:urls` reads the constants;
+  `check:site` checks each page's strip, in order, marked, and on one line at phone width. Without the key, no strip.
+  Tinplate opts in, to `example.com` addresses.
+- `npm run test:site` (`site/test/`): the article format, the strip and the diagram CSS, against Tinplate's config; CI's
+  in-place jobs run it (0.1.0-pre.12).
+- The author guide: "The website" (article pages, the family strip, a token reference without other pages, a website
+  for an Angular design system), the renderers' roles, and a warning not to reset an instance that holds content in a
+  nested instance's slot, which failed in some long-lived Figma files (0.1.0-pre.12).
 
 ### Changed
 
@@ -407,6 +425,29 @@ All notable changes to Foundry are recorded here. The format follows
   page groups (a "❖ COMPONENTS" label page) and guidance in sections. Its own check row finds Button's examples row
   in the section. It has no cover and no Guidelines page, so the cover helpers and the Guidelines part aren't shown
   (0.1.0-pre.11).
+- The page renderers in `site/render/` (setup blocks, the audience matrix, excerpts, the step-through, the replay,
+  diagrams) style with `roles` instead of Sterling's token names: 39 values. Three roles are new and optional,
+  `textDisabled`, `surfaceDisabled` (a step-through's disabled buttons) and `hairline` (the 1px box of text shown only
+  to screen readers); a design system whose pages use those renderers names them, or the page stops with one line
+  naming the role. For a design system that maps the roles to the tokens the renderers named before, every page is
+  byte for byte the same (0.1.0-pre.12).
+- The diagram renderer's CSS (`DIAGRAM_CSS`, now from `diagramCss`) comes from the site's color modes (`colorModesOf`)
+  instead of a fixed `data-theme` light and dark: the same bytes for two modes whose second has a media query, and
+  attribute rules only for modes without one, the root mode the default (0.1.0-pre.12).
+- The token reference without a page list: with no `site.pages`, its footer comes from the token reference's own words
+  (`TokenSiteCopy.footer`), and `site` skips `site:pages`; with no AI export (`ai`), the footer's repository link comes
+  from `addresses.repository`. Its `lead` is also given the site's color modes as a list (`modes`), as well as the
+  first two as `light` and `dark` (0.1.0-pre.12).
+- `check:site` chooses a color mode that no media query selects with its button in the color switch, as a reader does,
+  when emulating the reader's color scheme doesn't reach it; modes with a media query are checked as before. It also
+  fails when the switch's pressed button (`aria-pressed`) isn't the mode on screen, in any mode (0.1.0-pre.12).
+- The color switch offers "System" only when some color mode has a media query; without one it shows just the modes
+  and starts on the default (the mode on `:root`), pressed. Sites with a media-query mode are unchanged
+  (0.1.0-pre.12).
+- `resetInstance`'s comment says what a reset keeps: the content of the instance's own slots, not its copy of a nested
+  instance's slot content (0.1.0-pre.12).
+- README, "Limits today": the website no longer assumes Sterling's token names, its light and dark, or a page list
+  (0.1.0-pre.12).
 
 ### Deprecated
 
@@ -434,3 +475,7 @@ All notable changes to Foundry are recorded here. The format follows
     `mcp/test/synthetic/tsconfig.json` is gone: Quill's aliases are set in `mcp/test/run.mjs`.
 - `runall.sh --package` writes the scratch copy's lockfile in npm's own key order, so a later `npm install` leaves it
   as it is (it used to move each pinned entry's `"dev": true`) (0.1.0-pre.4).
+- `site`'s closing line lists what it wrote without a stray comma when the site copies no folders and has no decks or
+  llms.txt (0.1.0-pre.12).
+- `site` runs the target's Storybook build as one command line, its output folder quoted, so Node 24 no longer warns
+  about arguments passed to a shell (`DEP0190`, on Windows) and a folder with a space still works (0.1.0-pre.12).

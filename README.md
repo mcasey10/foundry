@@ -42,7 +42,7 @@ with Claude Code, under my direction. You can use it with or without one.
 | The token file | The token CSS (custom properties, one selector per mode, text style classes); WCAG contrast of every listed pair in every mode; a description for every published token; versions that agree; diagrams in the token colors |
 | The component definitions and contract | The Figma variables and the variant and property structure of each component (through your plugin); the parity check of your React or Angular components; the components' entries in the AI export |
 | The documentation and guidance tables | Figma descriptions and documentation links; the AI export's guidance; the MCP server's answers; the generated parts of your documents |
-| Your words, in content modules | The AI export, llms.txt, the MCP server's descriptions and replies, the website's pages and the token reference |
+| Your words, in content modules | The AI export, llms.txt, the MCP server's descriptions and replies, the website's pages (article pages among them, with drawings in the site's colors) and the token reference |
 | Your React target | The package tarball; checks that CSS uses tokens only, that examples use only the public API, that every Storybook story passes axe in every color mode, that play functions pass, and that every component has its Docs page |
 | Your Angular target | A new component's four files, typed from its definition and contract (`angular:stub`); checks that each component declares what its definition and contract give it, that its CSS, inline styles and templates use tokens only, and the same Storybook checks as React's |
 | The repository | Checks that every address is written once, that no banned term or local path is committed, that the release placeholder is gone, and that no slide deck (`.pptx` or PDF) holds a banned term or a local path in its text, speaker notes, comments or metadata, or names an author, editor, company or manager in its metadata |
@@ -67,14 +67,11 @@ with Claude Code, under my direction. You can use it with or without one.
   byte for byte. It doesn't cover `foundry diagrams` on Linux: Tinplate's diagram font isn't on the runner, so it
   keeps the committed diagrams and runs only `check:diagrams`. It skips `check:terms` and `check:paths`, whose lists
   never leave the maintainer's computer.
+- **The website takes any design system's look.** The page shell, the page renderers in `site/render/`, article
+  pages and the token reference style with the config's `roles` and read the color modes from `css`, including modes
+  chosen only by the color switch (no media query). A token reference can stand alone, without other pages or the AI
+  export. The author guide's [The website](docs/author-guide.md#the-website) says what each needs.
 - **Places that still assume Sterling:**
-  - The page renderers in `site/render/` (setup blocks, the audience matrix, excerpts, the stepper, the replay,
-    diagrams) still style with Sterling's token names, and the diagram renderer's CSS reads `data-theme`. The
-    page shell and the token reference style with the config's `roles` and read the color-mode attribute from
-    `css`.
-  - The token reference's lead names two color modes (light and dark), from the contrast collection.
-  - A token reference needs a page list (`site.pages`), even for a design system with no other pages: its footer
-    comes from there.
   - A token collection has one type (color or dimension), so colors and sizes can't share a collection.
   - A do / don't pair (`doDont` in `plugin/core/docBlocks.ts`, and so the Guidelines page's pairs) takes its two
     icons by the names `circle-check` and `circle-x`. The rest of Foundry's drawing styles with the config's `roles`.

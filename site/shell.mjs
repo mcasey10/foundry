@@ -6,8 +6,9 @@
 // color switch's storage key, the collection whose modes the switch offers, and the font files; from `css`, the
 // attribute each mode sets on the page and its value (colorModesOf); from `roles`, the token each part of the page is
 // styled with. The footer's words come from the page list (site.pages: its `footer`), handed over with setFooter by
-// whatever renders pages (site:pages, tokens:site). No imports beyond the config and the token helpers, so both the
-// Node scripts and the TypeScript page builder can use it.
+// whatever renders pages (site:pages, tokens:site). With `site.family`, a slim strip above the header links the sites
+// of a family; its addresses are constants of the addresses module, handed over with setAddresses the same way. No
+// imports beyond the config and the token helpers, so both the Node scripts and the TypeScript page builder can use it.
 
 import { DESIGN_SYSTEM, collectionOf, colorModesOf, entries, flattenPrimitives, loadTokens } from "../tokens/load.mjs";
 import { PREFIX, buildTokenCss, cssClass, cssVar } from "../tokens/css.mjs";
@@ -22,6 +23,13 @@ const COLOR_MODES = colorModesOf(tokens, THEME_COLLECTION);
 const THEMES = COLOR_MODES.modes.map(({ mode, value }) => ({ mode, value }));
 /** The attribute the switch sets on the root element for a mode (from css: "data-theme"), as a JavaScript string. */
 const THEME_ATTRIBUTE = JSON.stringify(COLOR_MODES.attribute);
+/**
+ * Whether the operating system can choose a mode: some mode has a media query. Without one, "System" would only mean
+ * the default mode, so the switch offers just the modes and starts on the default one (the mode on :root).
+ */
+export const SYSTEM_CHOICE = COLOR_MODES.modes.some((m) => m.media);
+/** The default mode's attribute value: the mode on :root (css.groups), else the first. */
+const DEFAULT_THEME = (COLOR_MODES.modes.find((m) => config.css.groups[THEME_COLLECTION.group]?.modes?.[m.mode]?.root) ?? COLOR_MODES.modes[0]).value;
 /** The font files the site serves, by weight (copied by the token site into site/fonts/); none without site.fonts. */
 export const FONT_FILES = SITE.fonts?.files ?? {};
 
@@ -124,8 +132,9 @@ const THEME_KEY = SITE.themeStorageKey;
 const THEME_HEAD_JS = `try{var t=localStorage.getItem(${JSON.stringify(THEME_KEY)});if(${THEMES.map((t) => `t===${JSON.stringify(t.value)}`).join("||")})document.documentElement.setAttribute(${THEME_ATTRIBUTE},t)}catch(e){}`;
 
 // Sets the color mode, and tells the page (a "themechange" event on document) so a page can follow it. The switch
-// starts from the saved choice (applied in the head) and saves each new one. Each button's own data-theme belongs to
-// the switch, whatever attribute the page uses.
+// starts from the saved choice (applied in the head) and saves each new one; with nothing saved, on System, or on the
+// default mode when no mode has a media query (SYSTEM_CHOICE). The pressed button is always the mode on screen. Each
+// button's own data-theme belongs to the switch, whatever attribute the page uses.
 const THEME_JS = `
 (() => {
   const root = document.documentElement;
@@ -142,7 +151,7 @@ const THEME_JS = `
     document.dispatchEvent(new CustomEvent("themechange", { detail: t }));
   }
   buttons.forEach((b) => b.addEventListener("click", () => setTheme(b.dataset.theme, true)));
-  setTheme(root.getAttribute(${THEME_ATTRIBUTE}) || "system", false);
+  setTheme(root.getAttribute(${THEME_ATTRIBUTE}) || ${SYSTEM_CHOICE ? '"system"' : JSON.stringify(DEFAULT_THEME)}, false);
 })();
 `;
 
@@ -165,6 +174,63 @@ let FOOTER = null;
 export function setFooter(footer) {
   FOOTER = footer;
 }
+
+/** The family strip (site.family), or null: the sites in order, which one this is, and the "Built with" link. */
+const FAMILY = SITE.family ?? null;
+/** @type {Record<string, unknown> | null} */
+let ADDRESSES = null;
+/**
+ * The addresses module, as imported: site.family names its constants. Whatever renders pages hands it over first
+ * (site:pages, tokens:site), as it does the footer's words.
+ * @param {Record<string, unknown>} addresses
+ */
+export function setAddresses(addresses) {
+  ADDRESSES = addresses;
+}
+
+/**
+ * The family strip, above the header: each site's link in order (this one marked with aria-current and linked to this
+ * site's own root, so it works wherever the site is served), then the "Built with" link. Empty without site.family.
+ * @param {string} base
+ */
+function familyStrip(base) {
+  if (!FAMILY) return "";
+  if (!ADDRESSES) throw new Error("renderPage: site.family names address constants, but no addresses module was handed over (setAddresses)");
+  const address = (/** @type {string} */ name) => {
+    const value = /** @type {Record<string, unknown>} */ (ADDRESSES)[name];
+    if (typeof value !== "string") throw new Error(`site.family names ${name}, which ${config.addresses?.module ?? "the addresses module"} doesn't export as an address`);
+    return value;
+  };
+  if (!FAMILY.sites.some((/** @type {{ label: string }} */ s) => s.label === FAMILY.current)) throw new Error(`site.family.current is "${FAMILY.current}", which isn't one of its sites' labels`);
+  const sites = FAMILY.sites
+    .map((/** @type {{ label: string, address: string }} */ s) =>
+      s.label === FAMILY.current
+        ? `<li><a href="${esc(base) || "./"}" aria-current="true">${esc(s.label)}</a></li>`
+        : `<li><a href="${esc(address(s.address))}">${esc(s.label)}</a></li>`
+    )
+    .join("");
+  const built = FAMILY.builtWith ? `
+    <a class="site-family__built" href="${esc(address(FAMILY.builtWith.address))}">${esc(FAMILY.builtWith.label)}</a>` : "";
+  return `
+<nav class="site-family" aria-label="${esc(FAMILY.label)}">
+  <div class="site-family__inner">
+    <ul>${sites}</ul>${built}
+  </div>
+</nav>`;
+}
+
+/** The strip's styles, in roles: one line at any width (it scrolls inside itself rather than wrap). None without it. */
+const familyCss = () =>
+  FAMILY
+    ? roleStyles(`.site-family { flex: none; background: role(surface); border-bottom: 1px solid role(border); font-size: 12px; line-height: 16px; }
+.site-family__inner { max-width: 1120px; margin: 0 auto; padding: 4px 16px; display: flex; align-items: center; gap: 16px; white-space: nowrap; overflow-x: auto; }
+.site-family ul { display: flex; gap: 12px; list-style: none; margin: 0; padding: 0; }
+.site-family a { color: role(textMuted); text-decoration: none; padding: 2px 0; border-bottom: 2px solid transparent; }
+.site-family a:hover { color: role(text); border-bottom-color: role(borderStrong); }
+.site-family a[aria-current="true"] { color: role(text); font-weight: 600; border-bottom-color: role(accent); }
+.site-family__built { margin-left: auto; }
+`)
+    : "";
 
 /** The body's class attribute: the text style roles.textBody names, if it names one. */
 const bodyClass = () => (config.roles?.textBody ? ` class="${roleCss("textBody")}"` : "");
@@ -201,14 +267,14 @@ function head({ title, description, base, css, version, og = /** @type {any} */ 
 <style>
 ${fontCss}
 ${buildTokenCss(tokens)}
-${shellCss(version)}
+${shellCss(version)}${familyCss()}
 ${roleStyles(tokenStyles(css))}
 </style>
 </head>`;
 }
 
-const themeSwitch = () => `<div class="theme" role="group" aria-label="Color mode">
-      <button type="button" data-theme="system">System</button>${THEMES.map((t) => `
+const themeSwitch = () => `<div class="theme" role="group" aria-label="Color mode">${SYSTEM_CHOICE ? `
+      <button type="button" data-theme="system">System</button>` : ""}${THEMES.map((t) => `
       <button type="button" data-theme="${esc(t.value)}">${esc(t.mode)}</button>`).join("")}
     </div>`;
 
@@ -238,7 +304,7 @@ export function renderPage({ title, description, base, current, main, css = "", 
     </nav>`;
   return `${head({ title, description, base, css, version, og })}
 <body${bodyClass()}>
-<a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#main">Skip to content</a>${familyStrip(base)}
 <header class="site-header">
   <div class="site-header__inner">
     ${nav}
@@ -282,7 +348,7 @@ body { display: flex; flex-direction: column; }
 export function renderFramePage({ title, description, base, bar, note = "", links, frame, css = "", script = "", version, og = /** @type {any} */ (undefined) }) {
   return `${head({ title, description, base, css: FRAME_CSS + css, version, og })}
 <body${bodyClass()}>
-<a class="skip" href="#main">Skip to the example</a>
+<a class="skip" href="#main">Skip to the example</a>${familyStrip(base)}
 <header class="frame-bar">
   <div class="frame-bar__inner">
     <a class="brand" href="${esc(base) || "./"}">${esc(BRAND)}<span>${esc(version)}</span></a>

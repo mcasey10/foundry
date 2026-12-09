@@ -19,13 +19,14 @@ limits today.
 6. [Definitions and the contract](#definitions-and-the-contract)
 7. [Content modules](#content-modules)
 8. [Commands](#commands)
-9. [The React target](#the-react-target)
-10. [The Angular target](#the-angular-target)
-11. [The Figma plugin](#the-figma-plugin)
-12. [Composites](#composites)
-13. [The checks](#the-checks)
-14. [Releases](#releases)
-15. [Designing a new component](#designing-a-new-component)
+9. [The website](#the-website)
+10. [The React target](#the-react-target)
+11. [The Angular target](#the-angular-target)
+12. [The Figma plugin](#the-figma-plugin)
+13. [Composites](#composites)
+14. [The checks](#the-checks)
+15. [Releases](#releases)
+16. [Designing a new component](#designing-a-new-component)
 
 ## How it fits together
 
@@ -214,6 +215,17 @@ doesn't name stops and says which.
 | `textBody` | The text style whose class the body carries | — (no text styles) |
 | `mono` | The text style whose font code is set in; without it, `css.monoFallback` | — |
 
+The website's page renderers (`site/render/`: setup blocks, the audience matrix, excerpts, the step-through, the
+replay, diagrams and article pages) and the family strip style with the roles above and these, each only on a page
+that uses it:
+
+| Role | Where the renderers use it | Tinplate |
+|---|---|---|
+| `radiusPill` | The audience matrix's "how you get it" labels | `space/round` |
+| `textDisabled`, `surfaceDisabled` | A disabled Previous or Next button in a step-through | — (no step-through) |
+| `hairline` | The 1px box that holds text shown only to screen readers (the audience matrix) | — (no audience matrix) |
+| `accentSubtle` | An article drawing's highlighted boxes (`accent-subtle`) | `theme/page` |
+
 The Figma plugin's documentation pages and drawing helpers use the roles above (`surface` is a page's background,
 `panel` a panel's, `hover` a table header's; `text`, `textMuted`, `accent`, `border`, `focus`, the radii and
 `textBody`) and these:
@@ -243,13 +255,14 @@ family, or `css.fontFallback` without text styles).
 | `colorCollection` | The collection whose modes the color switch offers. Each mode needs an `attribute` in `css.groups`: the switch sets it on the page (Tinplate's `data-mode`), and `check:site` reads it |
 | `fonts` | Optional: `{ from, files, license? }`: web font files (`files` by weight, in the folder `from`) copied into the site, with their license |
 | `nav` | The navigation: groups, each with items (`path` inside the site, or `external` naming an address) |
-| `pages` | The module that lists your pages (`PageList`) |
-| `tokenSite` | The module of the token reference's words (`TokenSiteCopy`) |
+| `pages` | Optional: the module that lists your pages (`PageList`). Without it, `site` builds no pages and the token reference takes its footer from its own words ([A token reference without other pages](#a-token-reference-without-other-pages)) |
+| `tokenSite` | The module of the token reference's words (`TokenSiteCopy`); its `lead` is given the site's color modes as a list |
 | `storybook` | `{ target, path, env? }`: the target whose Storybook is built into the site, and where |
 | `copy` | Folders copied into the site, `{ from, to }`: Tinplate copies `ai/` |
 | `decks` | A folder of slide decks; each PDF is published |
 | `llmsTxt` | Where llms.txt is written in the site |
 | `check` | `{ pages, phoneWidth }`: the pages `check:site` opens, and the width that must not scroll sideways |
+| `family` | Optional: the strip above every page that links a family of sites, `{ label, sites, current, builtWith? }` ([The family strip](#the-family-strip)) |
 
 ### `docs`, `addresses`
 
@@ -611,7 +624,7 @@ says what to run names a command as `foundry <command>`, or as [`commands`](#com
 
 | Command | Reads | Writes | Run it |
 |---|---|---|---|
-| `tokens:site` | The token file, `site.tokenSite`, the fonts | The token reference (`site.out`/`tokens/`), the token CSS beside it, the font files | As part of `site` |
+| `tokens:site` | The token file, `site.tokenSite`, the fonts, the page list's footer (or the token reference's own), the AI export's addresses (or, without it, the addresses module) | The token reference (`site.out`/`tokens/`), the token CSS beside it, the font files | As part of `site` |
 | `site:pages` | `site.pages` | Your pages and the files they copy | When working on a page |
 | `site` | Everything above, the target's Storybook, `site.copy`, `site.decks` | The whole site in `site.out`, with llms.txt | Before `check:site`, and in the workflow that publishes |
 | `site:serve [port]` | The built site | Nothing; serves it at http://localhost:6008 | To look at it |
@@ -665,6 +678,122 @@ package and the MCP server, and the record of it can be shown on the website.
 | `check:demo-session` | The replay record, the export's addresses | Nothing | Before committing a record |
 
 Never commit a transcript; a demo kit's local settings stay outside the repository too.
+
+## The website
+
+`site` builds a design system's website in Foundry's page shell: its pages (`site.pages`), its token reference
+(`site.tokenSite`) and, if it names one, its code target's Storybook. Every page is styled with the config's `roles`,
+so each site looks like its own design system, in each of its color modes; `check:site` checks the result.
+
+### Article pages
+
+An explanatory page (how the design system is built, why a decision was made, a walk-through) is written once as
+data, an `ArticlePage` (`format/article.ts`): a title, a lead, an optional list of its sections (`contents`, the label
+screen readers hear), and sections, each a heading and its blocks:
+
+| Block | What it shows |
+|---|---|
+| `paragraph` | A paragraph |
+| `list`, `steps` | A list, and numbered steps |
+| `note` | A note set apart from the text, with an optional label shown first |
+| `links` | Links, each with an optional line under it |
+| `excerpt` | Text read from a file (`site/excerpts.ts` reads it), captioned with where it comes from; one read from a commit needs `commitUrl` |
+| `figure` | A drawing (`svg`, written inline) or an image file (`image`, its address from the site's root), with a caption and `alt`, the text a screen reader reads instead |
+
+Text may use backticks for code; an address in parentheses becomes a link, and an address on the website itself is
+made relative, as in a setup block. A page module draws the article with `articleHtml` and passes `ARTICLE_CSS`
+(`site/render/article.ts`). Tinplate's "How it's built" page (`content/site/pages.ts`) is one:
+
+```ts
+build: (ctx) =>
+  renderPage({
+    title: "How Tinplate is built", description: "…", base: "../", current: "about", version: ctx.version,
+    repositoryUrl: ctx.addresses.REPOSITORY_URL as string,
+    main: articleHtml(about(ctx), { base: "../" }),
+    css: ARTICLE_CSS,
+  }),
+```
+
+**A drawing takes the site's theme.** It names no color: each shape carries a figure class, which `ARTICLE_CSS` styles
+with the site's roles, so the same drawing reads in any site's theme and in every color mode.
+
+| Class | For | Styled with |
+|---|---|---|
+| `ink` | Text and solid marks | `text` |
+| `muted` | Secondary text | `textMuted` |
+| `line` | Lines, arrows and outlines (no fill) | `borderStrong` |
+| `panel` | Boxes | `panel`, with a `border` edge |
+| `accent` | Marks in the accent color; with `line`, an accent line | `accent` |
+| `accent-subtle` | Highlighted boxes | `accentSubtle`, with an `accent` edge |
+
+`articleProblems` lists what breaks the format, and `articleHtml` stops on the first with one line: a drawing that
+writes a color (`fill`, `stroke`, anything but `none`), has a style or a script, has no `viewBox`, gives itself a
+`role` or `aria-label` (the figure's `alt` does that), or has a shape without a figure class; a figure without `alt`
+or a caption, or with both a drawing and an image; a section without blocks; an anchor used twice. The rest of the
+article uses `text`, `textMuted`, `accent`, `hover`, `border`, `panel` and `radiusMd`.
+
+### The family strip
+
+Sites that belong together (design systems built with Foundry, say) can share a slim strip above every page's
+header: each site's link in order, this site's marked as current (`aria-current`), and a "Built with" link.
+`site.family`, as Tinplate opts in:
+
+```json
+"family": {
+  "label": "Sites built with Foundry",
+  "sites": [
+    { "label": "Foundry", "address": "FOUNDRY_SITE_URL" },
+    { "label": "Tinplate", "address": "WEBSITE_URL" }
+  ],
+  "current": "Tinplate",
+  "builtWith": { "label": "Built with Foundry", "address": "FOUNDRY_SITE_URL" }
+}
+```
+
+- Each `address` is the name of a constant in the addresses module, never an address. `label` names the strip for
+  screen readers; `builtWith` is optional.
+- The shell draws the strip on every page, the token reference and a framed page included (`site:pages` and
+  `tokens:site` hand it the addresses module). This site's own link goes to the site's root, so it works wherever the
+  site is served. It's one line at any width, styled with `surface`, `border`, `text`, `textMuted`, `borderStrong`
+  and `accent`.
+- `check:urls` fails if a constant isn't an https address in the module, or if the site marked current isn't the one
+  `addresses.website` names. `check:site` fails if a page's strip doesn't list the sites in order with the "Built
+  with" link last, marks another site, or isn't one line that fits at phone width. axe checks it with the rest of the
+  page in every color mode; its links to the other sites aren't followed.
+- Without `site.family`, no strip, and the pages are as before.
+
+### A token reference without other pages
+
+A design system may publish its token reference alone. Without `site.pages`, `tokens:site` takes the footer's words
+from the token reference's own words (`footer` in `site.tokenSite`, a `SiteFooter`), and `site` skips the pages.
+Without the AI export (no `ai`), the footer's repository link comes from `addresses.repository`, and there is no
+releases link; `site` builds the MCP server only when the config has an `mcp` section. The lead is given the site's
+color modes as a list, whatever they're called (and the first two as `light` and `dark`, as before):
+
+```ts
+lead: ({ modes, version }) => `Version ${version}, in ${modes.join(" and ")}.`,
+```
+
+### A website for an Angular design system
+
+Nothing in the website is React's. `site.storybook.target` names the Angular target, and `site` runs its
+`build-storybook` script with `--output-dir` pointing into the site (one command line, the folder quoted, so a path
+with a space works). The shell, the renderers, the token reference and
+article pages style with roles; the diagram renderer and `check:site` read the color modes from `css`. What to know:
+
+- **Color modes without a media query** (two themes chosen only by the color switch, say, both light) work: the
+  diagram CSS shows a mode's files only when its attribute is set, the root mode's by default, and `check:site` chooses
+  each such mode with its button in the color switch, as a reader does, before axe runs. Modes with a media query are
+  checked as before: the reader's system preference is emulated.
+- **The color switch offers "System" only when the system can choose:** when some mode has a media query. Without
+  one, the switch shows just the modes and starts on the default (the mode on `:root`). In every case its pressed
+  button (`aria-pressed`, which screen readers announce) is the mode on screen, and `check:site` checks that in every
+  mode.
+- **The shell needs roles the Figma plugin may not:** `raised` (the skip link) and `hover` (code, and its blocks). A
+  role a page needs and the config lacks stops the build with one line naming it.
+- **Muted text sits on `hover`** where a token reference's intro shows code, so choose a `hover` on which `textMuted`
+  passes in every mode, or axe fails that page in `check:site`.
+- The AI export's code block and the package are React's (see the README's limits).
 
 ## The React target
 
@@ -989,7 +1118,7 @@ file's name, so a build's record says which file it ran in.
 | Export | What it does |
 |---|---|
 | `relayoutVariants(set, columnProp)` (`plugin/core/ensure.ts`) | Lays a set's variants out again by the rule `ensureComponentSet` uses. Call it after you add content that grows variants once the set exists (slots made after the set): otherwise a first build leaves the grown variants overlapping the rows below until a rebuild |
-| `resetInstance(instance)` | `removeOverrides()`: layer, size and nested-instance overrides go; slot content and the instance's own property values stay; the instance's own name is written again (the reset gives it its main's name). Then write every property and value you mean (`setProps`), so a rebuild leaves a preview exactly as the plugin writes it |
+| `resetInstance(instance)` | `removeOverrides()`: layer, size and nested-instance overrides go; the content of the instance's own slots and its own property values stay (content it holds in a nested instance's slot goes: see [Composites](#composites), "Don't reset an instance that holds content in a nested instance's slot"); the instance's own name is written again (the reset gives it its main's name). Then write every property and value you mean (`setProps`), so a rebuild leaves a preview exactly as the plugin writes it |
 | `mainOf(instance)` | The instance's main component, read with `getMainComponentAsync` (dynamic-page refuses the synchronous `mainComponent`) |
 | `isDontExample(node)` (`plugin/core/helpers.ts`) | True inside a frame named "Don't": for check rows that read instances |
 
@@ -1101,6 +1230,14 @@ Button's and Icon button's). In the composite's spec:
   When slot content sets an instance's size, `height` and `width` stay listed among its overrides. It also gives the
   instance its main component's name back ("Kind=primary, State=default" for an example named "Primary"), so a plugin
   that finds its instances by name writes the name again after the reset (`resetInstance` does).
+- **Don't reset an instance that holds content in a nested instance's slot.** What a reset keeps is the content of the
+  instance's *own* slots. Content it holds in a slot of an instance nested inside it (its own copy of that slot's
+  content, such as words written into a nested menu) is an override, and the reset removes it. In some long-lived
+  files, never in a clean one, Figma then went on listing the removed layers in that slot, after an `await` and in the
+  next build as well, and the build failed when it read them ("The node … does not exist"). The cause isn't known, and
+  a fresh file doesn't show it, so a test there proves nothing. For such an instance, write only the words that differ
+  and don't reset it, as builds did before resets were used. The cost: a hand edit inside that nested slot survives a
+  rebuild.
 
 **In code (Angular).** A composite's template uses its children's selectors. `check:parity` reads each component on
 its own, so a composite's parity covers only its own members. When a composite's meaning depends on its element, as

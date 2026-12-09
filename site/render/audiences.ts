@@ -50,35 +50,35 @@ export function audienceKey(m: Matrix): string {
 /** The CSS the table and its key need, in three blocks: a page puts its own rules between them, as they were. */
 export const AUDIENCE_CSS = {
   hidden: `
-.visually-hidden { position: absolute; width: var(--stroke-1); height: var(--stroke-1); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.visually-hidden { position: absolute; width: role(hairline); height: role(hairline); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 `,
   table: `
 .matrix th[scope="row"] { width: 40%; padding-right: 24px; }
 .role { display: block; font-weight: 600; }
-.why { display: block; margin-top: 2px; color: var(--color-text-secondary); font-weight: 400; font-size: 13px; }
+.why { display: block; margin-top: 2px; color: role(textMuted); font-weight: 400; font-size: 13px; }
 .places { list-style: none; margin: 0; padding: 0; }
 .place { display: grid; grid-template-columns: 1fr auto; align-items: start; column-gap: 12px; padding: 8px 0; }
 .place .how { grid-column: 2; grid-row: 1 / span 2; }
 .place .note { grid-column: 1; }
 .place:first-child { padding-top: 0; }
 .place:last-child { padding-bottom: 0; }
-.place + .place { border-top: 1px solid var(--color-border-default); }
-.note { font-size: 13px; color: var(--color-text-secondary); }
+.place + .place { border-top: 1px solid role(border); }
+.note { font-size: 13px; color: role(textMuted); }
 /* How you get it. Not Chip/Status: that is for a record's status. Neutral colors, no status tone; the text
    carries the meaning, and "setup needed" adds one quiet difference, a fill. */
-.how { display: inline-block; flex: none; font-size: 12px; line-height: 16px; padding: 1px 8px; border: 1px solid var(--color-border-default); border-radius: var(--radius-pill); color: var(--color-text-secondary); white-space: nowrap; }
-.how--setup { background: var(--color-surface-hover); }
+.how { display: inline-block; flex: none; font-size: 12px; line-height: 16px; padding: 1px 8px; border: 1px solid role(border); border-radius: role(radiusPill); color: role(textMuted); white-space: nowrap; }
+.how--setup { background: role(hover); }
 .key { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 32px; }
-.key h4 { margin: 0 0 8px; font-size: 13px; color: var(--color-text-secondary); }
+.key h4 { margin: 0 0 8px; font-size: 13px; color: role(textMuted); }
 .hows { display: grid; grid-template-columns: max-content 1fr; gap: 8px 12px; align-items: baseline; margin: 0; }
 .hows div { display: contents; }
 .hows dd { margin: 0; }
 `,
   narrow: `
 @media (max-width: 720px) {
-  .matrix thead { position: absolute; width: var(--stroke-1); height: var(--stroke-1); overflow: hidden; clip-path: inset(50%); }
+  .matrix thead { position: absolute; width: role(hairline); height: role(hairline); overflow: hidden; clip-path: inset(50%); }
   .matrix, .matrix tbody, .matrix tr, .matrix th, .matrix td, .matrix th[scope="row"] { display: block; width: auto; }
-  .matrix tr { border-top: 1px solid var(--color-border-default); padding: 12px 0; }
+  .matrix tr { border-top: 1px solid role(border); padding: 12px 0; }
   .matrix th, .matrix td { border-top: 0; padding: 4px 0; }
   .matrix th[scope="row"] { padding: 0 0 8px; }
   .place .how { grid-row: 1; }

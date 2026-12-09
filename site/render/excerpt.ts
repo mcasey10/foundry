@@ -15,7 +15,7 @@ export function excerpt(e: Excerpt, commitUrl: (commit: string) => string): stri
 
 export const EXCERPT_CSS = `
 .excerpt { margin: 12px 0 0; }
-.excerpt figcaption { font-size: 13px; color: var(--color-text-secondary); margin-bottom: 4px; }
+.excerpt figcaption { font-size: 13px; color: role(textMuted); margin-bottom: 4px; }
 .excerpt pre { margin: 0; }
 .excerpt pre, .excerpt pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
 `;

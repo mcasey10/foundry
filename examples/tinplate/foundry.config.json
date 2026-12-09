@@ -241,6 +241,11 @@
             "path": "tokens/"
           },
           {
+            "id": "about",
+            "label": "How it's built",
+            "path": "about/"
+          },
+          {
             "id": "code",
             "label": "Code",
             "external": "repository"
@@ -260,9 +265,28 @@
     "check": {
       "pages": [
         "",
-        "tokens/"
+        "tokens/",
+        "about/"
       ],
       "phoneWidth": 375
+    },
+    "family": {
+      "label": "Sites built with Foundry",
+      "sites": [
+        {
+          "label": "Foundry",
+          "address": "FOUNDRY_SITE_URL"
+        },
+        {
+          "label": "Tinplate",
+          "address": "WEBSITE_URL"
+        }
+      ],
+      "current": "Tinplate",
+      "builtWith": {
+        "label": "Built with Foundry",
+        "address": "FOUNDRY_SITE_URL"
+      }
     }
   },
   "docs": {
