@@ -286,13 +286,13 @@ module.
 | `ai.files` | The files it writes, in order |
 | `ai.extensionKey` | The key of your own data in each DTCG token's `$extensions`: `"com.example.tinplate"` |
 | `ai.content` | The export's content module (`AiContent`) |
-| `ai.codeTargets` | The code target whose props the export describes: `["react"]` |
+| `ai.codeTargets` | The code targets the export describes, each in a block under its kind: `["react"]` gives each entry a `react` block (props), `["angular"]` an `angular` block (see [The Angular target](#the-angular-target)). The first is the one the index's package describes |
 | `mcp.folder` | The server's package folder |
 | `mcp.serverName` | The name an MCP client registers it under |
 | `mcp.releaseFile` | The file name a release attaches it as: `"tinplate-mcp.js"` |
 | `mcp.profile` | The server's profile module (`McpProfile`) |
 | `mcp.fixture` | Your test fixture for `mcp:test` |
-| `mcp.codeBlock` | The block of each component entry the tools return: `"react"` |
+| `mcp.codeBlock` | The block of each component entry the tools read and name the component by: `"react"` or `"angular"`. A summary in `list_components` gives the component's name in code under this key |
 
 ### `targets`
 
@@ -306,7 +306,7 @@ the first with a `css` section, each by that target's kind; the Storybook checks
 | `index` | The file whose exports are the package's public API |
 | `coded` | The coded table (exports `CODED`; an Angular entry may also list `nativeInputs`) |
 | `definitions`, `contract` | The definitions and contract the components follow |
-| `package` | What `package` builds: `name`, `description`, `readme`, `license`, `types`, `peerDependencies`, `dependenciesFromTarget`, `out`, `prepare` (the target's npm scripts run first), `vite`, `declarations`, `styles`, `builtCss`, and optional `fonts` (`{ css, from, license }`) |
+| `package` | What `package` builds. A React target: `name`, `description`, `readme`, `license`, `types`, `peerDependencies`, `dependenciesFromTarget`, `out`, `prepare` (the target's npm scripts run first), `vite`, `declarations`, `styles`, `builtCss`, and optional `fonts` (`{ css, from, license }`). An Angular target: `name`, `description`, `readme`, `license`, `out`, `ngPackage` (the ng-package.json; its `dest` must be `out`), `styles`, and optional `tsconfig`, `prepare`, `fonts`, `peerDependencies` (see [The Angular target](#the-angular-target)). A config that matches neither form names what the closer one lacks |
 | `storybook` | `static` (the built Storybook), `colorCollection`, `colorGlobal` (the Storybook global that sets the color mode, `theme` unless it says otherwise), `densityCollection` (optional: `check:a11y` also runs every density mode; see [The React target](#the-react-target)), `densityGlobal` (the global that sets it, `density` unless it says otherwise), `viewport`, `a11y` (`disabledRules`, `report`), `interactionsTag`, `docs` (the documentation registry), `docsTarget` (`"figma"` or `"storybook"`: where documentation links point) and `docsUrl` (the name of the address constant in `addresses.module` they point into), both optional (see [Definitions and the contract](#definitions-and-the-contract)), `iconDocs`, `docsTitle` (the title the components' Docs pages sit under, e.g. `"Components/"`; the registry passes it to `storybookDocs`) |
 | `css` | `{ scan, tokens, skip }`: what `check:css` scans, the token CSS it reads, and files it skips |
 | `examples` | `{ folder, allowImports, allowClassPrefixes }`: what `check:examples` allows |
@@ -644,7 +644,7 @@ says what to run names a command as `foundry <command>`, or as [`commands`](#com
 | `check:a11y [part of a story id]` (*Chrome*) | The built Storybook (React or Angular) | The accessibility report | After building Storybook |
 | `check:interactions` (*Chrome*) | The built Storybook, stories with the interactions tag (none: one line, exit 0), run with the window's focus emulated | Nothing | After building Storybook |
 | `check:docs` | The built Storybook's index, `storybook.docsTarget` and `docsUrl`, the documentation registry (and the shape of any entry's `annotations`: counts, notes, summary, settings) | Nothing | After building Storybook |
-| `package` | `targets.react.package` | The package folder and its tarball (runs the `prepare` scripts, Vite and the declaration config first) | Before a release, and to test an install |
+| `package` | The first target with a `package`: React's (`prepare`, Vite, the declaration config) or Angular's (`prepare`, then the target's own ng-packagr from `ngPackage`) | The package folder and its tarball | Before a release, and to test an install |
 
 ### Figma plugin
 
@@ -793,7 +793,8 @@ article pages style with roles; the diagram renderer and `check:site` read the c
   role a page needs and the config lacks stops the build with one line naming it.
 - **Muted text sits on `hover`** where a token reference's intro shows code, so choose a `hover` on which `textMuted`
   passes in every mode, or axe fails that page in `check:site`.
-- The AI export's code block and the package are React's (see the README's limits).
+- The AI export, the MCP server and the package describe and build Angular components too (see
+  [The Angular target](#the-angular-target)); an export with icons still needs a React code target.
 
 ## The React target
 
@@ -862,8 +863,8 @@ If Figma and code must differ (a property with no prop, a prop with no property)
 ## The Angular target
 
 The same rules as React's, in Angular's forms: you write standalone components with signal inputs, Foundry checks that
-they follow the definitions and contract, and its story helpers build their stories from the same tables. There is no
-Angular package yet (`package` and `check:examples` are React's).
+they follow the definitions and contract, its story helpers build their stories from the same tables, the AI export and
+the MCP server describe them, and `package` builds their tarball with your own ng-packagr. `check:examples` is React's.
 
 **The mapping** ([`targets/angular/mapping.ts`](../targets/angular/mapping.ts)):
 
@@ -933,6 +934,28 @@ Angular package yet (`package` and `check:examples` are React's).
 - **Density in stories.** The opt-in density loop sets the density global on every story. A story that pins its own
   `density` global overrides it and fails the loop's check; to show a density inside a story, put that density's class
   on an element in the story's template instead.
+- **The AI export's Angular block.** With `ai.codeTargets: ["angular"]`, each entry of `components.json` gets an
+  `angular` block in place of React's `react` block, from the same mapping, so it says what `check:parity` checks:
+  `component` (the class), `selector` (and `host`, with the contract's host), `package`, `import` and `source`; then
+  `inputs` (variants with their values, properties with their defaults, State parts as `kind: "state"` with their
+  values, the contract's inputs as `code-only` with their notes, and the coded table's `nativeInputs` as `native`),
+  `models` (each with its `event`, `<name>Change`, and the event's note), `outputs`, `content` (the slots, a named one
+  with its `select`), `states` (each Figma State value in code: `:hover`, `input disabled`, …) and `figmaOnly`.
+  `check:ai` checks that each source exports its class and the target's `index` exports it. Set `mcp.codeBlock` to
+  `"angular"` and the MCP server reads these blocks: `list_components` names each component's class under
+  `"angular"`, `get_component` finds a component by its class, and `search` reads its inputs, models and outputs. The
+  shared Icon entry is React's: an export with icons and an Angular code target stops with one line.
+- **The package** (`package`, with `targets.<id>.package` in the Angular form) runs the target's `prepare` scripts,
+  then the target's own ng-packagr (a devDependency of the target's folder, in the version that matches its Angular;
+  Foundry has none) on the ng-package.json `ngPackage` names, with `-c` and `tsconfig` when it names one. The
+  ng-package.json's `dest` must be the package's `out` (it stops with one line otherwise, and when ng-packagr isn't
+  installed). Then Foundry joins `styles` into `styles.css` at the package's root (the components' own CSS is inlined
+  by the compiler), copies the fonts beside `fonts.css` when `fonts` names them, rewrites `package.json` (your name,
+  version, license and description, `private`, ng-packagr's entry fields, `./styles.css` and `./fonts.css` in
+  `exports`, `peerDependencies`), copies the readme and license, and packs `<name>-<version>.tgz`. An application lists
+  `node_modules/<name>/fonts.css` and `node_modules/<name>/styles.css` in `angular.json`'s `styles` and sets the theme
+  on its root element. ng-packagr takes the entry file's folder as the compilation's root, so components that import
+  files outside that folder (your definitions) need an entry file in a folder that holds both.
 
 ## The Figma plugin
 

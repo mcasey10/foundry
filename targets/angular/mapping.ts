@@ -18,6 +18,8 @@
 //     selector without the prefix (text-field.ts, .html, .css, .stories.ts).
 //   • A contract `host` makes the component that native element, with the selector as its attribute ("tr":
 //     tr[cu-fund-row]), so a row is a real <tr> inside its table and screen readers announce the table as one.
+//   • The AI export's Angular block (angularBlock, for ai.codeTargets naming an Angular target) lists these same
+//     members, each with the Figma property it stands for.
 
 import type { ComponentDef, PropertyType } from "../../format/components";
 import type { ComponentContract, Member } from "../../format/contract";
@@ -209,4 +211,106 @@ export function angularEvents(def: ComponentDef, contract: ComponentContract = {
 /** The State parts a component expresses with its own inputs, as story props: { error: { invalid: true } }. */
 export function stateInputProps(contract: ComponentContract = {}): Record<string, Record<string, boolean>> {
   return Object.fromEntries(Object.entries(contract.stateInputs ?? {}).map(([part, input]) => [part, { [input]: true }]));
+}
+
+// ---------------------------------------------------------------- the AI export's Angular block
+
+/** How a component property's Figma type is named in the AI export (the same words as React's block). */
+export const PROPERTY_KINDS: Record<PropertyType, string> = { TEXT: "text", BOOLEAN: "boolean", INSTANCE_SWAP: "icon", SLOT: "slot" };
+
+/** A coded component's entry in the coded table, as the AI export reads it (parity.ts's AngularComponent). */
+export interface AngularCodedEntry {
+  component: string;
+  source: string;
+  nativeInputs?: readonly string[];
+}
+
+/** Where the block's paths and import line come from. */
+export interface AngularBlockContext {
+  /** tokens.prefix: the selector's prefix. */
+  prefix: string;
+  /** The target's folder, from the repository root: the source's path starts with it. */
+  folder: string;
+  /** The package the components are imported from. */
+  packageName: string;
+}
+
+/**
+ * A component's block in the AI export's components.json for an Angular target (ai.codeTargets naming one): its class,
+ * selector (and host element), import line and source, then its API in Angular's forms, each member with the Figma
+ * property it stands for: inputs (variants, properties, State parts, the contract's inputs, the native inputs the coded
+ * table lists), models (an input and its <name>Change event), outputs, content slots, how each Figma State value is
+ * expressed, and the Figma properties code leaves out. Every member comes from angularMembers, so the block says what
+ * check:parity checks.
+ */
+export function angularBlock(name: string, def: ComponentDef, entry: AngularCodedEntry, contract: ComponentContract = {}, context: AngularBlockContext) {
+  const members = angularMembers(def, contract);
+  const notes = new Map<string, string>();
+  const eventNotes = new Map<string, string>();
+  for (const member of contract.members ?? []) {
+    if ("event" in member) eventNotes.set(member.event, member.note);
+    else notes.set("slot" in member ? member.slot : member.input, member.note);
+  }
+  const parts = (def.variants["State"] ?? []).flatMap(stateParts);
+  const stateInputs = contract.stateInputs ?? {};
+  /** An input's or model's entry: the Figma property it stands for (or none), and what kind of member it is. */
+  const valueEntry = (member: AngularMember): Record<string, unknown> => {
+    if (member.from === "variant") return { name: member.name, figmaProperty: member.axis, kind: "variant", values: [...def.variants[member.axis!]] };
+    if (member.from === "property") {
+      const property = def.properties.find((p) => p.type === member.propertyType && inputName(p.name) === member.name && !(p.name in (contract.notInCode ?? {})))!;
+      return { name: member.name, figmaProperty: property.name, kind: PROPERTY_KINDS[property.type], ...(property.default === undefined ? {} : { default: property.default }) };
+    }
+    if (member.from === "state") {
+      const values = [...new Set(parts.filter((part) => (stateInputs[part] ?? (part === DISABLED ? DISABLED : null)) === member.name))];
+      return { name: member.name, figmaProperty: "State", kind: "state", stateValues: values, ...(member.booleanAttribute ? { booleanAttribute: true } : {}) };
+    }
+    return { name: member.name, figmaProperty: null, kind: "code-only", ...(notes.has(member.name) ? { note: notes.get(member.name) } : {}) };
+  };
+  const host = contract.host;
+  const inputs = [
+    ...members.filter((m) => m.kind === "input").map(valueEntry),
+    ...(entry.nativeInputs ?? []).map((input) => ({ name: input, figmaProperty: null, kind: "native" })),
+  ];
+  const models = members
+    .filter((m) => m.kind === "model")
+    .map((m) => {
+      const event = `${m.name}Change`;
+      return { ...valueEntry(m), event, ...(eventNotes.has(event) ? { eventNote: eventNotes.get(event) } : {}) };
+    });
+  const outputs = members.filter((m) => m.kind === "output").map((m) => ({ name: m.name, ...(eventNotes.has(m.name) ? { note: eventNotes.get(m.name) } : {}) }));
+  const content = members
+    .filter((m) => m.kind === "content")
+    .map((m) => {
+      const property = m.from === "property" ? def.properties.find((p) => p.type === "SLOT" && !(p.name in (contract.notInCode ?? {}))) : undefined;
+      return {
+        name: m.name,
+        ...(m.select ? { select: m.select } : {}),
+        figmaProperty: property?.name ?? null,
+        ...(m.from === "contract" && notes.has(m.name) ? { note: notes.get(m.name) } : {}),
+      };
+    });
+  const states = (def.variants["State"] ?? []).map((value) => {
+    const code: string[] = [];
+    for (const part of stateParts(value)) {
+      if (part === REST) continue;
+      if (part in CSS_STATES) code.push(CSS_STATES[part]);
+      else if (stateInputs[part]) code.push(`input ${stateInputs[part]}`);
+      else if (part === DISABLED) code.push(`input ${DISABLED}`);
+    }
+    return { figma: value, code: code.length ? code : ["no input: the resting state"] };
+  });
+  return {
+    component: entry.component,
+    selector: selectorFor(context.prefix, name, host),
+    ...(host ? { host } : {}),
+    package: context.packageName,
+    import: `import { ${entry.component} } from "${context.packageName}";`,
+    source: `${context.folder}/${entry.source}`,
+    inputs,
+    models,
+    outputs,
+    content,
+    states,
+    figmaOnly: Object.entries(contract.notInCode ?? {}).map(([property, reason]) => ({ property, reason })),
+  };
 }

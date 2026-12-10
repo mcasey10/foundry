@@ -5,7 +5,7 @@
 
 import { z } from "zod";
 import PROFILE from "@foundry-mcp/profile";
-import { CODE_BLOCK, COMPONENTS, EXTENSION, ICONS, ICON_NAMES, INDEX, PATTERNS, PREFIX, SECTIONS, TOKENS, type ComponentEntry, type IconEntry, type TokenNode } from "./data";
+import { CODE_BLOCK, COMPONENTS, EXTENSION, ICONS, ICON_NAMES, INDEX, PATTERNS, PREFIX, SECTIONS, TOKENS, type CodeBlock, type ComponentEntry, type IconEntry, type TokenNode } from "./data";
 import { closest, indexBy, norm, type Candidate } from "./lookup";
 import { TOOL_NAMES, type ToolName } from "./tool-names";
 
@@ -35,8 +35,14 @@ export const CATEGORIES = [...[...new Set(COMPONENTS.map((c) => categoryOf(c.nam
 /** "icon": the icons' category as names are matched ("" without icons, and then never used to match). */
 const ICON_KEY = ICON_CATEGORY ? norm(ICON_CATEGORY) : "";
 const leafOf = (name: string) => name.slice(name.indexOf("/") + 1);
-/** A component's code block (mcp.codeBlock): its component name and props in the target the tools describe. */
-const codeOf = (c: ComponentEntry): ComponentEntry["react"] => (c as unknown as Record<string, ComponentEntry["react"]>)[CODE_BLOCK];
+/** A component's code block (mcp.codeBlock): its component name and members in the target the tools describe. */
+const codeOf = (c: ComponentEntry): CodeBlock => c[CODE_BLOCK] as CodeBlock;
+/**
+ * A code block's members, as search reads them: React's props, or an Angular component's inputs, models, outputs and
+ * content slots, each with its note (an Angular model's event note too).
+ */
+const membersOf = (block: CodeBlock) =>
+  [...(block.props ?? []), ...(block.inputs ?? []), ...(block.models ?? []), ...(block.outputs ?? []), ...(block.content ?? [])].map((m) => ({ name: m.name, note: m.note ?? m.eventNote }));
 
 const componentIndex = indexBy(COMPONENTS, (c) => [c.name, codeOf(c).component, leafOf(c.name), c.id]);
 /** "search" → "search", "chevrondown" → "chevron-down": an icon's name by its letters. */
@@ -47,10 +53,11 @@ const componentCandidates: Candidate[] = [
 ];
 const iconCandidates: Candidate[] = ICON_NAMES.map((full) => ({ label: full, keys: [leafOf(full)] }));
 
-const summaryOf = (c: ComponentEntry) => ({ name: c.name, react: codeOf(c).component, category: categoryOf(c.name), description: c.description });
+// The summaries name the component in code under the code block's own key (mcp.codeBlock: "react", "angular").
+const summaryOf = (c: ComponentEntry) => ({ name: c.name, [CODE_BLOCK]: codeOf(c).component, category: categoryOf(c.name), description: c.description });
 const iconSummary = (icons: IconEntry) => ({
   name: icons.name,
-  react: codeOf(icons).component,
+  [CODE_BLOCK]: codeOf(icons).component,
   category: ICON_CATEGORY,
   description: `${icons.names.length} icons that share one entry: ${icons.details}`,
   names: icons.names,
@@ -67,7 +74,7 @@ export function listComponents(category?: string): Result {
 
 /** The shared Icon entry, saying which icon was asked for when one was. */
 const iconResult = (icons: IconEntry, icon?: string) => ({
-  ...(icon ? { requested: { icon, figmaName: `${ICON_CATEGORY}/${icon}`, react: PROFILE.messages.iconSnippet!(icon) } } : {}),
+  ...(icon ? { requested: { icon, figmaName: `${ICON_CATEGORY}/${icon}`, [CODE_BLOCK]: PROFILE.messages.iconSnippet!(icon) } } : {}),
   ...icons,
 });
 
@@ -253,7 +260,7 @@ interface Doc {
 const DOCS: Doc[] = [
   ...COMPONENTS.map((c): Doc => ({
     type: "component", name: c.name, aliases: [codeOf(c).component],
-    text: [c.description, c.details, `Use when: ${c.useWhen}`, `Don't use when: ${c.dontUseWhen}`, ...codeOf(c).props.map((p) => (p.note ? `${p.name}: ${p.note}` : p.name))],
+    text: [c.description, c.details, `Use when: ${c.useWhen}`, `Don't use when: ${c.dontUseWhen}`, ...membersOf(codeOf(c)).map((p) => (p.note ? `${p.name}: ${p.note}` : p.name))],
     tool: "get_component", argument: { name: c.name },
   })),
   ...ICON_NAMES.map((full): Doc => ({

@@ -65,7 +65,8 @@ export interface AiContent {
   guidelinesDescription: string;
   /**
    * The shared icon entry's React component: its name, source file (from the repository root), and the note on its
-   * prop. Needed when there are icons.
+   * prop. Needed when there are icons. The shared entry is written for a React code target only: an export whose
+   * ai.codeTargets names an Angular target has no icons yet.
    */
   icon?: { component: string; source: string; note: string };
   /** tokens.dtcg.json: its words (DtcgContent). */

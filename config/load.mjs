@@ -72,8 +72,13 @@ export function validate(value, schema, root = schema, path = "") {
       else if (typeof schema.additionalProperties === "object") problems.push(...validate(child, schema.additionalProperties, root, sub));
     }
   }
-  if (schema.anyOf && !schema.anyOf.some((option) => validate(value, option, root, path).length === 0)) {
-    problems.push(`${at(path)}: matches none of the allowed forms`);
+  if (schema.anyOf) {
+    const results = schema.anyOf.map((option) => validate(value, option, root, path));
+    // Matching none, it names what the closest form (the fewest problems) lacks, so a slip in one field reads as that.
+    if (!results.some((result) => result.length === 0)) {
+      const closest = results.reduce((best, result) => (result.length < best.length ? result : best));
+      problems.push(`${at(path)}: matches none of the allowed forms (the closest: ${closest.join("; ")})`);
+    }
   }
   return problems;
 }

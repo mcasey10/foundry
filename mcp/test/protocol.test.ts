@@ -3,7 +3,9 @@
 // point at synthetic/ (`foundry mcp:test` sets them). Through the protocol and by direct call:
 // the eight tools and how they present themselves; every tool answers; every accepted form of a name; errors a
 // client can act on; search's suggested calls. Last, the tools on Quill without its icons (no-icons.ts, in its own
-// process): no Icon entry, no icons' category, no icon in any reply.
+// process): no Icon entry, no icons' category, no icon in any reply; and on Quill with Angular blocks (angular-block.ts,
+// in its own process, mcp.codeBlock "angular"): the summaries name the class under "angular", and search reads the
+// inputs, models and outputs.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -16,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import PROFILE from "@foundry-mcp/profile";
-import { COMPONENTS, ICONS, INDEX, META, PATTERNS, SECTIONS } from "../src/data";
+import { COMPONENTS, ICONS, INDEX, META, PATTERNS, SECTIONS, type CodeBlock } from "../src/data";
 import { INSTRUCTIONS, VERSION_LINE, createServer } from "../src/server";
 import { TOOL_NAMES } from "../src/tool-names";
 import { aliasEnv } from "../aliases.mjs";
@@ -128,7 +130,7 @@ test("list_components: the full list carries the package; a category in any lett
 
 test("get_component accepts every component's Figma name, React name and id, and every icon's forms", () => {
   for (const c of COMPONENTS) {
-    for (const form of [c.name, c.react.component, c.id, c.name.toUpperCase(), c.name.toLowerCase(), c.name.replace("/", " / ")]) {
+    for (const form of [c.name, (c.react as CodeBlock).component, c.id, c.name.toUpperCase(), c.name.toLowerCase(), c.name.replace("/", " / ")]) {
       assert.equal(data(getComponent(form)).name, c.name, form);
     }
   }
@@ -229,6 +231,71 @@ test("a design system with no icons: no Icon entry, no icons' category, and no i
     assert.match(answer.bareStar.error, /^No component named "star"\./);
     assert.equal(answer.push.data.name, "Actions/Push button");
     assert.ok(answer.search.data.results.length > 0 && answer.search.data.results.every((r: { type: string }) => r.type !== "icon"), "search finds no icon");
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+/** Quill's two components as an Angular design system's export would give them (the AI export's Angular block). */
+const ANGULAR_BLOCKS: Record<string, object> = {
+  "Actions/Push button": {
+    component: "PushButton",
+    selector: "ql-push-button",
+    package: "quill-angular",
+    import: 'import { PushButton } from "quill-angular";',
+    source: "angular/src/push-button/push-button.ts",
+    inputs: [{ name: "badgeText", figmaProperty: "Badge text", kind: "text" }],
+    models: [],
+    outputs: [{ name: "press", note: "Emitted on each activation." }],
+    content: [],
+    states: [],
+    figmaOnly: [],
+  },
+  "Lists/Item row": {
+    component: "ItemRow",
+    selector: "tr[ql-item-row]",
+    host: "tr",
+    package: "quill-angular",
+    import: 'import { ItemRow } from "quill-angular";',
+    source: "angular/src/item-row/item-row.ts",
+    inputs: [{ name: "title", figmaProperty: "Title", kind: "text" }],
+    models: [{ name: "selected", figmaProperty: "State", kind: "state", stateValues: ["selected"], event: "selectedChange", eventNote: "The row was ticked or cleared." }],
+    outputs: [],
+    content: [{ name: "default", figmaProperty: null, note: "The row's cells." }],
+    states: [],
+    figmaOnly: [],
+  },
+};
+
+test("a design system whose code block is Angular: the summaries name the class under its block's key, and search reads its members", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  // Quill's export with an Angular block in place of each React block, and no Icon entry, in a temporary folder.
+  const folder = mkdtempSync(join(tmpdir(), "foundry-angular-block-"));
+  try {
+    for (const file of readdirSync(join(here, "synthetic/data"))) copyFileSync(join(here, "synthetic/data", file), join(folder, file));
+    const { icons, ...components } = JSON.parse(readFileSync(join(folder, "components.json"), "utf8"));
+    components.components = components.components.map(({ react, storybook, ...entry }: any) => ({ ...entry, angular: ANGULAR_BLOCKS[entry.name], storybook }));
+    writeFileSync(join(folder, "components.json"), JSON.stringify(components, null, 2) + "\n");
+    const tsx = createRequire(import.meta.url).resolve("tsx/cli");
+    const aliases = { data: folder, profile: join(here, "synthetic/profile-angular.ts"), config: join(here, "synthetic/config-angular.json") };
+    const run = spawnSync(process.execPath, [tsx, join(here, "angular-block.ts")], { env: aliasEnv(aliases), encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    const answer = JSON.parse(run.stdout);
+    assert.equal(answer.codeBlock, "angular");
+    assert.equal(answer.icons, null);
+    assert.deepEqual(answer.categories, ["Actions", "Lists"]);
+    assert.deepEqual(answer.list.data.components.map((c: object) => Object.keys(c)), [["name", "angular", "category", "description"], ["name", "angular", "category", "description"]]);
+    assert.deepEqual(answer.list.data.components.map((c: { angular: string }) => c.angular), ["PushButton", "ItemRow"]);
+    assert.deepEqual(answer.listActions.data.components, [answer.list.data.components[0]]);
+    assert.equal(answer.byClass.data.name, "Actions/Push button");
+    assert.equal(answer.byClass.data.angular.selector, "ql-push-button");
+    assert.equal(answer.byClass.data.react, undefined);
+    assert.equal(answer.byName.data.angular.host, "tr");
+    assert.deepEqual(answer.typo.suggestions, ["Actions/Push button (PushButton)"]);
+    const found = (result: any) => result.data.results.filter((r: { type: string }) => r.type === "component").map((r: { name: string }) => r.name);
+    assert.deepEqual(found(answer.searchInput), ["Actions/Push button"], "an input's name");
+    assert.deepEqual(found(answer.searchOutput), ["Actions/Push button"], "an output's note");
+    assert.deepEqual(found(answer.searchModel), ["Lists/Item row"], "a model's event note");
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

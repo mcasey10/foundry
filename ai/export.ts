@@ -3,7 +3,9 @@
 // version file, and the changelog for the release date), so it holds nothing that isn't already true of the library.
 //   ai/index.json         What the export is, its version, the files, and how to use them; also the content
 //                         of llms.txt, which the site build writes from it (llms.mjs)
-//   ai/components.json    Every published component: guidance, Figma properties, React props, links
+//   ai/components.json    Every published component: guidance, Figma properties, a block for each code target
+//                         (ai.codeTargets: React's props, or an Angular component's selector, inputs, models,
+//                         outputs and slots), links
 //   ai/tokens.dtcg.json   Every token in the Design Tokens (DTCG) format, version 2025.10
 //   ai/guidelines.json    The Guidelines sections and the Patterns
 // Every setting comes from foundry.config.json (`ai`, `tokens`, `css`, `targets`, `release`); every sentence from the
@@ -15,11 +17,12 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadConfig } from "../config/load.mjs";
-import type { FoundryConfig } from "../config/types";
+import type { FoundryConfig, Target } from "../config/types";
 import type { AiContent } from "../format/ai";
 import { variantCount, type PropertyDef } from "../format/components";
 import type { DocTarget } from "../format/docs";
 import { TOOL_NAMES } from "../mcp/src/tool-names";
+import { angularBlock, type AngularCodedEntry } from "../targets/angular/mapping";
 import { CSS_STATES, DISABLED, REST, codedComponent, propName, stateParts, type CodedComponent, type ReactComponent } from "../targets/react/mapping";
 import { codeNameProblems } from "../targets/react/parity";
 import { buildDtcg } from "../tokens/dtcg";
@@ -33,14 +36,29 @@ const importFrom = async (file: string) => import(pathToFileURL(resolve(root, fi
 /** The design system's words and definitions (ai.content). */
 export const CONTENT: AiContent = (await importFrom(config.ai!.content!)).default;
 const { components: COMPONENTS, contract: CONTRACT, docFor, iconDoc: ICON_DOC, icons: ICONS = {}, guidelines: GUIDELINES, patterns: PATTERNS, sentence, storybookDocsUrl } = CONTENT.sources;
-/** The code target that gets a block in components.json (ai.codeTargets; React in phase 1). */
-const TARGET = config.targets![config.ai!.codeTargets![0]];
 /** Stops the command with one line: something the export needs is missing. */
 function missing(message: string): never {
   console.error(`The AI export can't be built: ${message}.`);
   process.exit(1);
 }
+/**
+ * The code targets that get a block in components.json (ai.codeTargets), in order, each under its kind: "react" or
+ * "angular". The first is the one the index's package and the icons' entry describe.
+ */
+const CODE_TARGETS: { id: string; target: Target; kind: "react" | "angular" }[] = (config.ai!.codeTargets ?? []).map((id) => {
+  const target = config.targets?.[id];
+  if (!target) missing(`ai.codeTargets names "${id}", which isn't in targets`);
+  if (target.kind !== "react" && target.kind !== "angular") missing(`ai.codeTargets names "${id}", whose kind "${target.kind}" has no block (react or angular)`);
+  if (!target.coded) missing(`the code target "${id}" names no coded table (coded)`);
+  return { id, target, kind: target.kind };
+});
+if (!CODE_TARGETS.length) missing("ai.codeTargets names no code target");
+/** The first code target (ai.codeTargets). */
+const TARGET = CODE_TARGETS[0].target;
 const CODED: Record<string, ReactComponent> = (await importFrom(TARGET.coded!)).CODED;
+/** Each code target's coded table, by target id. */
+const CODED_BY_TARGET: Record<string, Record<string, ReactComponent | AngularCodedEntry>> = { [CODE_TARGETS[0].id]: CODED };
+for (const { id, target } of CODE_TARGETS.slice(1)) CODED_BY_TARGET[id] = (await importFrom(target.coded!)).CODED;
 // A property name that doesn't convert to a code name stops the export first, one line per property.
 const badNames = Object.entries(COMPONENTS).flatMap(([name, def]) => codeNameProblems(name, def, CONTRACT[name]));
 if (badNames.length) {
@@ -52,22 +70,26 @@ if (badNames.length) {
 export const AI_URL = CONTENT.urls.export;
 /** The key for the design system's own data in a token's $extensions (reverse-domain, as the format recommends). */
 export const EXTENSION = config.ai!.extensionKey!;
-/** The name in the code target's own package.json, if it has one. */
-function targetPackageName(): string | undefined {
+/** The name in a code target's own package.json, if it has one. */
+function targetPackageName(target: Target = TARGET): string | undefined {
   try {
-    return JSON.parse(read(`${TARGET.folder}/package.json`)).name;
+    return JSON.parse(read(`${target.folder}/package.json`)).name;
   } catch {
     return undefined;
   }
 }
 /**
- * The package the React components ship in (it isn't on a package registry): the target's package.name, else the name
- * in the target's own package.json.
+ * The package a code target's components ship in (it isn't on a package registry): the target's package.name, else
+ * the name in the target's own package.json.
  */
-export const PACKAGE: string =
-  TARGET.package?.name ??
-  targetPackageName() ??
-  missing(`the code target names no package (package.name) and ${TARGET.folder}/package.json gives no name: the components' import lines need one`);
+const packageOf = (target: Target): string =>
+  target.package?.name ??
+  targetPackageName(target) ??
+  missing(`the code target names no package (package.name) and ${target.folder}/package.json gives no name: the components' import lines need one`);
+/** The package the first code target's components ship in. */
+export const PACKAGE: string = packageOf(TARGET);
+/** Each code target's package, by target id. */
+export const PACKAGES: Record<string, string> = Object.fromEntries(CODE_TARGETS.map(({ id, target }) => [id, packageOf(target)]));
 export const FILES: readonly string[] = config.ai!.files;
 
 /** "Filters, grid, and bulk actions" → "filters-grid-and-bulk-actions": the id of a section, pattern, or component. */
@@ -161,14 +183,41 @@ function reactProps(name: string, coded: CodedComponent) {
   });
 }
 
+/** A component's React block: its component, import line, source, props, states and Figma-only properties. */
+function reactBlock(name: string, entry: ReactComponent, target: Target, packageName: string) {
+  const def = COMPONENTS[name];
+  const coded = codedComponent(def, entry, CONTRACT[name]);
+  return {
+    component: coded.component,
+    package: packageName,
+    import: `import { ${coded.component} } from "${packageName}";`,
+    source: `${target.folder}/${coded.source}`,
+    props: reactProps(name, coded),
+    states: (def.variants.State ?? []).map((value) => stateInCode(value, coded)),
+    figmaOnly: Object.entries(coded.figmaOnly ?? {}).map(([property, reason]) => ({ property, reason })),
+  };
+}
+
+/** A component's block for each code target, in ai.codeTargets order, each under its kind. */
+function codeBlocks(name: string): Record<string, unknown> {
+  const blocks: Record<string, unknown> = {};
+  for (const { id, target, kind } of CODE_TARGETS) {
+    const entry = CODED_BY_TARGET[id][name];
+    if (!entry) throw new Error(`${name} has no entry in ${target.coded}`);
+    blocks[kind] =
+      kind === "react"
+        ? reactBlock(name, entry, target, PACKAGES[id])
+        : angularBlock(name, COMPONENTS[name], entry, CONTRACT[name], { prefix: config.tokens.prefix, folder: target.folder, packageName: PACKAGES[id] });
+  }
+  return blocks;
+}
+
 function buildComponents() {
   const components = Object.keys(COMPONENTS).map((name) => {
     const def = COMPONENTS[name];
     const doc = docFor(name);
-    const entry = CODED[name];
     if (!doc) throw new Error(`${name} has no documentation entry`);
-    if (!entry) throw new Error(`${name} has no entry in ${TARGET.coded}`);
-    const coded = codedComponent(def, entry, CONTRACT[name]);
+    const blocks = codeBlocks(name);
     return {
       id: idOf(name),
       name,
@@ -188,15 +237,7 @@ function buildComponents() {
           ...(p.default === undefined ? {} : { default: p.default }),
         })),
       },
-      react: {
-        component: coded.component,
-        package: PACKAGE,
-        import: `import { ${coded.component} } from "${PACKAGE}";`,
-        source: `${TARGET.folder}/${coded.source}`,
-        props: reactProps(name, coded),
-        states: (def.variants.State ?? []).map((value) => stateInCode(value, coded)),
-        figmaOnly: Object.entries(coded.figmaOnly ?? {}).map(([property, reason]) => ({ property, reason })),
-      },
+      ...blocks,
       storybook: storybookDocsUrl(name),
     };
   });
@@ -204,6 +245,8 @@ function buildComponents() {
   if (!iconNames.length) return { description: CONTENT.componentsDescription, components };
   const icon = CONTENT.icon;
   if (!ICON_DOC || !icon) missing("the AI content has icons but no iconDoc or icon (sources.iconDoc and icon say what the shared Icon entry holds)");
+  // The shared Icon entry describes one React component for every icon; an Angular target's export has no Icon entry yet.
+  if (CODE_TARGETS.some((t) => t.kind !== "react")) missing("the AI content has icons, and the shared Icon entry is written for a React code target only (ai.codeTargets names another kind)");
   return {
     description: CONTENT.componentsDescription,
     components,

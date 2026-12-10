@@ -1,0 +1,12 @@
+{
+  "ai": {
+    "extensionKey": "test.quill"
+  },
+  "mcp": {
+    "serverName": "quill",
+    "codeBlock": "angular"
+  },
+  "tokens": {
+    "prefix": "ql"
+  }
+}

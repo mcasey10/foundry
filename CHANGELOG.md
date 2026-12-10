@@ -264,6 +264,20 @@ All notable changes to Foundry are recorded here. The format follows
 - The author guide: "The website" (article pages, the family strip, a token reference without other pages, a website
   for an Angular design system), the renderers' roles, and a warning not to reset an instance that holds content in a
   nested instance's slot, which failed in some long-lived Figma files (0.1.0-pre.12).
+- The AI export's Angular block (0.1.0-pre.12): with `ai.codeTargets` naming an Angular target, each entry of
+  `components.json` gets an `angular` block (`angularBlock`, `targets/angular/mapping.ts`): the class, selector and host,
+  package, import line and source; inputs, models, outputs and content slots, each with the Figma property it stands
+  for (or the contract's note); how each Figma State value is expressed; the Figma-only properties. `check:ai` checks
+  that each source exports its class and the target's index exports it. Every target `ai.codeTargets` lists gets its
+  block, under its kind; React's block is unchanged. An export with icons and an Angular target stops with one line:
+  the shared Icon entry is React's. `npm run test:angular` tests the block and runs `export:ai` and `check:ai` on its
+  made-up design system.
+- An Angular package (0.1.0-pre.12): `package` builds the first target that has a `package`, by its kind. An Angular
+  target's (`targets/angular/package.mjs`, the config's Angular form: `ngPackage`, `styles`, and optional `tsconfig`,
+  `prepare`, `fonts`, `peerDependencies`) runs the target's own ng-packagr (a devDependency of its folder; Foundry has
+  none), joins the stylesheets into `styles.css`, copies the fonts beside `fonts.css`, writes `package.json` and packs
+  `<name>-<version>.tgz`. It stops with one line when the ng-package.json's `dest` isn't the package's `out`, or
+  ng-packagr isn't installed. `npm run test:angular` tests it with a stand-in for ng-packagr.
 
 ### Changed
 
@@ -448,6 +462,14 @@ All notable changes to Foundry are recorded here. The format follows
   instance's slot content (0.1.0-pre.12).
 - README, "Limits today": the website no longer assumes Sterling's token names, its light and dark, or a page list
   (0.1.0-pre.12).
+- The MCP server names the code block by `mcp.codeBlock` everywhere: `list_components`' summaries and the icons'
+  summary give the component's name in code under that key, a requested icon's snippet too, and `search` reads an
+  Angular block's inputs, models, outputs and slots as it reads React's props. With `"react"`, every reply is as before
+  (0.1.0-pre.12).
+- `package`'s config takes React's form or the Angular form; a config that matches none of a field's allowed forms
+  now names what the closest form lacks, after "matches none of the allowed forms" (0.1.0-pre.12).
+- README and the author guide: Angular gets a package and an AI block; `ai.codeTargets`, `mcp.codeBlock` and the two
+  package forms (0.1.0-pre.12).
 
 ### Deprecated
 

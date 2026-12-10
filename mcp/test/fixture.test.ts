@@ -23,7 +23,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import PROFILE from "@foundry-mcp/profile";
 import { loadConfig } from "../../config/load.mjs";
 import type { FoundryConfig } from "../../config/types";
-import { COMPONENTS, ICON_NAMES, INDEX, PATTERNS, SECTIONS } from "../src/data";
+import { CODE_BLOCK, COMPONENTS, ICON_NAMES, INDEX, PATTERNS, SECTIONS, type CodeBlock } from "../src/data";
 import { INSTRUCTIONS, createServer } from "../src/server";
 import { TOOL_NAMES } from "../src/tool-names";
 import { CATEGORIES, COLLECTIONS, TOOLS, getComponent, getGuideline, getPattern, listComponents, getTokens, search, type Result } from "../src/tools";
@@ -159,7 +159,8 @@ test("every name in every accepted form: components, icons, sections, patterns",
   const L = F.loops;
   if (L.everyComponentForm) {
     for (const c of COMPONENTS) {
-      for (const form of [c.name, c.react.component, c.id, c.name.toUpperCase(), c.name.toLowerCase(), c.name.replace("/", " / ")]) {
+      // The component's name in code, from the block the tools read (mcp.codeBlock).
+      for (const form of [c.name, (c[CODE_BLOCK] as CodeBlock).component, c.id, c.name.toUpperCase(), c.name.toLowerCase(), c.name.replace("/", " / ")]) {
         assert.equal((getComponent(form) as any).data?.name, c.name, `"${form}" should find ${c.name}`);
       }
     }
@@ -172,7 +173,7 @@ test("every name in every accepted form: components, icons, sections, patterns",
         const result: any = (getComponent(form) as any).data;
         assert.equal(result?.name, L.everyIconForm.entry, form);
         assert.equal(result.requested.icon, icon, form);
-        assert.equal(result.requested.react, fill(L.everyIconForm.snippet).replace("{icon}", icon));
+        assert.equal(result.requested[CODE_BLOCK], fill(L.everyIconForm.snippet).replace("{icon}", icon));
         assert.equal(result.names.length, F.counts.icons);
       }
     }

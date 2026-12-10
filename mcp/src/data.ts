@@ -18,6 +18,32 @@ export interface Related {
   url?: string;
 }
 
+/** One member of a code block: a React prop, or an Angular input, model, output or content slot. */
+export interface CodeMember {
+  name: string;
+  note?: string;
+  /** An Angular model's event's note. */
+  eventNote?: string;
+}
+
+/**
+ * A component's block for one code target (the AI export writes one per ai.codeTargets entry, under its kind; the tools
+ * read the one mcp.codeBlock names): the component in code, its source, and its members. React's block lists props;
+ * an Angular block lists inputs, models, outputs and content slots, with its selector.
+ */
+export interface CodeBlock {
+  component: string;
+  source: string;
+  props?: CodeMember[];
+  selector?: string;
+  inputs?: CodeMember[];
+  models?: CodeMember[];
+  outputs?: CodeMember[];
+  content?: CodeMember[];
+  states: unknown[];
+  figmaOnly: unknown[];
+}
+
 export interface ComponentEntry {
   id: string;
   name: string;
@@ -27,8 +53,9 @@ export interface ComponentEntry {
   dontUseWhen: string;
   related: Related[];
   figma: Record<string, unknown>;
-  react: { component: string; source: string; props: { name: string; note?: string }[]; states: unknown[]; figmaOnly: unknown[] };
   storybook: string;
+  /** The code blocks, by kind ("react", "angular"): CodeBlock. */
+  [codeBlock: string]: unknown;
 }
 
 export interface IconEntry extends ComponentEntry {
@@ -59,7 +86,7 @@ export type TokenNode = { [key: string]: any };
 
 export const META = metaJson as { version: string; exportVersion: string; released: string; hash: string };
 /**
- * How an application gets and uses the React components: the package's name, then the design system's own block
+ * How an application gets and uses the components: the package's name, then the design system's own block
  * (its AI content's `index().package`: Sterling's has install, note, styles, components, types, color mode and density).
  * The server passes it on as it is.
  */

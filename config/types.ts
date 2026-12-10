@@ -297,6 +297,61 @@ export interface FoundryConfig {
   };
 }
 
+/** A React target's package (`foundry package`: targets/react/package.mjs). */
+export interface ReactPackage {
+  name: string;
+  description: string;
+  /** Copied into the package as README.md. */
+  readme: Path;
+  /** Copied into the package as LICENSE. */
+  license: Path;
+  /** The declaration file of the package's entry, as package.json names it ("./dist/types/…"). */
+  types: string;
+  peerDependencies?: Record<string, string>;
+  /** Dependencies whose version range is the target's own package.json's. */
+  dependenciesFromTarget?: string[];
+  /** The folder the package is built in, and packed from. */
+  out: Path;
+  /** The target's npm scripts run first, in order, in its folder. */
+  prepare?: string[];
+  /** The Vite config that builds dist/index.js and the components' CSS. */
+  vite: Path;
+  /** The tsconfig that writes the declarations into dist/types/. */
+  declarations: Path;
+  /** Stylesheets joined, in order, before the components' CSS into dist/styles.css. */
+  styles: Path[];
+  /** The CSS file Vite writes into dist/ (joined last into styles.css, then removed). */
+  builtCss: string;
+  /**
+   * The font stylesheet (its woff2 files are copied from `from` into dist/fonts/) and the fonts' license. Optional: a
+   * package on system fonts has no fonts.css and no fonts/ folder.
+   */
+  fonts?: { css: Path; from: Path; license: Path };
+}
+
+/** An Angular target's package (`foundry package`: targets/angular/package.mjs). */
+export interface AngularPackage {
+  name: string;
+  description: string;
+  /** Copied into the package as README.md. */
+  readme: Path;
+  /** Copied into the package as LICENSE. */
+  license: Path;
+  /** The folder ng-packagr builds into (the ng-package.json's dest must be this folder), and the package is packed from. */
+  out: Path;
+  /** The ng-package.json the target's own ng-packagr builds from (a devDependency of the target's folder). */
+  ngPackage: Path;
+  /** The tsconfig ng-packagr compiles with (its -c); ng-packagr's own when absent. */
+  tsconfig?: Path;
+  /** The target's npm scripts run first, in order, in its folder. */
+  prepare?: string[];
+  /** Stylesheets joined, in order, into styles.css at the package's root (the components' own CSS is inlined). */
+  styles: Path[];
+  /** The font stylesheet (its woff2 files are copied from `from` into fonts/) and the fonts' license. Optional. */
+  fonts?: { css: Path; from: Path; license: Path };
+  peerDependencies?: Record<string, string>;
+}
+
 /** One code target, found by its kind: "react" or "angular". */
 export interface Target {
   kind: string;
@@ -312,37 +367,8 @@ export interface Target {
   definitions?: Path;
   /** The components' contract: events, code-only inputs, slots (exports CONTRACT). */
   contract?: Path;
-  /** The package the target builds (`foundry package`). */
-  package?: {
-    name: string;
-    description: string;
-    /** Copied into the package as README.md. */
-    readme: Path;
-    /** Copied into the package as LICENSE. */
-    license: Path;
-    /** The declaration file of the package's entry, as package.json names it ("./dist/types/…"). */
-    types: string;
-    peerDependencies?: Record<string, string>;
-    /** Dependencies whose version range is the target's own package.json's. */
-    dependenciesFromTarget?: string[];
-    /** The folder the package is built in, and packed from. */
-    out: Path;
-    /** The target's npm scripts run first, in order, in its folder. */
-    prepare?: string[];
-    /** The Vite config that builds dist/index.js and the components' CSS. */
-    vite: Path;
-    /** The tsconfig that writes the declarations into dist/types/. */
-    declarations: Path;
-    /** Stylesheets joined, in order, before the components' CSS into dist/styles.css. */
-    styles: Path[];
-    /** The CSS file Vite writes into dist/ (joined last into styles.css, then removed). */
-    builtCss: string;
-    /**
-     * The font stylesheet (its woff2 files are copied from `from` into dist/fonts/) and the fonts' license. Optional: a
-     * package on system fonts has no fonts.css and no fonts/ folder.
-     */
-    fonts?: { css: Path; from: Path; license: Path };
-  };
+  /** The package the target builds (`foundry package`): React's form, or the Angular form (AngularPackage). */
+  package?: ReactPackage | AngularPackage;
   storybook?: {
     /** The built Storybook. */
     static: Path;

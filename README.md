@@ -44,7 +44,7 @@ with Claude Code, under my direction. You can use it with or without one.
 | The documentation and guidance tables | Figma descriptions and documentation links; the AI export's guidance; the MCP server's answers; the generated parts of your documents |
 | Your words, in content modules | The AI export, llms.txt, the MCP server's descriptions and replies, the website's pages (article pages among them, with drawings in the site's colors) and the token reference |
 | Your React target | The package tarball; checks that CSS uses tokens only, that examples use only the public API, that every Storybook story passes axe in every color mode, that play functions pass, and that every component has its Docs page |
-| Your Angular target | A new component's four files, typed from its definition and contract (`angular:stub`); checks that each component declares what its definition and contract give it, that its CSS, inline styles and templates use tokens only, and the same Storybook checks as React's |
+| Your Angular target | A new component's four files, typed from its definition and contract (`angular:stub`); the package tarball, built by your own ng-packagr with the token CSS and fonts added; each component's block in the AI export (selector, inputs, models, outputs, slots); checks that each component declares what its definition and contract give it, that its CSS, inline styles and templates use tokens only, and the same Storybook checks as React's |
 | The repository | Checks that every address is written once, that no banned term or local path is committed, that the release placeholder is gone, and that no slide deck (`.pptx` or PDF) holds a banned term or a local path in its text, speaker notes, comments or metadata, or names an author, editor, company or manager in its metadata |
 
 ## Limits today
@@ -54,11 +54,13 @@ with Claude Code, under my direction. You can use it with or without one.
 - **Two users so far.** Sterling, a design system for data-dense applications, and Tinplate, the small made-up
   design system in this repository's `examples/tinplate/` (not in the package). Nothing else has been built with it.
 - **Two code targets: React and Angular.** The contract format uses target-neutral names, and each target has its
-  mapping (`targets/react/mapping.ts`, `targets/angular/mapping.ts`). Angular is newer: it has no package
-  (`package` and `check:examples` are React's), its stories need Storybook for Angular with three settings the story
-  helpers give, and Tinplate has no Angular target, so CI runs the Angular target's synthetic tests
-  (`npm run test:angular`), not an Angular build. One code target per design system: the checks read the first
-  target with a coded table, a `css` section or a Storybook.
+  mapping (`targets/react/mapping.ts`, `targets/angular/mapping.ts`). Angular is newer: `package` builds its tarball
+  with the design system's own ng-packagr (never Foundry's), and the AI export and the MCP server describe its
+  components; `check:examples` is React's, an export with icons needs a React code target (the shared Icon entry is
+  React's), its stories need Storybook for Angular with three settings the story helpers give, and Tinplate has no
+  Angular target, so CI runs the Angular target's synthetic tests (`npm run test:angular`, with a stand-in for
+  ng-packagr), not an Angular build. One code target per design system: the checks read the first target with a coded
+  table, a `css` section or a Storybook.
 - **Tested on Windows, with Node 20, and on Linux only in CI, with Tinplate.** The
   [CI workflow](.github/workflows/tinplate.yml) runs Tinplate's `run/runall.sh` on Ubuntu 24.04 on pushes, tags and
   pull requests, in place with Node 20.20.2 and again with Node 24.22.2 (and with Foundry installed as a package
@@ -193,7 +195,7 @@ behaves the same from any folder of the design system. `foundry --help` lists ev
 | Tokens | `tokens:css`, `contrast`, `contrast:failures`, `check:tokens`, `diagrams`, `check:diagrams` |
 | AI tools | `export:ai`, `check:ai`, `mcp:build`, `mcp:typecheck`, `mcp:test`, `mcp:show` |
 | Website and documents | `tokens:site`, `site:pages`, `site`, `site:serve`, `check:site`, `check:excerpts`, `docs:sync`, `check:docs-sync` |
-| Code targets | `check:parity`, `check:css`, `check:a11y`, `check:interactions`, `check:docs`; React: `check:examples`, `package`; Angular: `angular:stub` |
+| Code targets | `check:parity`, `check:css`, `check:a11y`, `check:interactions`, `check:docs`, `package`; React: `check:examples`; Angular: `angular:stub` |
 | Figma plugin | `check:plugin`, `figma:fingerprint` |
 | Repository | `check:release-date`, `check:urls`, `check:decks`, `check:terms`, `check:paths` |
 | Demo and replay | `demo:kit`, `demo:extract`, `demo:transcript`, `check:demo-session` |

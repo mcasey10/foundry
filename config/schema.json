@@ -553,6 +553,56 @@
         "allowedIn": { "$ref": "#/$defs/paths" }
       }
     },
+    "packageFonts": {
+      "type": "object",
+      "required": ["css", "from", "license"],
+      "additionalProperties": false,
+      "properties": {
+        "css": { "$ref": "#/$defs/path" },
+        "from": { "$ref": "#/$defs/path" },
+        "license": { "$ref": "#/$defs/path" }
+      }
+    },
+    "reactPackage": {
+      "type": "object",
+      "required": ["name", "description", "readme", "license", "types", "out", "vite", "declarations", "styles", "builtCss"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "description": { "$ref": "#/$defs/text" },
+        "readme": { "$ref": "#/$defs/path" },
+        "license": { "$ref": "#/$defs/path" },
+        "types": { "type": "string", "pattern": "^\\./" },
+        "peerDependencies": { "type": "object", "additionalProperties": { "$ref": "#/$defs/text" } },
+        "dependenciesFromTarget": { "$ref": "#/$defs/names" },
+        "out": { "$ref": "#/$defs/path" },
+        "prepare": { "$ref": "#/$defs/names" },
+        "vite": { "$ref": "#/$defs/path" },
+        "declarations": { "$ref": "#/$defs/path" },
+        "styles": { "$ref": "#/$defs/paths" },
+        "builtCss": { "$ref": "#/$defs/text" },
+        "fonts": { "$ref": "#/$defs/packageFonts" }
+      }
+    },
+    "angularPackage": {
+      "type": "object",
+      "description": "An Angular target's package: built by the target's own ng-packagr from the ng-package.json `ngPackage` names (its dest must be `out`), with the stylesheets joined into styles.css and the fonts beside fonts.css.",
+      "required": ["name", "description", "readme", "license", "out", "ngPackage", "styles"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "description": { "$ref": "#/$defs/text" },
+        "readme": { "$ref": "#/$defs/path" },
+        "license": { "$ref": "#/$defs/path" },
+        "out": { "$ref": "#/$defs/path" },
+        "ngPackage": { "$ref": "#/$defs/path" },
+        "tsconfig": { "$ref": "#/$defs/path" },
+        "prepare": { "$ref": "#/$defs/names" },
+        "styles": { "$ref": "#/$defs/paths" },
+        "fonts": { "$ref": "#/$defs/packageFonts" },
+        "peerDependencies": { "type": "object", "additionalProperties": { "$ref": "#/$defs/text" } }
+      }
+    },
     "target": {
       "type": "object",
       "required": ["kind", "folder"],
@@ -565,34 +615,8 @@
         "definitions": { "$ref": "#/$defs/path" },
         "contract": { "$ref": "#/$defs/path" },
         "package": {
-          "type": "object",
-          "required": ["name", "description", "readme", "license", "types", "out", "vite", "declarations", "styles", "builtCss"],
-          "additionalProperties": false,
-          "properties": {
-            "name": { "$ref": "#/$defs/text" },
-            "description": { "$ref": "#/$defs/text" },
-            "readme": { "$ref": "#/$defs/path" },
-            "license": { "$ref": "#/$defs/path" },
-            "types": { "type": "string", "pattern": "^\\./" },
-            "peerDependencies": { "type": "object", "additionalProperties": { "$ref": "#/$defs/text" } },
-            "dependenciesFromTarget": { "$ref": "#/$defs/names" },
-            "out": { "$ref": "#/$defs/path" },
-            "prepare": { "$ref": "#/$defs/names" },
-            "vite": { "$ref": "#/$defs/path" },
-            "declarations": { "$ref": "#/$defs/path" },
-            "styles": { "$ref": "#/$defs/paths" },
-            "builtCss": { "$ref": "#/$defs/text" },
-            "fonts": {
-              "type": "object",
-              "required": ["css", "from", "license"],
-              "additionalProperties": false,
-              "properties": {
-                "css": { "$ref": "#/$defs/path" },
-                "from": { "$ref": "#/$defs/path" },
-                "license": { "$ref": "#/$defs/path" }
-              }
-            }
-          }
+          "description": "The package `foundry package` builds: a React target's (Vite and tsc) or an Angular target's (its own ng-packagr).",
+          "anyOf": [{ "$ref": "#/$defs/reactPackage" }, { "$ref": "#/$defs/angularPackage" }]
         },
         "storybook": {
           "type": "object",
