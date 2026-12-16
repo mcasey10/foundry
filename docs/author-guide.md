@@ -133,8 +133,8 @@ source folder: a bare `site/` line would also hide `content/site/`; write `/site
 the same shape for TypeScript. Every command validates the config first and stops, before writing anything, on
 any problem. Paths are relative to the folder that holds the config. A command whose optional section is missing
 says which in one line. Run `foundry check:config` after editing it. Tinplate's
-[config](../examples/tinplate/foundry.config.json) uses every section but `commands`: it runs Foundry's commands by
-name.
+[config](../examples/tinplate/foundry.config.json) uses every section. It runs Foundry's commands by name, so its
+`commands` has one entry, the plugin's bundle, which its build diagrams draw.
 
 Point the config at the schema so your editor checks it as you type:
 `"$schema": "node_modules/@mcasey10/foundry/config/schema.json"`.
@@ -149,6 +149,7 @@ Point the config at the schema so your editor checks it as you type:
 | `designSystem.tagline` | One line, optional | `"A tiny design system for trying Foundry"` |
 | `designSystem.versionFrom` | The file whose `version` is the design system's version | `"package.json"` |
 | `designSystem.versionedParts` | Folders released with it, each with a `package.json` whose version must agree (`check:tokens`) | `["react", "mcp", "plugin"]` |
+| `designSystem.sampleProduct` | Optional: the design system's sample product, a product built with it to show it in use: `{ name, status }`, `status` `"done"` or `"coming"`, or `{ "status": "absent" }`. The build diagrams' Build 2 names it | — (none) |
 
 ### `tokens` (required)
 
@@ -225,6 +226,7 @@ that uses it:
 | `textDisabled`, `surfaceDisabled` | A disabled Previous or Next button in a step-through | — (no step-through) |
 | `hairline` | The 1px box that holds text shown only to screen readers (the audience matrix) | — (no audience matrix) |
 | `accentSubtle` | An article drawing's highlighted boxes (`accent-subtle`) | `theme/page` |
+| `kind1`, `kind2`, … `kind99` | The kinds of box an article drawing marks (`kindN-outline`, `kindN-fill`): each a color of your own, at least 3:1 against `surface` and `panel` in every color mode ([Article pages](#article-pages)) | `theme/brand`, `theme/good`, `theme/ink-muted`, `theme/bad`, `theme/ink` |
 
 The Figma plugin's documentation pages and drawing helpers use the roles above (`surface` is a page's background,
 `panel` a panel's, `hover` a table header's; `text`, `textMuted`, `accent`, `border`, `focus`, the radii and
@@ -257,8 +259,9 @@ family, or `css.fontFallback` without text styles).
 | `nav` | The navigation: groups, each with items (`path` inside the site, or `external` naming an address) |
 | `pages` | Optional: the module that lists your pages (`PageList`). Without it, `site` builds no pages and the token reference takes its footer from its own words ([A token reference without other pages](#a-token-reference-without-other-pages)) |
 | `tokenSite` | The module of the token reference's words (`TokenSiteCopy`); its `lead` is given the site's color modes as a list |
-| `storybook` | `{ target, path, env? }`: the target whose Storybook is built into the site, and where |
-| `copy` | Folders copied into the site, `{ from, to }`: Tinplate copies `ai/` |
+| `storybook` | `{ target, path, env?, scan? }`: the target whose Storybook is built into the site, and where. With `scan: true`, `check:terms` and `check:paths` read the built Storybook too ([The checks](#the-checks)) |
+| `buildDiagrams` | Optional: `{ target, kinds, ci? }`, How it's built's two detailed diagrams, drawn from this config ([Build diagrams](#build-diagrams)) |
+| `copy` | Folders copied into the site, `{ from, to }`: Tinplate copies `ai/` and its pictures |
 | `decks` | A folder of slide decks; each PDF is published |
 | `llmsTxt` | Where llms.txt is written in the site |
 | `check` | `{ pages, phoneWidth }`: the pages `check:site` opens, and the width that must not scroll sideways |
@@ -309,7 +312,7 @@ the first with a `css` section, each by that target's kind; the Storybook checks
 | `package` | What `package` builds. A React target: `name`, `description`, `readme`, `license`, `types`, `peerDependencies`, `dependenciesFromTarget`, `out`, `prepare` (the target's npm scripts run first), `vite`, `declarations`, `styles`, `builtCss`, and optional `fonts` (`{ css, from, license }`). An Angular target: `name`, `description`, `readme`, `license`, `out`, `ngPackage` (the ng-package.json; its `dest` must be `out`), `styles`, and optional `tsconfig`, `prepare`, `fonts`, `peerDependencies` (see [The Angular target](#the-angular-target)). A config that matches neither form names what the closer one lacks |
 | `storybook` | `static` (the built Storybook), `colorCollection`, `colorGlobal` (the Storybook global that sets the color mode, `theme` unless it says otherwise), `densityCollection` (optional: `check:a11y` also runs every density mode; see [The React target](#the-react-target)), `densityGlobal` (the global that sets it, `density` unless it says otherwise), `viewport`, `a11y` (`disabledRules`, `report`), `interactionsTag`, `docs` (the documentation registry), `docsTarget` (`"figma"` or `"storybook"`: where documentation links point) and `docsUrl` (the name of the address constant in `addresses.module` they point into), both optional (see [Definitions and the contract](#definitions-and-the-contract)), `iconDocs`, `docsTitle` (the title the components' Docs pages sit under, e.g. `"Components/"`; the registry passes it to `storybookDocs`) |
 | `css` | `{ scan, tokens, skip }`: what `check:css` scans, the token CSS it reads, and files it skips |
-| `examples` | `{ folder, allowImports, allowClassPrefixes }`: what `check:examples` allows |
+| `examples` | `{ folder, allowImports, allowClassPrefixes }`: what `check:examples` allows, in a React or an Angular target (the first target that has `examples`) |
 
 ### `checks`
 
@@ -333,12 +336,14 @@ npm scripts maps each command to its script:
 "commands": { "export:ai": "npm run export:ai", "diagrams": "npm run diagrams", "build-storybook": "npm run build-storybook" }
 ```
 
-A key is a Foundry command, or `build-storybook`, the target's Storybook build (Foundry has no command for it:
-without an entry it's named `storybook build`). `check:config` fails on any other key. Each line is used as it is,
+A key is a Foundry command; `build-storybook`, the target's Storybook build, run in the target's folder (Foundry has
+no command for it: without an entry it's named `storybook build`); or `build-plugin`, the plugin's bundle, run in the
+plugin's folder (only the build diagrams name it). `check:config` fails on any other key. Each line is used as it is,
 with no arguments added, so give the whole line, as it's typed where the message appears: `check:css` says what to
 run in the target's folder to write its token CSS (`foundry tokens:css <css.tokens>` without an entry), and the
-MCP exchange says what to run in `mcp.folder`. The map changes only messages; the stamp in each rendered diagram
-takes its command from `diagrams.stampCommand`.
+MCP exchange says what to run in `mcp.folder`. The map changes messages and the lines the
+[build diagrams](#build-diagrams) draw; the stamp in each rendered diagram takes its command from
+`diagrams.stampCommand`.
 
 ### `diagrams`
 
@@ -359,8 +364,16 @@ takes its command from `diagrams.stampCommand`.
 | `assets` | The file names a release attaches, by kind |
 | `changelog`, `placeholder` | The changelog (`CHANGELOG.md` by default) and the placeholder used until the release date is set (`RELEASE-DATE` by default; Tinplate's is `DATE-TO-COME`) |
 | `placeholderFiles` | Files and folders `check:release-date` searches for the placeholder |
-| `demoKit` | The demo kit: a folder that holds what a team outside the design system would have (template, package, MCP server, data, an image), for testing what you publish |
+| `demoKit` | The demo kit: a folder that holds what a team outside the design system would have, for testing what you publish. `template` (the app scaffold and the session's settings), `package` (the folder holding the package tarball, named as `release.assets.package` says), `tarballPlaceholder` (the word in the template's `package.json` the tarball's name replaces), `out`, `readme`, `localSettings` and `localExample` (below), and optional `prepare` (npm scripts run first, `{ folder, script }`), `data` (the example's data file), `image` with `imageAs` (the designer's screen and its place in the kit: each needs the other) and `files` (anything else, `{ from, to }`: a file, or a folder copied whole, from the repository to its place in the kit) |
 | `replay` | The replay record of a demo session: `record`, `label`, and its words, from a `content` module or the `prompt` and `about` fields |
+
+**The demo kit's local settings** (`demoKit.localSettings`, a JSON file you never commit; `localExample` is the
+committed example to copy it from) hold what is this computer's own: `denyPaths` and `denyFiles`, the folders and files
+the session's settings deny it (each an absolute path with a leading double slash, `//c/…`); `files`, files or folders
+from outside the repository (`{ from, to }`, `from` an absolute path: private pictures, say); and `out`, an absolute
+path outside the repository where the kit is built instead of `demoKit.out`. A kit with files from outside the
+repository must be built outside it too, so they never sit in the repository's folder. A kit built outside carries a
+`.foundry-demo-kit` file, and `demo:kit` never deletes a folder that isn't empty and lacks it.
 
 ## Tokens and collections
 
@@ -625,9 +638,9 @@ says what to run names a command as `foundry <command>`, or as [`commands`](#com
 | Command | Reads | Writes | Run it |
 |---|---|---|---|
 | `tokens:site` | The token file, `site.tokenSite`, the fonts, the page list's footer (or the token reference's own), the AI export's addresses (or, without it, the addresses module) | The token reference (`site.out`/`tokens/`), the token CSS beside it, the font files | As part of `site` |
-| `site:pages` | `site.pages` | Your pages and the files they copy | When working on a page |
+| `site:pages` | `site.pages` (and, for a page with the build diagrams, the files their names check reads) | Your pages and the files they copy | When working on a page |
 | `site` | Everything above, the target's Storybook, `site.copy`, `site.decks` | The whole site in `site.out`, with llms.txt | Before `check:site`, and in the workflow that publishes |
-| `site:serve [port]` | The built site | Nothing; serves it at http://localhost:6008 | To look at it |
+| `site:serve [port]` | The built site | Nothing; serves it at http://localhost:6008, each file with its type (`.jpg` and `.jpeg` as JPEG pictures) | To look at it |
 | `check:site` (*Chrome*) | The built site, `site.check` | Nothing | After `site` |
 | `check:excerpts` | Each page's excerpts and their sources | Nothing | After changing a file a page quotes |
 | `docs:sync` | `docs.sync`, the version, the counts, the addresses | The generated parts of the listed documents | After a change that alters a count or the version |
@@ -640,7 +653,7 @@ says what to run names a command as `foundry <command>`, or as [`commands`](#com
 | `check:parity` | The code target (the first with `coded`): the coded table, definitions, contract, the components' sources (and, for Angular, their templates) | Nothing | After changing a definition, the contract or a component |
 | `check:css` | The code target's `css` (React: `.css` files and inline styles; Angular: `.css` files, inline `styles` and templates) | Nothing | After changing component CSS or a template |
 | `angular:stub "<Figma name>" [--out <folder>]` | `targets.angular`: the definitions, contract, `storybook.docs` and `docsTitle` | A new component's `.ts`, `.html`, `.css` and `.stories.ts` (never over an existing file) | When you start coding a defined component in Angular |
-| `check:examples` | `targets.react.examples` | Nothing | After changing an example screen |
+| `check:examples` | The first target with `examples` (React's, or Angular's: see [The Angular target](#the-angular-target)) | Nothing | After changing an example screen |
 | `check:a11y [part of a story id]` (*Chrome*) | The built Storybook (React or Angular) | The accessibility report | After building Storybook |
 | `check:interactions` (*Chrome*) | The built Storybook, stories with the interactions tag (none: one line, exit 0), run with the window's focus emulated | Nothing | After building Storybook |
 | `check:docs` | The built Storybook's index, `storybook.docsTarget` and `docsUrl`, the documentation registry (and the shape of any entry's `annotations`: counts, notes, summary, settings) | Nothing | After building Storybook |
@@ -662,7 +675,7 @@ says what to run names a command as `foundry <command>`, or as [`commands`](#com
 | `check:release-date` | `release` | Nothing | Before any push |
 | `check:urls` | The addresses module, every tracked file | Nothing | After adding a link or an address |
 | `check:decks [--banned <file>] [deck …]` | Every `.pptx` and `.pdf` | Nothing | After changing a deck |
-| `check:terms` | Every text file and the built site, with your lists | Nothing; never prints a term | Before committing |
+| `check:terms` | Every text file and the built site (its Storybook too, with `site.storybook.scan`), with your lists | Nothing; never prints a term | Before committing |
 | `check:paths` | The same, with your folder list and user name | Nothing | Before committing |
 
 ### Demo and replay
@@ -674,7 +687,7 @@ package and the MCP server, and the record of it can be shown on the website.
 |---|---|---|---|
 | `demo:kit` | `release.demoKit` and its local settings | The demo kit folder | Before a demo session |
 | `demo:transcript <transcript.jsonl> [--json]` | A session's transcript | Nothing; prints its MCP calls and an audit of what it reached | After a demo session |
-| `demo:extract <transcript.jsonl> --banned <file>` | A transcript, `release.replay` | The replay record | After a demo session you want to show |
+| `demo:extract <transcript.jsonl> --banned <file>` | A transcript, `release.replay`, `mcp.codeBlock` (the code block of a component's answer the record keeps: `react` without it) | The replay record | After a demo session you want to show |
 | `check:demo-session` | The replay record, the export's addresses | Nothing | Before committing a record |
 
 Never commit a transcript; a demo kit's local settings stay outside the repository too.
@@ -697,12 +710,14 @@ screen readers hear), and sections, each a heading and its blocks:
 | `list`, `steps` | A list, and numbered steps |
 | `note` | A note set apart from the text, with an optional label shown first |
 | `links` | Links, each with an optional line under it |
-| `excerpt` | Text read from a file (`site/excerpts.ts` reads it), captioned with where it comes from; one read from a commit needs `commitUrl` |
-| `figure` | A drawing (`svg`, written inline) or an image file (`image`, its address from the site's root), with a caption and `alt`, the text a screen reader reads instead |
+| `excerpt` | Text read from a file (`site/excerpts.ts` reads it), captioned with where it comes from; one read from a commit needs `commitUrl`. An optional `id` gives it an anchor, so a drawing's box can open it |
+| `figure` | A drawing (`svg`, written inline) or an image file (`image`, its address from the site's root), with a caption and `alt`, the text a screen reader reads instead. A drawing may also take `minWidth` and `links` (below) |
+| `pair` | Two pictures side by side, or a picture and a text, each with its caption (below) |
 
 Text may use backticks for code; an address in parentheses becomes a link, and an address on the website itself is
 made relative, as in a setup block. A page module draws the article with `articleHtml` and passes `ARTICLE_CSS`
-(`site/render/article.ts`). Tinplate's "How it's built" page (`content/site/pages.ts`) is one:
+(`site/render/article.ts`), or `articleCss(page)` when the page uses one of the opt-in parts below. Tinplate's "How
+it's built" page (`content/site/pages.ts`) is one; it shows the build diagrams, which draw kinds of box:
 
 ```ts
 build: (ctx) =>
@@ -710,7 +725,7 @@ build: (ctx) =>
     title: "How Tinplate is built", description: "…", base: "../", current: "about", version: ctx.version,
     repositoryUrl: ctx.addresses.REPOSITORY_URL as string,
     main: articleHtml(about(ctx), { base: "../" }),
-    css: ARTICLE_CSS,
+    css: articleCss(about(ctx)),
   }),
 ```
 
@@ -731,6 +746,98 @@ writes a color (`fill`, `stroke`, anything but `none`), has a style or a script,
 `role` or `aria-label` (the figure's `alt` does that), or has a shape without a figure class; a figure without `alt`
 or a caption, or with both a drawing and an image; a section without blocks; an anchor used twice. The rest of the
 article uses `text`, `textMuted`, `accent`, `hover`, `border`, `panel` and `radiusMd`.
+
+**The opt-in parts.** Each of these is used only by a page that asks for it; a page that uses none renders as before.
+A page that uses any of them passes `articleCss(page)` as its CSS instead of `ARTICLE_CSS`: `ARTICLE_CSS` and the rules
+for the parts that page uses, and only those. Tinplate's Figures page (`figures/`) uses each.
+
+| Part | How a page asks for it | What it gives |
+|---|---|---|
+| Kinds of box | A drawing's `kindN-outline` and `kindN-fill` classes, with `roles.kindN` in the config | A small set of distinct colors for the kinds of box a drawing's key names. `kindN-outline` is an outline in the kind's color (no fill; on a `panel` box, the panel's fill with the kind's edge; with `line`, a line in it), `kindN-fill` a solid mark in it (a key's swatch). The meaning of each kind is the drawing's own, given by its key |
+| Linked boxes and cards | `links` on a figure: `{ box, target, label, heading? }[]`; `id` on an excerpt | Each listed box of the drawing becomes a link laid over it, named by `label` for screen readers (it adds no text on top); the drawing is hidden from screen readers and its `alt` kept as visually hidden text. `box` is the id of a `<rect>` with numbers for `x`, `y`, `width` and `height`, in the drawing's own coordinates (not inside a transform). `target` is `#id` (an excerpt's `id` or a section's anchor on the page), an `https://` address, or a path from the site's root (`tokens/`). While the pointer is over a box it takes the accent color (2px), and its `heading` (the id of a `<text>`) is underlined; Tab shows the shell's focus outline around it |
+| The pop-up | `ARTICLE_SCRIPT` as the page's `script`, with linked boxes | A click on a box whose link goes to an excerpt on the page opens that excerpt in a dialog, moved there and put back when it closes; focus goes to the dialog's Close button and back to the box; Escape or a click outside closes it. Without the script, the link goes to the excerpt below |
+| A wide drawing | `minWidth` on a figure with a drawing: the narrowest it is shown, in CSS pixels | On a narrower screen its frame scrolls sideways instead of shrinking it: the frame becomes a focusable region named by the caption. Use it only for a wide, short drawing, whose words a phone would shrink past reading; a tall drawing is read on a phone by zooming the page, so leave it without `minWidth` |
+| Two pictures side by side | A `pair` block: two items, at least one a picture (`image`, `alt`, `caption`, optional `url`); the other may be text (`text`, optional `caption`), which takes the picture's shape | Two columns of at most 280px, one under the other below 640px |
+| The contents closed under one line | `collapseContents: true`, with `contents` | The list of sections closed under one line, its label, which opens it on a click, Enter or Space (a native `details`, so it works without JavaScript) |
+
+**A kind needs 3:1.** Whenever a page draws a kind, the renderer checks every kind the config names, in every color
+mode, against the page's background (`surface`) and the figure's frame (`panel`), and stops the page's build on one
+under 3:1 (an outline's contrast, WCAG's non-text contrast), with one line naming the kind, its token and color, the
+background and the mode. A translucent color is refused, since its contrast depends on what is under it. A kind is
+never text: text stays `ink` or `muted` (`drawingProblems` refuses a `<text>` in a kind's class). Whether the kinds are
+distinct enough is your call; each kind needs its key entry, and the drawing's `alt` says which boxes are which, so
+color is never the only sign.
+
+**`check:site` works each part by keyboard**, as a reader would, in every color mode: Tab reaches a collapsed contents
+line, Enter opens it and Tab then reaches its first link; each linked box's link sits within 1.5px of its box, Tab
+reaches the first, and Enter opens its excerpt in the pop-up (focus on Close, Escape puts the excerpt back and focus
+on the box) or goes to its anchor; at phone width a wide drawing's frame scrolls inside itself, has `tabindex="0"`,
+Tab reaches it, and an arrow key scrolls it. A pair's links are followed with the page's other links. Its summary
+line counts each part it checked.
+
+### Build diagrams
+
+How a design system is built and used, in two detailed diagrams drawn by Foundry from the config, so a How it's built
+page can't drift from the design system's own scripts, CI and release: **Build 1 in detail** (the specifications; Design
+writing the Figma drawing code and Engineering the components; the builds in the order of Foundry's overview, each
+outlined by who runs it and naming the line that runs it; when CI runs them again; the run of the library command in
+Figma, with Foundry's machinery inside it; the reviews, compared; merge, then release; the design system, released) and
+**Build 2 in detail** (the design system, released; the request, the design and the sample data from the product's
+people; an AI tool or a developer builds the screen; the review, with fixes as rework and gaps to the product's backlog
+or the design system's; the product screen, accepted, or still to come). Each is an article figure, with its text
+alternative and caption written from the same facts. Tinplate's How it's built page shows its own.
+
+Opt in with `site.buildDiagrams`, and put the two figures in your article:
+
+```json
+"buildDiagrams": {
+  "target": "react",
+  "kinds": { "designSystem": 1, "product": 4, "build": 3, "people": 2, "band": 5 }
+}
+```
+
+```ts
+import { buildDiagrams } from "@mcasey10/foundry/site/build-diagrams";
+
+const { buildOne, buildTwo } = buildDiagrams(ctx); // ctx: the page module's SiteContext
+// …, blocks: [buildOne, buildTwo], … and css: articleCss(page)
+```
+
+- **`target`** is the code target they draw (its package, its components' folder, its kind's name).
+- **`kinds`** gives the kind (`roles.kindN`) of each of the five marks: `designSystem` (its specifications and what it
+  releases), `product` (the product's people and what they bring), `build` (a build and its review), `people` (what
+  people write or review) and `band` (a step every build passes through, drawn across the drawing). Five different
+  kinds, each checked at 3:1 like any kind. Something still to come has a muted fill and no outline.
+- **`ci`** (optional) is the CI workflow (`.github/workflows/ci.yml`). Its `on:` gives when CI runs, in words ("on
+  every pull request, every push to main or ci, and on demand": `pull_request`, `push` with its branches and tags,
+  `schedule` and `workflow_dispatch`; another event stops the build), and its steps say which builds CI runs, in which
+  folder, so the band says what CI does differently (it bundles the plugin but no one runs it in Figma; it checks the
+  files for AI tools with `check:ai` rather than rebuilding them). Without it, no CI band.
+
+**Where each name comes from.** The design system's name and `designSystem.sampleProduct`; the specifications from
+the target's `definitions` folder, `tokens.file` and the config file; the Figma drawing code's folder from the plugin's
+(`checks.plugin.manifest`'s folder, then `src/`); the components' folder from the target's `index`; the package's name
+from the target's `package.name`; the MCP server's from `mcp.serverName`; the library command from
+`figma.plugin.commands` (the one whose `command` is `library`); what it builds from what the config names (text styles
+only with `tokens.typography`, pages only with `figma.pages`); whether anything is released from the changelog
+(`release.changelog`): a version heading without the placeholder (`release.placeholder`). Each build's line comes from
+[`commands`](#commands-how-messages-name-commands): Foundry's five (`tokens:css`, `site`, `export:ai`, `mcp:build`,
+`package`) as `commands` gives them, else `foundry <command>`; the plugin's bundle from `build-plugin` and Storybook's
+build from `build-storybook`, both required. Storybook is drawn only when `site.storybook.target` is the drawn target;
+the drawings need `figma.plugin`, `checks.plugin.manifest`, `ai`, `mcp` and the target's `package`, `definitions` and
+`index`, and stop with one line naming what's missing.
+
+**Every name they show is checked when the page builds.** A line `npm run <script>` must be a script in the
+`package.json` of the folder it runs in (the root; the plugin's folder; the target's folder), and for Foundry's own
+builds the script must run that Foundry command (`foundry tokens:css`), since the drawing outlines it as Foundry's; the
+plugin's and Storybook's scripts must not. A line `foundry <command>` must be that build's own command. Every folder
+and file shown must exist. A name that isn't there stops the page's build (`site:pages`, `site`) with the name, where
+it's drawn and why: `build diagrams: a name the drawings show isn't there: "npm run tokens-css" (Build 1: Token CSS):
+package.json has no script "tokens-css"`. `buildDiagrams` also returns every name it checked (`names`), with what
+shows it's there.
+
+The drawings are 920 wide and tall, so leave them without `minWidth`: on a phone they shrink to the column and are
+read by zooming the page.
 
 ### The family strip
 
@@ -864,7 +971,8 @@ If Figma and code must differ (a property with no prop, a prop with no property)
 
 The same rules as React's, in Angular's forms: you write standalone components with signal inputs, Foundry checks that
 they follow the definitions and contract, its story helpers build their stories from the same tables, the AI export and
-the MCP server describe them, and `package` builds their tarball with your own ng-packagr. `check:examples` is React's.
+the MCP server describe them, `package` builds their tarball with your own ng-packagr, and `check:examples` reads your
+example screens.
 
 **The mapping** ([`targets/angular/mapping.ts`](../targets/angular/mapping.ts)):
 
@@ -906,6 +1014,20 @@ the MCP server describe them, and `package` builds their tarball with your own n
   does. As written, they pass `check:parity`, `check:css` and a
   strict template type-check once the component is in the coded table. It never overwrites a file: if any of the
   four exists, it writes none.
+- **`check:examples`** (with `targets.<id>.examples` on the Angular target: `folder`, `allowImports`,
+  `allowClassPrefixes`) reads each example's `.ts`, `.html` and `.css` files (not its stories), as a team outside the
+  design system would build the screen, from the package alone:
+  - imports: only what `allowImports` lists (a name, or `"name/*"`) and the example's own files, as React's rule; a
+    template or stylesheet a component names (`templateUrl`, `styleUrl`, `styleUrls`) must be inside the example;
+  - templates (`.html` files and inline `template`s): an element or attribute with the code prefix (`tokens.prefix`)
+    is allowed only as a component's selector, from the coded table and the contract's `host` (`cu-button`, or
+    `tbody[cu-fund-row]` on its own element); anything else with the prefix (a class in `class`, `[class]`,
+    `[class.…]` or `ngClass`, or text) is a component's own class name, unless `allowClassPrefixes` allows it;
+  - stylesheets (`.css` files and inline `styles`): a selector may place a component by its element or attribute; a
+    prefixed class is a component's own unless allowed; token custom properties (`var(--cu-…)`) never match;
+  - code: a prefixed string is a class name, unless it is a component's selector name.
+
+  It names each problem on its own line, and stops with one line when the target has no coded table.
 - **Type-check** with `ngc -p <tsconfig>` and `strict`, `strictTemplates` and `noEmit`, the stories too. Foundry's
   story helpers are TypeScript in the package: list `targets/angular/stories.ts`, `targets/angular/mapping.ts`,
   `targets/storybook/stories.ts` and `targets/react/mapping.ts` under `node_modules/@mcasey10/foundry/` in the
@@ -1323,9 +1445,13 @@ Foundry's checks fall into four groups:
 
 Run them all before every commit, and in CI on every push. The ones marked *Chrome* need a browser. Foundry's
 own CI runs Tinplate on Linux with Node 20.20.2 and Node 24.22.2, the Angular target's tests
-(`npm run test:angular`, on Pewter, a made-up design system written to a temporary folder), and its pure tests
+(`npm run test:angular`, on Pewter, a made-up design system written to a temporary folder), its pure tests
 (`foundry test:plugin`: the plugin's page planning, variant grid, annotations, header card and Web code syntax, and
-the code targets' container conditions and stacked story grid), which need no design system and no Figma.
+the code targets' container conditions and stacked story grid), which need no design system and no Figma, the
+website's tests (`npm run test:site`: the article format and its renderer, the build diagrams, the page shell,
+`site:serve` and the Storybook scan, against Tinplate's config and made-up design systems), and the release tools'
+tests (`npm run test:release`: `demo:kit` and `demo:extract`, each in a made-up design system of its own, and the
+helper that writes and removes those).
 
 **Term and path lists stay outside the repository.** `check:terms` fails if a banned term appears anywhere, or a
 restricted term outside the files allowed to hold it, in every text file and the built site. `check:paths` fails
@@ -1344,6 +1470,16 @@ foundry check:paths --allowed-folders <list file> --user-name <name>
 
 With `"environment": "TINPLATE_BANNED_TERMS"` in the config, setting that variable is enough. `check:terms` never
 prints a term it found. `check:decks` reads the banned list the same way.
+
+**The built Storybook, too** (`site.storybook.scan: true`). A Storybook's builder can write the build folder's path
+into its bundles and source maps (a module named after a path, an entry's absolute `require`), which the repository's
+files don't show. With `scan`, `check:terms` and `check:paths` also read the built Storybook's `.html`, `.txt`,
+`.json`, `.css`, `.js`, `.mjs` and `.map` files, and their summary says "with its Storybook (N files)". There, a term
+counts only as a whole word (the same letters inside a longer word of Storybook's own code don't), and `check:paths`
+also finds a module named for its path (`<drive>_Users_<name>_`); it doesn't count a drive letter after a backslash, the
+browsers' fake path, a single backslash after a colon in a script or JSON (a string's escape), or a "share" whose
+backslashes aren't doubled. Build the Storybook you scan in a folder your allowed list names (CI's is the runner's),
+as with every other local path. Without `scan`, or with `false`, the built Storybook isn't read.
 
 **Writing the words.** Write for the person who uses the component, in plain words. A description is one
 sentence saying what the thing is; "use" and "don't" say when to choose it and what to choose instead. Name things

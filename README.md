@@ -43,6 +43,7 @@ with Claude Code, under my direction. You can use it with or without one.
 | The component definitions and contract | The Figma variables and the variant and property structure of each component (through your plugin); the parity check of your React or Angular components; the components' entries in the AI export |
 | The documentation and guidance tables | Figma descriptions and documentation links; the AI export's guidance; the MCP server's answers; the generated parts of your documents |
 | Your words, in content modules | The AI export, llms.txt, the MCP server's descriptions and replies, the website's pages (article pages among them, with drawings in the site's colors) and the token reference |
+| Your config, package.json files and CI workflow | Two diagrams of how the design system is built and used, Build 1 and Build 2 in detail, for a How it's built page; every command, file and package they show is checked when the page builds |
 | Your React target | The package tarball; checks that CSS uses tokens only, that examples use only the public API, that every Storybook story passes axe in every color mode, that play functions pass, and that every component has its Docs page |
 | Your Angular target | A new component's four files, typed from its definition and contract (`angular:stub`); the package tarball, built by your own ng-packagr with the token CSS and fonts added; each component's block in the AI export (selector, inputs, models, outputs, slots); checks that each component declares what its definition and contract give it, that its CSS, inline styles and templates use tokens only, and the same Storybook checks as React's |
 | The repository | Checks that every address is written once, that no banned term or local path is committed, that the release placeholder is gone, and that no slide deck (`.pptx` or PDF) holds a banned term or a local path in its text, speaker notes, comments or metadata, or names an author, editor, company or manager in its metadata |
@@ -55,12 +56,12 @@ with Claude Code, under my direction. You can use it with or without one.
   design system in this repository's `examples/tinplate/` (not in the package). Nothing else has been built with it.
 - **Two code targets: React and Angular.** The contract format uses target-neutral names, and each target has its
   mapping (`targets/react/mapping.ts`, `targets/angular/mapping.ts`). Angular is newer: `package` builds its tarball
-  with the design system's own ng-packagr (never Foundry's), and the AI export and the MCP server describe its
-  components; `check:examples` is React's, an export with icons needs a React code target (the shared Icon entry is
-  React's), its stories need Storybook for Angular with three settings the story helpers give, and Tinplate has no
-  Angular target, so CI runs the Angular target's synthetic tests (`npm run test:angular`, with a stand-in for
-  ng-packagr), not an Angular build. One code target per design system: the checks read the first target with a coded
-  table, a `css` section or a Storybook.
+  with the design system's own ng-packagr (never Foundry's), the AI export and the MCP server describe its components,
+  and `check:examples` reads its example screens (their imports, and the components by their selectors); an export
+  with icons needs a React code target (the shared Icon entry is React's), its stories need Storybook for Angular with
+  three settings the story helpers give, and Tinplate has no Angular target, so CI runs the Angular target's synthetic
+  tests (`npm run test:angular`, with a stand-in for ng-packagr), not an Angular build. One code target per design
+  system: the checks read the first target with a coded table, a `css` section, examples or a Storybook.
 - **Tested on Windows, with Node 20, and on Linux only in CI, with Tinplate.** The
   [CI workflow](.github/workflows/tinplate.yml) runs Tinplate's `run/runall.sh` on Ubuntu 24.04 on pushes, tags and
   pull requests, in place with Node 20.20.2 and again with Node 24.22.2 (and with Foundry installed as a package
@@ -163,12 +164,11 @@ the package (`files` in `package.json` leaves `examples/` out), so read it and r
    examples/tinplate/run/runall.sh --expect examples/tinplate/run/expected.tsv <log folder>
    ```
 
-   It worked if the script ends with "Every line as expected" and exits 0: each of the 48 lines in
+   It worked if the script ends with "Every line as expected" and exits 0: each of the 49 lines in
    `<log folder>/results.tsv` has the exit code `run/expected.tsv` gives it, and the last, `committed-unchanged`,
-   is 0. Seven of the lines have exit code 1 on purpose: the two `-before` checks run while the outputs are
-   deleted; `figma:fingerprint-compare` compares two fingerprints that differ; `check:interactions` meets a limit
-   listed above; and `check:demo-session`, `demo:kit` and `demo:extract` say that Tinplate's config has no section
-   for them.
+   is 0. Six of the lines have exit code 1 on purpose: the two `-before` checks run while the outputs are
+   deleted; `figma:fingerprint-compare` compares two fingerprints that differ; and `check:demo-session`, `demo:kit`
+   and `demo:extract` say that Tinplate's config has no section for them.
 
    `run/runall.sh --package <scratch folder> --expect run/expected.tsv <log folder>` does the same with Foundry
    installed as a package, the way a design system installs it. The script's header lists the environment
@@ -195,7 +195,7 @@ behaves the same from any folder of the design system. `foundry --help` lists ev
 | Tokens | `tokens:css`, `contrast`, `contrast:failures`, `check:tokens`, `diagrams`, `check:diagrams` |
 | AI tools | `export:ai`, `check:ai`, `mcp:build`, `mcp:typecheck`, `mcp:test`, `mcp:show` |
 | Website and documents | `tokens:site`, `site:pages`, `site`, `site:serve`, `check:site`, `check:excerpts`, `docs:sync`, `check:docs-sync` |
-| Code targets | `check:parity`, `check:css`, `check:a11y`, `check:interactions`, `check:docs`, `package`; React: `check:examples`; Angular: `angular:stub` |
+| Code targets | `check:parity`, `check:css`, `check:examples`, `check:a11y`, `check:interactions`, `check:docs`, `package`; Angular: `angular:stub` |
 | Figma plugin | `check:plugin`, `figma:fingerprint` |
 | Repository | `check:release-date`, `check:urls`, `check:decks`, `check:terms`, `check:paths` |
 | Demo and replay | `demo:kit`, `demo:extract`, `demo:transcript`, `check:demo-session` |

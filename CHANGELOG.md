@@ -278,6 +278,58 @@ All notable changes to Foundry are recorded here. The format follows
   none), joins the stylesheets into `styles.css`, copies the fonts beside `fonts.css`, writes `package.json` and packs
   `<name>-<version>.tgz`. It stops with one line when the ng-package.json's `dest` isn't the package's `out`, or
   ng-packagr isn't installed. `npm run test:angular` tests it with a stand-in for ng-packagr.
+- `check:examples` for an Angular target (0.1.0-pre.13): it runs the check of the first target with `examples`, by its
+  kind (`targets/check-examples.ts`); React's is unchanged. An Angular example (`targets/angular/examples.ts`,
+  `check-examples.ts`; its `.ts`, `.html` and `.css` files, not its stories) imports only what `allowImports` lists and
+  its own files, as React's rule, with its `templateUrl` and `styleUrl(s)` inside it; in its templates a name with the
+  code prefix must be a component's selector (from the coded table and the contract's `host`), and any other (a class,
+  text) is a component's own class name unless `allowClassPrefixes` allows it; its stylesheets may place a component by
+  its selector, and token custom properties never match. It stops with one line without a coded table.
+- The demo kit's own files (0.1.0-pre.13): `release.demoKit.files` (`{ from, to }`, a file or a folder copied whole)
+  beside the data and the design, which become optional (`image` needs `imageAs`: the config validator reads
+  `dependentRequired`). The local settings may add `files` from outside the repository and an `out` outside it; a kit
+  with such files is always built outside, and a kit outside carries `.foundry-demo-kit`, so a later build deletes only
+  a folder it made.
+- `site.storybook.scan` (0.1.0-pre.13): `check:terms` and `check:paths` also read the built Storybook (its `.html`,
+  `.txt`, `.json`, `.css`, `.js`, `.mjs` and `.map` files), where a bundler can write the build folder's path, and say
+  so in their summary. There a module named for its path is a user folder too; what only looks like a path in its code
+  (after a backslash, the browsers' fake path, a string's escape) isn't; and a term counts only as a whole word.
+  Without the key, or `false`, it isn't read.
+- `npm run test:release` (`release/test/`, 0.1.0-pre.13): `demo:kit` and `demo:extract`, each in a made-up design
+  system written to a temporary folder (`release/test/temp-ds.ts`); CI's in-place jobs run it.
+- Kinds of box in article drawings (0.1.0-pre.13): `roles.kind1` … `kind99`, each a color token of the design
+  system's own, drawn by the figure classes `kindN-outline` (an outline; on a `panel` box, the panel's fill with the
+  kind's edge) and `kindN-fill` (a solid mark: a key's swatch). `drawingProblems` accepts them and refuses a `<text>`
+  in one; `articleProblems` refuses a kind the config doesn't name. Whenever a page draws a kind, the renderer checks
+  every kind the config names at 3:1 or more against `surface` and `panel` in every color mode, and stops the page's
+  build on one that isn't, or that is translucent, with one line (`site/render/kinds.ts`).
+- More opt-in parts of article pages (0.1.0-pre.13), each used only by a page that asks for it; such a page passes
+  `articleCss(page)`, `ARTICLE_CSS` and the rules for the parts it uses, and a page that uses none renders as before:
+  - a drawing whose boxes are links (`links` on a figure: a `<rect>`'s id, a target, a label, an optional heading to
+    underline): a link laid over each box, named for screen readers, the accent color on hover and the shell's focus
+    outline; an excerpt's `id` is its anchor; with `ARTICLE_SCRIPT` as the page's script, a box that goes to an excerpt
+    opens it in a dialog (focus on Close and back; Escape or a click outside closes it);
+  - a wide drawing that scrolls sideways in its own frame (`minWidth`), a focusable region named by its caption: for
+    wide, short drawings;
+  - two pictures side by side, or a picture and a text (a `pair` block), one under the other on a phone;
+  - the contents list closed under one line (`collapseContents`), a native `details`.
+  `check:site` works each by keyboard in every color mode: the contents line opens and Tab reaches its first link; each
+  box's link sits within 1.5px of its box, and Enter opens its excerpt in the dialog (or goes to its anchor), Escape
+  puts it back; at phone width a wide drawing's frame scrolls inside itself, has `tabindex="0"` and scrolls by an arrow
+  key. Tinplate has a Figures page that uses each.
+- How it's built's build diagrams (0.1.0-pre.13), opt-in with `site.buildDiagrams` (`site/build-diagrams.ts`, drawn by
+  `site/render/build-diagrams.ts`): Build 1 in detail (the specifications, who writes what, the builds in the order of
+  Foundry's overview, each outlined by who runs it and naming the line that runs it, when CI runs them again, the run of
+  the library command in Figma, the reviews, merge and release) and Build 2 in detail (the release, what the product's
+  people bring, the build of a screen, its review, the screen accepted or still to come), as article figures with their
+  text alternatives and captions, every name from the config: the design system's, its target's package, its MCP
+  server's, the library command, each build's line (`commands`, with `build-storybook` and a new key, `build-plugin`),
+  the CI workflow's triggers and steps (`site.buildDiagrams.ci`), whether anything is released (the
+  changelog), and the sample product (`designSystem.sampleProduct`, new: its name and whether it's done or coming, or
+  absent). The five marks are kinds of the config's (`site.buildDiagrams.kinds`). Every command, file and package they
+  show is checked when the page builds: a script that isn't in its folder's `package.json`, a Foundry build whose
+  script doesn't run that Foundry command, or a folder that isn't there stops the build with the name. Tinplate's How
+  it's built page shows its own.
 
 ### Changed
 
@@ -470,6 +522,21 @@ All notable changes to Foundry are recorded here. The format follows
   now names what the closest form lacks, after "matches none of the allowed forms" (0.1.0-pre.12).
 - README and the author guide: Angular gets a package and an AI block; `ai.codeTargets`, `mcp.codeBlock` and the two
   package forms (0.1.0-pre.12).
+- The MCP server's dependencies (0.1.0-pre.13): `@modelcontextprotocol/sdk` 1.32.2 and `ws` 8.23.3, and, within their
+  ranges, `cross-spawn` 7.1.2, `body-parser` 2.4.0, `hono` 4.13.27, `@hono/node-server` 2.1.13, `fast-uri` 3.1.9 and
+  `qs` 6.17.2: `npm audit` finds nothing in Foundry's dependencies.
+- `demo:extract` keeps the code block of a component's answer that `mcp.codeBlock` names, `react` without it
+  (0.1.0-pre.13).
+- The page shell gives `code` and `pre` the full text color, so code inside muted text keeps its contrast on its fill
+  (0.1.0-pre.13).
+- Tinplate names two more kinds (`theme/bad`, `theme/ink`), its How it's built page shows its build diagrams, and its
+  `commands` names its plugin's bundle (`build-plugin`) (0.1.0-pre.13).
+- README, "Limits today": `check:examples` reads an Angular target's examples too; its quick start counts 49 lines in
+  `results.tsv`, six of them exit 1 on purpose (0.1.0-pre.13).
+- The author guide, for 0.1.0-pre.13: the Angular target's `check:examples`; the demo kit's files and local settings;
+  the replay's code block; `site:serve`'s `.jpg`; the Storybook scan; the kinds; the article pages' opt-in parts and
+  their `check:site` steps; the build diagrams; `designSystem.sampleProduct`, `site.buildDiagrams` and `commands`'
+  `build-plugin`; `test:site` and `test:release`.
 
 ### Deprecated
 
@@ -501,3 +568,7 @@ All notable changes to Foundry are recorded here. The format follows
   llms.txt (0.1.0-pre.12).
 - `site` runs the target's Storybook build as one command line, its output folder quoted, so Node 24 no longer warns
   about arguments passed to a shell (`DEP0190`, on Windows) and a folder with a space still works (0.1.0-pre.12).
+- `site:serve` sends `.jpg` and `.jpeg` files as `image/jpeg` (0.1.0-pre.13).
+- The tests' temporary folders are removed even when a process the test ran in one has only just stopped: on Windows
+  the removal tries again for about five seconds instead of failing with EPERM (`release/test/temp-ds.ts`,
+  0.1.0-pre.13).
