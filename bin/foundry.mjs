@@ -57,7 +57,7 @@ const COMMANDS = {
   "figma:fingerprint": { file: "release/figma-fingerprint.mjs", about: "Print the use_figma call that fingerprints a Figma file, or compare two fingerprints" },
   "check:parity": { file: "targets/check-parity.ts", tsx: true, about: "The code target's coded components follow their definitions and contract (React: the props; Angular: the declarations); every defined component is coded" },
   "check:css": { file: "targets/check-css.mjs", about: "Every design value in the code target's CSS is a token (React: .css and inline styles; Angular: .css, inline styles and templates)" },
-  "check:examples": { file: "targets/react/check-examples.mjs", about: "The React target's examples import only what targets.react.examples allows and use no internal class names" },
+  "check:examples": { file: "targets/check-examples.ts", tsx: true, about: "The examples (of the first target with targets.<id>.examples: React or Angular) import only what it allows, and use no internal class names (Angular: components by their selectors)" },
   "check:a11y": { file: "targets/storybook/check-a11y.mjs", about: "axe on every story of the built Storybook, in every color mode (and density, if asked; a part of a story id: only those)" },
   "check:interactions": { file: "targets/storybook/check-interactions.mjs", about: "Every story with a play function, in headless Chrome: fails if one throws or doesn't finish" },
   "check:docs": { file: "targets/storybook/check-docs.ts", tsx: true, about: "Every defined component (and the icons) has the Storybook Docs page its documentation link opens" },
