@@ -4,11 +4,12 @@
 // It stops, with one line, on the first thing articleProblems finds. A drawing's shapes take the site's colors from
 // the figure classes; the figure's text alternative is given to the drawing (role="img") or the image.
 //
-// A page that uses the opt-in parts (kinds of box, a scrolling frame, the collapsed contents) passes articleCss(page)
-// instead: ARTICLE_CSS and the rules for what the page uses, so a page that uses none gets ARTICLE_CSS as it is.
+// A page that uses the opt-in parts (kinds of box, a scrolling frame, a pair, the collapsed contents) passes
+// articleCss(page) instead: ARTICLE_CSS and the rules for what the page uses, so a page that uses none gets
+// ARTICLE_CSS as it is.
 
 import { esc } from "../shell.mjs";
-import { articleProblems, figureId, pageKinds, sectionId, type ArticleBlock, type ArticlePage, type ArticleSection } from "../../format/article";
+import { articleProblems, figureId, pageKinds, sectionId, type ArticleBlock, type ArticlePage, type ArticleSection, type PairItem } from "../../format/article";
 import { excerpt } from "./excerpt";
 import { kindContrastProblems, kindContrast, siteKinds } from "./kinds";
 import { inlineText, local } from "./text";
@@ -19,6 +20,9 @@ export interface ArticleOptions {
   /** The address of a commit, for an excerpt read from one. */
   commitUrl?: (commit: string) => string;
 }
+
+/** Where a picture's link goes: an address made relative if it is on this website; a path from the root, from the page. */
+const href = (target: string, base: string) => (target.startsWith("#") || /^https:\/\//.test(target) ? local(target, base) : base + target);
 
 /** The article: its title, lead, contents (with a label), and sections. */
 export function articleHtml(page: ArticlePage, options: ArticleOptions = {}): string {
@@ -31,6 +35,14 @@ export function articleHtml(page: ArticlePage, options: ArticleOptions = {}): st
   }
   const base = options.base ?? "";
   const inline = (text: string) => inlineText(text, base);
+  const pairItem = (item: PairItem, other: PairItem) => {
+    if ("image" in item) {
+      const img = `<img src="${esc(base + item.image.src)}" alt="${esc(item.alt)}" width="${item.image.width}" height="${item.image.height}">`;
+      return `<figure class="article-pair__item"><div class="article-pair__frame">${item.url ? `<a href="${esc(href(item.url, base))}">${img}</a>` : img}</div><figcaption>${inline(item.caption)}</figcaption></figure>`;
+    }
+    const shape = "image" in other ? ` style="aspect-ratio: ${other.image.width} / ${other.image.height}"` : "";
+    return `<div class="article-pair__item"><div class="article-pair__frame"><div class="article-pair__text"${shape}><p>${inline(item.text)}</p></div></div>${item.caption ? `<p class="article-pair__caption">${inline(item.caption)}</p>` : ""}</div>`;
+  };
   const block = (b: ArticleBlock, section: ArticleSection, figure: number): string => {
     switch (b.kind) {
       case "paragraph":
@@ -59,6 +71,8 @@ export function articleHtml(page: ArticlePage, options: ArticleOptions = {}): st
         }
         return `<figure class="article-figure"><div class="article-figure__frame">${body}</div><figcaption>${inline(b.caption)}</figcaption></figure>`;
       }
+      case "pair":
+        return `<div class="article-pair">${pairItem(b.items[0], b.items[1])}${pairItem(b.items[1], b.items[0])}</div>`;
     }
   };
   const list = page.contents ? `<ul>${page.sections.map((s) => `<li><a href="#${sectionId(s)}">${esc(s.heading)}</a></li>`).join("")}</ul>` : "";
@@ -118,6 +132,18 @@ export const SCROLL_CSS = `.article-figure__frame--scroll { overflow-x: auto; }
 .article-figure__frame--scroll:focus-visible { outline: 2px solid role(focus); outline-offset: 2px; }
 `;
 
+/** Two pictures side by side, at most 280px each; one column under the shell's phone width. */
+export const PAIR_CSS = `.article-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 280px)); gap: 16px; margin: 24px 0; }
+.article-pair__item { margin: 0; }
+.article-pair__frame { padding: 16px; border: 1px solid role(border); border-radius: role(radiusMd); background: role(panel); }
+.article-pair__frame a { display: block; }
+.article-pair__frame img { display: block; width: 100%; height: auto; }
+.article-pair__text { display: flex; align-items: center; }
+.article-pair__text p { margin: 0; }
+.article-pair figcaption, .article-pair__caption { margin: 8px 0 0; font-size: 13px; color: role(textMuted); }
+@media (max-width: 640px) { .article-pair { grid-template-columns: minmax(0, 1fr); } }
+`;
+
 /** The contents closed under one line: its label in the link color, its marker kept, the shell's focus outline. */
 export const COLLAPSED_CSS = `.article-contents--collapsed { margin: 16px 0 0; }
 .article-contents--collapsed summary { width: fit-content; cursor: pointer; color: role(accent); }
@@ -132,6 +158,7 @@ export function articleCss(page: ArticlePage): string {
     ARTICLE_CSS +
     pageKinds(page).map(kindCss).join("") +
     (figures.some((f) => f.minWidth !== undefined) ? SCROLL_CSS : "") +
+    (blocks.some((b) => b.kind === "pair") ? PAIR_CSS : "") +
     (page.contents && page.collapseContents ? COLLAPSED_CSS : "")
   );
 }

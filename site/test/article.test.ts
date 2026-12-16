@@ -201,6 +201,30 @@ test("a wide drawing: minWidth gives it a frame that scrolls sideways, named by 
   assert.deepEqual(articleProblems(page([{ kind: "figure", svg: DRAWING, caption: "c", alt: "a", minWidth: 10.5 }])), [`${at}: minWidth must be a positive whole number of pixels, not 10.5`]);
 });
 
+test("a pair: two pictures side by side, or a picture and a text in the same shape", () => {
+  const pictures: ArticlePage = { title: "Pair", sections: [{ heading: "Two", blocks: [{ kind: "pair", items: [
+    { image: { src: "pictures/a.png", width: 400, height: 250 }, alt: "A.", caption: "The first.", url: "pictures/a.png" },
+    { image: { src: "pictures/b.png", width: 400, height: 250 }, alt: "B.", caption: "The second, at (https://example.com/b)." },
+  ] }] }] };
+  assert.deepEqual(articleProblems(pictures), []);
+  const html = articleHtml(pictures, { base: "../" });
+  assert.match(html, /<div class="article-pair"><figure class="article-pair__item"><div class="article-pair__frame"><a href="\.\.\/pictures\/a\.png"><img src="\.\.\/pictures\/a\.png" alt="A\." width="400" height="250"><\/a><\/div><figcaption>The first\.<\/figcaption><\/figure><figure class="article-pair__item"><div class="article-pair__frame"><img src="\.\.\/pictures\/b\.png" alt="B\." width="400" height="250"><\/div><figcaption>The second, at \(<a href="https:\/\/example\.com\/b">example\.com\/b<\/a>\)\.<\/figcaption><\/figure><\/div>/);
+  const css = articleCss(pictures);
+  assert.match(css, /\.article-pair \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 280px\)\); gap: 16px; margin: 24px 0; \}/);
+  assert.match(css, /@media \(max-width: 640px\) \{ \.article-pair \{ grid-template-columns: minmax\(0, 1fr\); \} \}/);
+  const withText = articleHtml(page([{ kind: "pair", items: [{ image: { src: "a.png", width: 4, height: 3 }, alt: "A.", caption: "A." }, { text: "Not yet: `soon`." }] }]));
+  assert.match(withText, /<div class="article-pair__item"><div class="article-pair__frame"><div class="article-pair__text" style="aspect-ratio: 4 \/ 3"><p>Not yet: <code>soon<\/code>\.<\/p><\/div><\/div><\/div><\/div>/);
+  const at = `"A page", section "One", block 1 (pair)`;
+  assert.deepEqual(articleProblems(page([{ kind: "pair", items: [{ text: "a" }] }])), [`${at} has 1 items, not 2`, `${at} has no picture`]);
+  assert.deepEqual(articleProblems(page([{ kind: "pair", items: [{ image: { src: "a.png", width: 0, height: 3 }, alt: " ", caption: "", url: "/a.png" }, { text: " " }] }])), [
+    `${at}, item 1 has no text alternative (alt)`,
+    `${at}, item 1 has no caption`,
+    `${at}, item 1: its image needs a width and a height`,
+    `${at}, item 1: its url "/a.png" starts with / or #: a path from the site's root starts with its first folder`,
+    `${at}, item 2 has no text`,
+  ]);
+});
+
 test("the contents closed under one line, opened by a click or the keyboard", () => {
   const p: ArticlePage = { ...PLAIN, collapseContents: true };
   assert.deepEqual(articleProblems(p), []);

@@ -8,9 +8,9 @@
 // theme, in every color mode. articleProblems says what breaks these rules; the renderer stops on the first.
 //
 // Each of these is opt-in, and a page that doesn't use it renders as it did before it existed: a site's kinds of box
-// (the kindN classes, from roles.kindN), a wide drawing that scrolls in its own frame (`minWidth`), and the contents
-// list closed under one line (`collapseContents`). A page that uses any of them takes its CSS from articleCss(page)
-// (site/render/article.ts).
+// (the kindN classes, from roles.kindN), a wide drawing that scrolls in its own frame (`minWidth`), two pictures side
+// by side (a `pair` block), and the contents list closed under one line (`collapseContents`). A page that uses any
+// of them takes its CSS from articleCss(page) (site/render/article.ts).
 
 /** A page of explanation: its title (the page's h1), the paragraph under it, and its sections in order. */
 export interface ArticlePage {
@@ -41,6 +41,21 @@ export interface ArticleLink {
   note?: string;
 }
 
+/** A picture in a pair: an image file (its address from the site's root), its text alternative and caption, and a link. */
+export interface PairPicture {
+  image: { src: string; width: number; height: number };
+  alt: string;
+  caption: string;
+  /** Where the picture leads: an address ("https://…") or a path from the site's root (its full-size file, say). */
+  url?: string;
+}
+/** Text in a pair, in the same frame and shape as the picture beside it (for a row with one picture). */
+export interface PairText {
+  text: string;
+  caption?: string;
+}
+export type PairItem = PairPicture | PairText;
+
 export type ArticleBlock =
   | { kind: "paragraph"; text: string }
   /** A list whose order doesn't matter. */
@@ -66,7 +81,9 @@ export type ArticleBlock =
       svg?: string;
       image?: { src: string; width: number; height: number };
       minWidth?: number;
-    };
+    }
+  /** Two pictures side by side (or a picture and a text), each with its caption; one under the other on a phone. */
+  | { kind: "pair"; items: PairItem[] };
 
 /**
  * The classes a drawing's shapes use, styled with the site's roles: `ink` text and solid marks (text), `muted`
@@ -103,6 +120,15 @@ export const drawingKinds = (svg: string): number[] =>
 /** The kinds every drawing of a page uses, in order. */
 export const pageKinds = (page: ArticlePage): number[] =>
   [...new Set(page.sections.flatMap((s) => s.blocks.flatMap((b) => (b.kind === "figure" && b.svg ? drawingKinds(b.svg) : []))))].sort((a, b) => a - b);
+
+/** What a pair picture's address may be: an address, or a path from the site's root. */
+function addressProblem(url: string): string | null {
+  if (/^https:\/\/\S+$/.test(url)) return null;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return "isn't an https:// address or a path from the site's root";
+  if (url.startsWith("/") || url.startsWith("#")) return "starts with / or #: a path from the site's root starts with its first folder";
+  if (/\s/.test(url) || url.split(/[?#]/)[0].split("/").includes("..")) return "isn't a path from the site's root";
+  return null;
+}
 
 /** What makes a drawing unusable in any theme: a color written into it, a style, a script, or a shape without a class. */
 export function drawingProblems(svg: string): string[] {
@@ -165,6 +191,20 @@ export function articleProblems(page: ArticlePage, site: ArticleSite = {}): stri
           if (!block.svg) problems.push(`${at}: minWidth is for a drawing (svg), not an image`);
           if (!Number.isInteger(block.minWidth) || block.minWidth <= 0) problems.push(`${at}: minWidth must be a positive whole number of pixels, not ${block.minWidth}`);
         }
+      }
+      if (block.kind === "pair") {
+        if (block.items.length !== 2) problems.push(`${at} has ${block.items.length} items, not 2`);
+        if (!block.items.some((item) => "image" in item)) problems.push(`${at} has no picture`);
+        block.items.forEach((item, j) => {
+          const the = `${at}, item ${j + 1}`;
+          if ("image" in item) {
+            if (!item.alt.trim()) problems.push(`${the} has no text alternative (alt)`);
+            if (!item.caption.trim()) problems.push(`${the} has no caption`);
+            if (!(item.image.width > 0 && item.image.height > 0)) problems.push(`${the}: its image needs a width and a height`);
+            const wrong = item.url !== undefined ? addressProblem(item.url) : null;
+            if (wrong) problems.push(`${the}: its url "${item.url}" ${wrong}`);
+          } else if (!item.text.trim()) problems.push(`${the} has no text`);
+        });
       }
     });
   }
