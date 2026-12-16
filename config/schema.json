@@ -287,7 +287,8 @@
           "properties": {
             "target": { "$ref": "#/$defs/text" },
             "path": { "$ref": "#/$defs/text" },
-            "env": { "type": "object", "additionalProperties": { "type": "string" } }
+            "env": { "type": "object", "additionalProperties": { "type": "string" } },
+            "scan": { "description": "Opt-in: check:terms and check:paths read the built Storybook too (its pages, scripts, styles, JSON and source maps), where a bundler can write the build folder's path.", "type": "boolean" }
           }
         },
         "copy": {
@@ -450,7 +451,8 @@
         "placeholderFiles": { "$ref": "#/$defs/paths" },
         "demoKit": {
           "type": "object",
-          "required": ["template", "package", "data", "image", "imageAs", "out", "localSettings", "localExample", "tarballPlaceholder", "readme"],
+          "required": ["template", "package", "out", "localSettings", "localExample", "tarballPlaceholder", "readme"],
+          "dependentRequired": { "image": ["imageAs"], "imageAs": ["image"] },
           "additionalProperties": false,
           "properties": {
             "prepare": {
@@ -467,6 +469,16 @@
             "data": { "$ref": "#/$defs/path" },
             "image": { "$ref": "#/$defs/path" },
             "imageAs": { "$ref": "#/$defs/path" },
+            "files": {
+              "description": "Anything else the kit holds: each file, or folder copied whole, from the repository (from) to its place in the kit (to).",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["from", "to"],
+                "additionalProperties": false,
+                "properties": { "from": { "$ref": "#/$defs/path" }, "to": { "$ref": "#/$defs/path" } }
+              }
+            },
             "out": { "$ref": "#/$defs/path" },
             "localSettings": { "$ref": "#/$defs/path" },
             "localExample": { "$ref": "#/$defs/path" },

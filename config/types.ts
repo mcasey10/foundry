@@ -191,7 +191,11 @@ export interface FoundryConfig {
     nav?: { id: string; label: string; items: { id: string; label: string; path?: string; external?: string }[] }[];
     pages?: Path;
     tokenSite?: Path;
-    storybook?: { target: string; path: string; env?: Record<string, string> };
+    /**
+     * The Storybook built into the site: the target whose Storybook it is, its folder under `out`, the build's
+     * environment. Opt-in, `scan`: check:terms and check:paths read it too (pages, scripts, styles, JSON, source maps).
+     */
+    storybook?: { target: string; path: string; env?: Record<string, string>; scan?: boolean };
     copy?: { from: Path; to: Path }[];
     decks?: Path;
     llmsTxt?: Path;
@@ -271,17 +275,22 @@ export interface FoundryConfig {
     /**
      * The demo kit: what a team outside the design system would have, in one folder. `prepare` runs first (npm
      * scripts, in order); then the template is copied to `out`, with the package tarball (the one in `package` named
-     * like `assets.package`), the built MCP server as mcp/server.js, the data in data/, and the image as `imageAs`.
-     * `tarballPlaceholder` in the template's package.json and lockfile becomes the tarball's name. Local folders
-     * the session must not read come from `localSettings`, never committed (`localExample` is the committed example).
+     * like `assets.package`), the built MCP server as mcp/server.js, the data in data/, the image as `imageAs`, and
+     * each of `files` (a file, or a folder copied whole) at its `to`. `tarballPlaceholder` in the template's
+     * package.json and lockfile becomes the tarball's name. Local folders the session must not read come from
+     * `localSettings`, never committed (`localExample` is the committed example). The same local file may add files
+     * from outside the repository (`files`, absolute `from` paths) and move the kit outside it (`out`, an absolute
+     * path); a kit with such files is always built outside the repository.
      */
     demoKit?: {
       prepare?: { folder: Path; script: string }[];
       template: Path;
       package: Path;
-      data: Path;
-      image: Path;
-      imageAs: Path;
+      data?: Path;
+      /** The design picture, copied to `imageAs` (each needs the other). */
+      image?: Path;
+      imageAs?: Path;
+      files?: { from: Path; to: Path }[];
       out: Path;
       localSettings: Path;
       localExample: Path;
@@ -404,7 +413,11 @@ export interface Target {
   };
   /** check:css: the folder it scans, the token CSS it reads (and skips), other files it skips. check:css reads the first target that has one. */
   css?: { scan: Path; tokens: Path; skip?: Path[] };
-  /** check:examples: the examples' folder; the imports allowed (exact, or "name/*"); the code-prefixed class names allowed. */
+  /**
+   * check:examples (the first target that has examples, React or Angular): the examples' folder; the imports allowed
+   * (exact, or "name/*"); the code-prefixed class names allowed. An Angular target's examples also use the components
+   * by their selectors, read from its coded table and contract.
+   */
   examples?: { folder: Path; allowImports: string[]; allowClassPrefixes: string[] };
 }
 

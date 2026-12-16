@@ -71,11 +71,14 @@ const entries: Entry[] = readFileSync(transcript, "utf8").split("\n").filter(Boo
 
 // ---------------------------------------------------------------- what to keep from each answer
 
+/** The code block the server's component answers carry (mcp.codeBlock): "react" unless the config names another. */
+const CODE_BLOCK = config.mcp?.codeBlock ?? "react";
+
 /** Each tool's answer, shortened to what shows what the session learned (the AI page's rules, `shortJson`). */
 function shapeFor(tool: string, answer: Record<string, unknown>): Shape {
   switch (tool) {
     case "list_components":
-      return { count: true, categories: true, components: { $first: 3, $each: { name: true, react: true, description: true } } };
+      return { count: true, categories: true, components: { $first: 3, $each: { name: true, [CODE_BLOCK]: true, description: true } } };
     case "list_guidelines":
       return { sections: { $first: 3, $each: { name: true, summary: true } }, patterns: { $first: 3, $each: { name: true, summary: true } } };
     case "get_pattern":
@@ -83,7 +86,7 @@ function shapeFor(tool: string, answer: Record<string, unknown>): Shape {
     case "get_guideline":
       return { name: true, summary: true, rules: { $first: 2 } };
     case "get_component":
-      return { name: true, description: true, useWhen: true, react: { component: true, import: true } };
+      return { name: true, description: true, useWhen: true, [CODE_BLOCK]: { component: true, import: true } };
     case "get_tokens":
       return "collection" in answer
         ? { collection: true, count: true, tokens: { $first: 3 } }

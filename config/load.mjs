@@ -65,6 +65,9 @@ export function validate(value, schema, root = schema, path = "") {
   }
   if (typeOf(value) === "object") {
     for (const key of schema.required ?? []) if (!(key in value)) problems.push(`${at(path)}: needs "${key}"`);
+    for (const [key, needs] of Object.entries(schema.dependentRequired ?? {})) {
+      if (key in value) for (const need of needs) if (!(need in value)) problems.push(`${at(path)}: has "${key}", so it needs "${need}"`);
+    }
     for (const [key, child] of Object.entries(value)) {
       const sub = path ? `${path}.${key}` : key;
       if (schema.properties && key in schema.properties) problems.push(...validate(child, schema.properties[key], root, sub));

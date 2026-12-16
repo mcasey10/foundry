@@ -39,6 +39,7 @@
     "declarations": "node lib/declarations.mjs --write",
     "test:angular": "node targets/angular/test/run.mjs",
     "test:plugin": "node plugin/test/run.mjs",
+    "test:release": "node release/test/run.mjs",
     "test:site": "node site/test/run.mjs"
   },
   "dependencies": {

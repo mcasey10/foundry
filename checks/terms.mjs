@@ -6,13 +6,16 @@
 // term per line. Matching ignores case. A
 // term is never printed: a finding names the file, the line, and the lines of the list it matched. A list that isn't
 // given isn't checked, and the summary says so; with neither list, the check fails.
+// In the built Storybook (read with site.storybook.scan) a term counts only as a whole word: its bundles are mostly
+// third-party code, which holds a term's letters inside longer words by chance, and the stories' own text comes from
+// the repository's files, which are matched as everywhere else.
 //
 // Usage: foundry check:terms [--banned <file>] [--restricted <file>]
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { loadConfig } from "../config/load.mjs";
-import { howToPass, lines, listFile, readList, textFiles, withDefault } from "./files.mjs";
+import { howToPass, lines, listFile, readList, readWhat, textFiles, withDefault } from "./files.mjs";
 
 const { root, config } = loadConfig();
 const args = process.argv.slice(2);
@@ -25,7 +28,13 @@ const problems = [];
 const lists = {};
 for (const kind of KINDS) {
   const file = listFile(sources[kind], args);
-  lists[kind] = file ? readList(file).map(({ value, line }) => ({ term: value.toLowerCase(), line })) : null;
+  lists[kind] = file
+    ? readList(file).map(({ value, line }) => ({
+        term: value.toLowerCase(),
+        line,
+        word: new RegExp(`(?<![A-Za-z0-9])${value.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`),
+      }))
+    : null;
   for (const allowed of sources[kind]?.allowedIn ?? []) {
     if (!existsSync(join(root, allowed))) problems.push(`checks.terms.${kind}.allowedIn names ${allowed}, which isn't there`);
   }
@@ -35,10 +44,10 @@ if (!lists.banned && !lists.restricted) {
   process.exit(1);
 }
 
-const { files, site } = textFiles(root, config, "check:terms");
+const { files, site, storybook } = textFiles(root, config, "check:terms");
 const found = { banned: [], restricted: [] };
 const accepted = [];
-for (const { file, text } of files) {
+for (const { file, text, storybook: bundled } of files) {
   const low = text.toLowerCase();
   for (const kind of KINDS) {
     const list = lists[kind];
@@ -47,7 +56,7 @@ for (const { file, text } of files) {
     // One finding per line of the file, naming every line of the list it matched.
     lines(text).forEach((line, i) => {
       const lower = line.toLowerCase();
-      const matched = list.filter(({ term }) => lower.includes(term)).map(({ line: listLine }) => listLine);
+      const matched = list.filter(({ term, word }) => (bundled ? word.test(lower) : lower.includes(term))).map(({ line: listLine }) => listLine);
       if (!matched.length) return;
       const where = `${file}:${i + 1}`;
       const which = `${matched.length === 1 ? "line" : "lines"} ${matched.join(", ")} of the list`;
@@ -65,6 +74,6 @@ const note = (kind) =>
     ? `${lists[kind].length} ${kind} terms: found on ${found[kind].length} line(s)`
     : `${kind} terms NOT checked (no list: pass ${howToPass(sources[kind])})`;
 console.log(
-  `check:terms: ${files.length} files (the repository${site ? " and the built site" : "; the site isn't built"}); ${note("banned")}; ${note("restricted")}, ${accepted.length} where allowed — ${problems.length} problem(s).`
+  `check:terms: ${files.length} files (${readWhat(site, storybook)}); ${note("banned")}; ${note("restricted")}, ${accepted.length} where allowed — ${problems.length} problem(s).`
 );
 process.exit(problems.length ? 1 : 0);

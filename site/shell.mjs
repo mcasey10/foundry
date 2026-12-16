@@ -105,8 +105,9 @@ h3 { font-size: 16px; line-height: 22px; margin: 16px 0 8px; }
 p { margin: 0 0 16px; max-width: 72ch; }
 .lead { font-size: 16px; color: role(textMuted); }
 .muted { color: role(textMuted); }
-code { font: 13px/18px role(mono); background: role(hover); border-radius: role(radiusXs); padding: 0 4px; }
-pre { margin: 0 0 12px; padding: 12px 16px; background: role(hover); border: 1px solid role(border); border-radius: role(radiusSm); overflow-x: auto; max-width: 100%; }
+/* Code sits on its own fill, so it takes the full text color whatever text it is in (muted text on a fill can fail contrast). */
+code { font: 13px/18px role(mono); color: role(text); background: role(hover); border-radius: role(radiusXs); padding: 0 4px; }
+pre { margin: 0 0 12px; padding: 12px 16px; color: role(text); background: role(hover); border: 1px solid role(border); border-radius: role(radiusSm); overflow-x: auto; max-width: 100%; }
 pre code { background: none; padding: 0; white-space: pre; overflow-wrap: normal; }
 .panel { background: role(panel); border: 1px solid role(border); border-radius: role(radiusMd); padding: 24px; margin: 24px 0; }
 .table-wrap { overflow-x: auto; }

@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { DESIGN_SYSTEM } from "../../tokens/load.mjs";
-import { renderFramePage, renderPage, setAddresses, setFooter } from "../shell.mjs";
+import { renderFramePage, renderPage, roleStyles, setAddresses, setFooter } from "../shell.mjs";
 import { DIAGRAM_CSS, diagramCss } from "../render/diagram";
 
 // Tinplate's addresses module, read through its config at run time (Tinplate isn't in the package, which ships these tests).
@@ -58,6 +58,15 @@ test("a constant site.family names that the module doesn't export stops the page
   setAddresses(rest);
   assert.throws(() => page(""), { message: "site.family names FOUNDRY_SITE_URL, which definitions/addresses.ts doesn't export as an address" });
   setAddresses({ ...ADDRESSES });
+});
+
+test("code and pre take the full text color on their fill, so code in muted text is never muted on the tint", () => {
+  setAddresses({ ...ADDRESSES });
+  const html = page("");
+  const [text, mono, hover] = ["text", "mono", "hover"].map((role) => roleStyles(`role(${role})`));
+  assert.ok(html.includes(`\ncode { font: 13px/18px ${mono}; color: ${text}; background: ${hover}; border-radius: `), "code");
+  assert.ok(html.includes(`\npre { margin: 0 0 12px; padding: 12px 16px; color: ${text}; background: ${hover}; border: `), "pre");
+  assert.ok(html.includes(`\n.lead { font-size: 16px; color: ${roleStyles("role(textMuted)")}; }`), "the lead stays muted");
 });
 
 // The diagram CSS before pre.12, for light and dark on data-theme with dark also chosen by the system: diagramCss must
