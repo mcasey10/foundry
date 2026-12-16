@@ -1,13 +1,16 @@
-// Tinplate's website: the home page, which shows Tinplate's contract as written in its source, and an article page
-// (format/article.ts) on how it's built, with a small drawing in the figure classes.
+// Tinplate's website: the home page, which shows Tinplate's contract as written in its source; an article page
+// (format/article.ts) on how it's built, with a small drawing in the figure classes; and an article page of figures
+// that uses each of the format's opt-in parts (kinds of box, linked boxes and cards, a wide drawing, pairs, and the
+// collapsed contents line), so Tinplate's checks show each one in Light and Dark.
 
 import { renderPage, esc } from "../../../../site/shell.mjs";
-import { codeSymbol, readText, runExcerpts } from "../../../../site/excerpts";
-import { ARTICLE_CSS, articleHtml } from "../../../../site/render/article";
+import { codeSymbol, readText, runExcerpts, tsEntry } from "../../../../site/excerpts";
+import { ARTICLE_CSS, ARTICLE_SCRIPT, articleCss, articleHtml } from "../../../../site/render/article";
 import type { ArticlePage } from "../../../../format/article";
 import type { PageList, SiteContext } from "../../../../site/types";
 
 const contract = (ctx: SiteContext) => codeSymbol(readText(ctx.root, "definitions/contract.ts"), "export const CONTRACT", "Tinplate's contract");
+const definition = (ctx: SiteContext, name: string) => tsEntry(readText(ctx.root, "definitions/components.ts"), name, `Tinplate's ${name} definition`);
 
 /** Tokens and definitions in, a React target and a Figma library out: boxes, arrows, and their labels. */
 const FLOW = `<svg viewBox="0 0 520 132" xmlns="http://www.w3.org/2000/svg">
@@ -68,6 +71,154 @@ const about = (ctx: SiteContext): ArticlePage => ({
   ],
 });
 
+/** Three kinds of box (Tinplate's kind1, kind2, kind3), each named under its box too, and a key. */
+const KINDS = `<svg viewBox="0 0 640 160" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="kinds-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path class="line" d="M1 1 L7 4 L1 7"/></marker></defs>
+  <rect class="panel kind1-outline" x="16" y="16" width="176" height="64" rx="6" stroke-width="2"/>
+  <text class="ink" x="104" y="44" text-anchor="middle" font-size="15">Tokens</text>
+  <text class="muted" x="104" y="64" text-anchor="middle" font-size="12">written by people</text>
+  <rect class="panel kind2-outline" x="232" y="16" width="176" height="64" rx="6" stroke-width="2"/>
+  <text class="ink" x="320" y="44" text-anchor="middle" font-size="15">Token CSS</text>
+  <text class="muted" x="320" y="64" text-anchor="middle" font-size="12">built by Foundry</text>
+  <rect class="panel kind3-outline" x="448" y="16" width="176" height="64" rx="6" stroke-width="2"/>
+  <text class="ink" x="536" y="44" text-anchor="middle" font-size="15">check:css</text>
+  <text class="muted" x="536" y="64" text-anchor="middle" font-size="12">run as a check</text>
+  <path class="line" d="M192 48 L228 48" marker-end="url(#kinds-arrow)"/>
+  <path class="line" d="M408 48 L444 48" marker-end="url(#kinds-arrow)"/>
+  <text class="muted" x="16" y="116" font-size="12">Key</text>
+  <rect class="kind1-fill" x="16" y="126" width="14" height="14" rx="2"/>
+  <text class="ink" x="38" y="138" font-size="13">Written by people</text>
+  <rect class="kind2-fill" x="232" y="126" width="14" height="14" rx="2"/>
+  <text class="ink" x="254" y="138" font-size="13">Built by Foundry</text>
+  <rect class="kind3-fill" x="448" y="126" width="14" height="14" rx="2"/>
+  <text class="ink" x="470" y="138" font-size="13">Run as a check</text>
+</svg>`;
+
+/** Three boxes that are links: two open a definition below, one goes to a section above. */
+const FILES = `<svg viewBox="0 0 640 104" xmlns="http://www.w3.org/2000/svg">
+  <rect id="files-button" class="panel kind1-outline" x="16" y="16" width="184" height="72" rx="6" stroke-width="2"/>
+  <text id="files-button-title" class="ink" x="108" y="48" text-anchor="middle" font-size="15">Button</text>
+  <text class="muted" x="108" y="68" text-anchor="middle" font-size="12">its definition</text>
+  <rect id="files-badge" class="panel kind1-outline" x="228" y="16" width="184" height="72" rx="6" stroke-width="2"/>
+  <text id="files-badge-title" class="ink" x="320" y="48" text-anchor="middle" font-size="15">Badge</text>
+  <text class="muted" x="320" y="68" text-anchor="middle" font-size="12">its definition</text>
+  <rect id="files-kinds" class="panel" x="440" y="16" width="184" height="72" rx="6"/>
+  <text class="ink" x="532" y="48" text-anchor="middle" font-size="15">Kinds of box</text>
+  <text class="muted" x="532" y="68" text-anchor="middle" font-size="12">the section above</text>
+</svg>`;
+
+/** Two cards, each one link to another page of the site, its heading drawn large. */
+const CARDS = `<svg viewBox="0 0 640 136" xmlns="http://www.w3.org/2000/svg">
+  <rect id="card-tokens" class="panel" x="16" y="16" width="296" height="104" rx="8"/>
+  <text id="card-tokens-title" class="ink" x="36" y="58" font-size="20">The tokens</text>
+  <text class="muted" x="36" y="88" font-size="13">Every value, in Light and Dark</text>
+  <rect id="card-about" class="panel" x="328" y="16" width="296" height="104" rx="8"/>
+  <text id="card-about-title" class="ink" x="348" y="58" font-size="20">How it's built</text>
+  <text class="muted" x="348" y="88" font-size="13">From two files to every output</text>
+</svg>`;
+
+/** A wide, short drawing: six steps in a row, too small to read when shrunk to a phone's width. */
+const STEPS = ["Tokens", "Token CSS", "Files for AI tools", "MCP server", "Package", "Website"];
+const WIDE = `<svg viewBox="0 0 960 88" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="wide-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path class="line" d="M1 1 L7 4 L1 7"/></marker></defs>
+${STEPS.map((step, i) => {
+  const x = 12 + i * 162;
+  const box = `  <rect class="panel" x="${x}" y="16" width="132" height="56" rx="6"/>
+  <text class="ink" x="${x + 66}" y="49" text-anchor="middle" font-size="13">${step}</text>`;
+  return i < STEPS.length - 1 ? `${box}\n  <path class="line" d="M${x + 132} 44 L${x + 158} 44" marker-end="url(#wide-arrow)"/>` : box;
+}).join("\n")}
+</svg>`;
+
+const BUTTON = { src: "pictures/button.svg", width: 400, height: 250 };
+const BADGE = { src: "pictures/badge.svg", width: 400, height: 250 };
+
+const figures = (ctx: SiteContext): ArticlePage => ({
+  title: "Figures",
+  lead: "Each figure here uses one of the article format's opt-in parts, so Tinplate's checks show each in Light and Dark.",
+  contents: "On this page",
+  collapseContents: true,
+  sections: [
+    {
+      heading: "Kinds of box",
+      blocks: [
+        { kind: "paragraph", text: "Tinplate names three kinds of box in its config, each one of its own colors. A box's outline and the key's swatch show its kind, and the words under each box say it too." },
+        {
+          kind: "figure",
+          svg: KINDS,
+          caption: "Tokens, written by people, become the token CSS, built by Foundry, which check:css reads.",
+          alt: "Three boxes in a row, joined by arrows: Tokens, outlined as written by people; Token CSS, outlined as built by Foundry; and check:css, outlined as run as a check. A key under them names the three kinds.",
+        },
+      ],
+    },
+    {
+      heading: "Boxes that open their files",
+      blocks: [
+        { kind: "paragraph", text: "Each box is a link. Button and Badge open their definitions, shown below; Kinds of box goes to that section." },
+        {
+          kind: "figure",
+          svg: FILES,
+          caption: "Select a box to read its file.",
+          alt: "Three boxes: Button and Badge, each with its definition, and Kinds of box, the section above.",
+          links: [
+            { box: "files-button", target: "#button-definition", label: "Button's definition", heading: "files-button-title" },
+            { box: "files-badge", target: "#badge-definition", label: "Badge's definition", heading: "files-badge-title" },
+            { box: "files-kinds", target: "#kinds-of-box", label: "Kinds of box" },
+          ],
+        },
+        { kind: "excerpt", id: "button-definition", source: "definitions/components.ts", label: "Button's definition", text: definition(ctx, "Button") },
+        { kind: "excerpt", id: "badge-definition", source: "definitions/components.ts", label: "Badge's definition", text: definition(ctx, "Badge") },
+      ],
+    },
+    {
+      heading: "Cards",
+      blocks: [
+        {
+          kind: "figure",
+          svg: CARDS,
+          caption: "Each card is one link, named by its heading.",
+          alt: "Two cards: The tokens, every value in Light and Dark; and How it's built, from two files to every output.",
+          links: [
+            { box: "card-tokens", target: "tokens/", label: "The tokens", heading: "card-tokens-title" },
+            { box: "card-about", target: "about/", label: "How it's built", heading: "card-about-title" },
+          ],
+        },
+      ],
+    },
+    {
+      heading: "A wide drawing",
+      blocks: [
+        { kind: "paragraph", text: "On a phone this drawing keeps its width and its frame scrolls sideways, so its words stay readable." },
+        {
+          kind: "figure",
+          svg: WIDE,
+          minWidth: 960,
+          caption: "Six outputs, in the order Tinplate builds them.",
+          alt: `Six boxes in a row, joined by arrows: ${STEPS.join(", ")}.`,
+        },
+      ],
+    },
+    {
+      heading: "Side by side",
+      blocks: [
+        {
+          kind: "pair",
+          items: [
+            { image: BUTTON, alt: "A Save button, in Tinplate's brand color.", caption: "Button. Select it for the picture alone.", url: BUTTON.src },
+            { image: BADGE, alt: "A New badge, in Tinplate's good color.", caption: "Badge." },
+          ],
+        },
+        {
+          kind: "pair",
+          items: [
+            { image: BADGE, alt: "A New badge, in Tinplate's good color.", caption: "Badge, in Light." },
+            { text: "No picture of Badge in Dark yet: this text holds its place, in the same frame and shape.", caption: "Badge, in Dark." },
+          ],
+        },
+      ],
+    },
+  ],
+});
+
 const list: PageList = {
   pages: [
     {
@@ -102,8 +253,26 @@ const list: PageList = {
           css: ARTICLE_CSS,
         }),
     },
+    {
+      id: "figures",
+      out: "figures/index.html",
+      build: (ctx) =>
+        renderPage({
+          title: "Figures",
+          description: "Tinplate's figures: kinds of box, linked boxes and cards, a wide drawing, and pictures side by side.",
+          base: "../",
+          current: "figures",
+          version: ctx.version,
+          repositoryUrl: ctx.addresses.REPOSITORY_URL as string,
+          releasesUrl: `${ctx.addresses.REPOSITORY_URL}/releases`,
+          main: articleHtml(figures(ctx), { base: "../" }),
+          css: articleCss(figures(ctx)),
+          script: ARTICLE_SCRIPT,
+        }),
+      excerpts: { what: "Tinplate's figures page: its two definitions", problems: (ctx) => runExcerpts([() => definition(ctx, "Button"), () => definition(ctx, "Badge")]) },
+    },
   ],
-  done: "Wrote Tinplate's two pages.",
+  done: "Wrote Tinplate's three pages.",
   footer: { repository: "Code", notes: ["Tinplate is made up, for trying Foundry."] },
 };
 

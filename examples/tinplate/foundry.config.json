@@ -249,6 +249,11 @@
             "path": "about/"
           },
           {
+            "id": "figures",
+            "label": "Figures",
+            "path": "figures/"
+          },
+          {
             "id": "code",
             "label": "Code",
             "external": "repository"
@@ -262,6 +267,10 @@
       {
         "from": "ai",
         "to": "ai"
+      },
+      {
+        "from": "content/site/pictures",
+        "to": "pictures"
       }
     ],
     "llmsTxt": "llms.txt",
@@ -269,7 +278,8 @@
       "pages": [
         "",
         "tokens/",
-        "about/"
+        "about/",
+        "figures/"
       ],
       "phoneWidth": 375
     },

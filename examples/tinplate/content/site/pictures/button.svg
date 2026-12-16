@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" width="400" height="250">
+  <rect width="400" height="250" fill="#FBFAF7"/>
+  <rect x="130" y="101" width="140" height="48" rx="6" fill="#2F5D8A"/>
+  <text x="200" y="131" text-anchor="middle" font-family="Georgia, serif" font-size="18" fill="#FFFFFF">Save</text>
+</svg>
