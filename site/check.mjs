@@ -7,6 +7,8 @@
 //     data-stepping; the check undoes both. Turning scripts off in Chrome would stop axe too.);
 //   • a page's step-through (the AI page, the demo replay) doesn't work by keyboard: Tab reaches Next, Enter and
 //     Space work it, and a step's button opens that step;
+//   • an article's parts that are worked by keyboard don't work by it: at phone width a wide drawing's frame scrolls
+//     inside itself, Tab reaches it and an arrow key scrolls it;
 //   • a page scrolls sideways at phone width (site.check.phoneWidth: 375px);
 //   • an internal link or anchor goes nowhere: every link on every page is followed to its file, and an
 //     anchor (#…) to an element with that id;
@@ -243,7 +245,12 @@ async function load(tab, url) {
 
 /** Presses a key in the page, as a keyboard does. */
 async function press(tab, key) {
-  const keys = { Tab: { code: "Tab", keyCode: 9 }, Enter: { code: "Enter", keyCode: 13, text: "\r" }, " ": { code: "Space", keyCode: 32, text: " " } };
+  const keys = {
+    Tab: { code: "Tab", keyCode: 9 },
+    Enter: { code: "Enter", keyCode: 13, text: "\r" },
+    " ": { code: "Space", keyCode: 32, text: " " },
+    ArrowRight: { code: "ArrowRight", keyCode: 39 },
+  };
   const { code, keyCode, text } = keys[key];
   await tab.send("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode: keyCode, text });
   await tab.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: keyCode });
@@ -271,8 +278,36 @@ async function checkSteps(tab, page) {
   if ((await shown()) !== "step-4") problems.push(`/${page}#step-4: the address doesn't open step 4`);
 }
 
+/** Presses Tab until `test` (an expression) is true of the focused element; false after 300 presses. */
+async function tabTo(tab, test) {
+  for (let tabs = 0; !(await tab.evaluate(`(() => { const e = document.activeElement; return Boolean(e && (${test})); })()`)); tabs++) {
+    if (tabs > 300) return false;
+    await press(tab, "Tab");
+  }
+  return true;
+}
+
+/** At phone width, each wide drawing's frame (.article-figure__frame--scroll) scrolls inside itself, by keyboard too. */
+async function checkScrollFrames(tab, page) {
+  const frames = await tab.evaluate(`[...document.querySelectorAll(".article-figure__frame--scroll")].map((f) => ({ scroll: f.scrollWidth, view: f.clientWidth, tabindex: f.getAttribute("tabindex") }))`);
+  frames.forEach((f, i) => {
+    if (f.scroll <= f.view) problems.push(`/${page}: wide drawing ${i + 1}'s frame doesn't scroll at phone width (${f.scroll}px in ${f.view}px)`);
+    // Chrome lets Tab reach a box that scrolls; other browsers need the frame's tabindex.
+    if (f.tabindex !== "0") problems.push(`/${page}: wide drawing ${i + 1}'s frame has no tabindex="0", so not every browser's keyboard reaches it`);
+  });
+  if (!(await tabTo(tab, `e.matches(".article-figure__frame--scroll")`))) {
+    problems.push(`/${page}: Tab never reaches a wide drawing's frame`);
+    return frames.length;
+  }
+  await press(tab, "ArrowRight");
+  await sleep(200);
+  if (!((await tab.evaluate(`document.activeElement.scrollLeft`)) > 0)) problems.push(`/${page}: an arrow key doesn't scroll the wide drawing's frame it is on`);
+  return frames.length;
+}
+
 let runs = 0;
 let switches = 0;
+const parts = { scroll: 0, frames: 0 };
 try {
   const tab = await openTab();
   for (const page of PAGES) {
@@ -317,7 +352,8 @@ try {
       }
     }
     // A page with a step-through (the AI page, the demo replay): by keyboard alone.
-    if (readFileSync(join(site, page, "index.html"), "utf8").includes('class="steps"')) {
+    const html = readFileSync(join(site, page, "index.html"), "utf8");
+    if (html.includes('class="steps"')) {
       await tab.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
       await checkSteps(tab, page);
     }
@@ -326,6 +362,12 @@ try {
     await load(tab, `${origin}/${page}`);
     const widths = await tab.evaluate("({ scroll: document.documentElement.scrollWidth, view: innerWidth })");
     if (widths.scroll > widths.view) problems.push(`/${page}: scrolls sideways at phone width (${widths.scroll}px content in a ${widths.view}px window)`);
+    // A wide drawing's frame scrolls instead, inside itself.
+    if (html.includes("article-figure__frame--scroll")) {
+      parts.frames += await checkScrollFrames(tab, page);
+      parts.scroll++;
+      await load(tab, `${origin}/${page}`);
+    }
     // The family strip: one line, all of it in view.
     if (FAMILY) {
       // One line: every link's box overlaps the first link's, top to bottom.
@@ -344,8 +386,12 @@ try {
 
 for (const problem of problems) console.error(`  ✗ ${problem}`);
 const notYet = pending.size ? ` Not built yet, and allowed for now: ${[...pending].map((p) => `/${p}`).join(", ")}.` : "";
+// The article parts worked by keyboard, named only on a site that has them.
+const articleParts = [
+  parts.scroll ? `${parts.frames} wide drawing frame(s) at phone width on ${parts.scroll} page(s)` : "",
+].filter(Boolean);
 console.log(
   `${PAGES.length} pages × ${THEMES.length} color modes (${THEMES.join(", ")}), as loaded and as without JavaScript, and phone width: ${runs} axe runs; ` +
-    `the step-throughs by keyboard; the menu on ${menus} pages; ${FAMILY ? `the family strip on ${strips} pages; ` : ""}${SYSTEM_CHOICE ? "" : `the color switch's pressed button in ${switches} runs; `}${links} internal links followed (${stories} of them name a Storybook story or docs page) — ${problems.length} problem(s).${notYet}`
+    `the step-throughs by keyboard; ${articleParts.length ? `by keyboard, ${articleParts.join(", ")}; ` : ""}the menu on ${menus} pages; ${FAMILY ? `the family strip on ${strips} pages; ` : ""}${SYSTEM_CHOICE ? "" : `the color switch's pressed button in ${switches} runs; `}${links} internal links followed (${stories} of them name a Storybook story or docs page) — ${problems.length} problem(s).${notYet}`
 );
 process.exit(problems.length ? 1 : 0);

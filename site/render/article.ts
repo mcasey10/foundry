@@ -4,11 +4,11 @@
 // It stops, with one line, on the first thing articleProblems finds. A drawing's shapes take the site's colors from
 // the figure classes; the figure's text alternative is given to the drawing (role="img") or the image.
 //
-// A page that uses the opt-in parts (kinds of box) passes articleCss(page) instead: ARTICLE_CSS and the rules for what
-// the page uses, so a page that uses none gets ARTICLE_CSS as it is.
+// A page that uses the opt-in parts (kinds of box, a scrolling frame) passes articleCss(page) instead: ARTICLE_CSS
+// and the rules for what the page uses, so a page that uses none gets ARTICLE_CSS as it is.
 
 import { esc } from "../shell.mjs";
-import { articleProblems, pageKinds, sectionId, type ArticleBlock, type ArticlePage } from "../../format/article";
+import { articleProblems, figureId, pageKinds, sectionId, type ArticleBlock, type ArticlePage, type ArticleSection } from "../../format/article";
 import { excerpt } from "./excerpt";
 import { kindContrastProblems, kindContrast, siteKinds } from "./kinds";
 import { inlineText, local } from "./text";
@@ -31,7 +31,7 @@ export function articleHtml(page: ArticlePage, options: ArticleOptions = {}): st
   }
   const base = options.base ?? "";
   const inline = (text: string) => inlineText(text, base);
-  const block = (b: ArticleBlock): string => {
+  const block = (b: ArticleBlock, section: ArticleSection, figure: number): string => {
     switch (b.kind) {
       case "paragraph":
         return `<p>${inline(b.text)}</p>`;
@@ -51,8 +51,12 @@ export function articleHtml(page: ArticlePage, options: ArticleOptions = {}): st
       }
       case "figure": {
         const body = b.svg
-          ? b.svg.trim().replace(/^<svg/, `<svg role="img" aria-label="${esc(b.alt)}"`)
+          ? b.svg.trim().replace(/^<svg/, `<svg role="img" aria-label="${esc(b.alt)}"${b.minWidth ? ` style="min-width: ${b.minWidth}px"` : ""}`)
           : `<img src="${esc(base + b.image!.src)}" alt="${esc(b.alt)}" width="${b.image!.width}" height="${b.image!.height}">`;
+        if (b.minWidth) {
+          const id = figureId(section, figure);
+          return `<figure class="article-figure"><div class="article-figure__frame article-figure__frame--scroll" tabindex="0" role="region" aria-labelledby="${id}">${body}</div><figcaption id="${id}">${inline(b.caption)}</figcaption></figure>`;
+        }
         return `<figure class="article-figure"><div class="article-figure__frame">${body}</div><figcaption>${inline(b.caption)}</figcaption></figure>`;
       }
     }
@@ -62,9 +66,10 @@ export function articleHtml(page: ArticlePage, options: ArticleOptions = {}): st
     : "";
   const sections = page.sections.map((s) => {
     const id = sectionId(s);
+    let figure = 0;
     return `<section class="article-section" id="${id}" aria-labelledby="${id}-title">
   <h2 id="${id}-title">${esc(s.heading)}</h2>
-  ${s.blocks.map(block).join("\n  ")}
+  ${s.blocks.map((b) => block(b, s, b.kind === "figure" ? ++figure : figure)).join("\n  ")}
 </section>`;
   });
   return `<article class="article">
@@ -105,7 +110,18 @@ export const kindCss = (kind: number) => `.article-figure svg .kind${kind}-outli
 .article-figure svg .kind${kind}-fill { fill: role(kind${kind}); }
 `;
 
+/** A wide drawing's frame, which scrolls sideways (as the token diagram's does), and shows its keyboard focus. */
+export const SCROLL_CSS = `.article-figure__frame--scroll { overflow-x: auto; }
+.article-figure__frame--scroll:focus-visible { outline: 2px solid role(focus); outline-offset: 2px; }
+`;
+
 /** ARTICLE_CSS, then the rules for each opt-in part the page uses (and only those). */
 export function articleCss(page: ArticlePage): string {
-  return ARTICLE_CSS + pageKinds(page).map(kindCss).join("");
+  const blocks = page.sections.flatMap((s) => s.blocks);
+  const figures = blocks.flatMap((b) => (b.kind === "figure" ? [b] : []));
+  return (
+    ARTICLE_CSS +
+    pageKinds(page).map(kindCss).join("") +
+    (figures.some((f) => f.minWidth !== undefined) ? SCROLL_CSS : "")
+  );
 }

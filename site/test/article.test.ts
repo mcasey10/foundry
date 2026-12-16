@@ -185,3 +185,18 @@ test("kinds: each at least 3:1 against the page and the figure's frame, in every
     message: "roles.kind1 names t/see, which is #1F4FA080 in Light: a kind's color must be solid (#RRGGBB)",
   });
 });
+
+test("a wide drawing: minWidth gives it a frame that scrolls sideways, named by its caption", () => {
+  const p: ArticlePage = { title: "Wide", sections: [{ heading: "Path", blocks: [{ kind: "paragraph", text: "x" }, { kind: "figure", svg: DRAWING, caption: "The path.", alt: "A box.", minWidth: 1268 }] }] };
+  assert.deepEqual(articleProblems(p), []);
+  const html = articleHtml(p);
+  assert.match(html, /<figure class="article-figure"><div class="article-figure__frame article-figure__frame--scroll" tabindex="0" role="region" aria-labelledby="path-figure-1"><svg role="img" aria-label="A box\." style="min-width: 1268px" viewBox=/);
+  assert.match(html, /<figcaption id="path-figure-1">The path\.<\/figcaption>/);
+  const css = articleCss(p);
+  assert.match(css, /\.article-figure__frame--scroll \{ overflow-x: auto; \}/);
+  assert.match(css, /\.article-figure__frame--scroll:focus-visible \{ outline: 2px solid role\(focus\); outline-offset: 2px; \}/);
+  const at = `"A page", section "One", block 1 (figure)`;
+  assert.deepEqual(articleProblems(page([{ kind: "figure", image: { src: "a.png", width: 1, height: 1 }, caption: "c", alt: "a", minWidth: 800 }])), [`${at}: minWidth is for a drawing (svg), not an image`]);
+  assert.deepEqual(articleProblems(page([{ kind: "figure", svg: DRAWING, caption: "c", alt: "a", minWidth: 0 }])), [`${at}: minWidth must be a positive whole number of pixels, not 0`]);
+  assert.deepEqual(articleProblems(page([{ kind: "figure", svg: DRAWING, caption: "c", alt: "a", minWidth: 10.5 }])), [`${at}: minWidth must be a positive whole number of pixels, not 10.5`]);
+});

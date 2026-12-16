@@ -8,8 +8,8 @@
 // theme, in every color mode. articleProblems says what breaks these rules; the renderer stops on the first.
 //
 // Each of these is opt-in, and a page that doesn't use it renders as it did before it existed: a site's kinds of box
-// (the kindN classes, from roles.kindN). A page that uses any of them takes its CSS from articleCss(page)
-// (site/render/article.ts).
+// (the kindN classes, from roles.kindN), and a wide drawing that scrolls in its own frame (`minWidth`). A page that
+// uses any of them takes its CSS from articleCss(page) (site/render/article.ts).
 
 /** A page of explanation: its title (the page's h1), the paragraph under it, and its sections in order. */
 export interface ArticlePage {
@@ -49,9 +49,18 @@ export type ArticleBlock =
   /**
    * A figure: a drawing (`svg`, written inline, its shapes styled by the figure classes) or an image file (`image`,
    * its address from the site's root), never both; a caption shown under it, and `alt`, the text alternative a screen
-   * reader reads instead of it.
+   * reader reads instead of it. A drawing may also take `minWidth` (CSS pixels): the narrowest it is shown, so on a
+   * narrower screen its frame scrolls sideways instead of shrinking it (for wide, short drawings; a tall one is read on
+   * a phone by zooming the page).
    */
-  | { kind: "figure"; caption: string; alt: string; svg?: string; image?: { src: string; width: number; height: number } };
+  | {
+      kind: "figure";
+      caption: string;
+      alt: string;
+      svg?: string;
+      image?: { src: string; width: number; height: number };
+      minWidth?: number;
+    };
 
 /**
  * The classes a drawing's shapes use, styled with the site's roles: `ink` text and solid marks (text), `muted`
@@ -75,6 +84,9 @@ const DRAWN = ["rect", "circle", "ellipse", "path", "line", "polyline", "polygon
 /** A section's anchor: its id, or its heading in lower case with every run of other characters as one hyphen. */
 export const sectionId = (section: ArticleSection) =>
   section.id ?? section.heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/** The id a figure's caption gets, when the renderer needs one (a scrolling frame names its figure by it). */
+export const figureId = (section: ArticleSection, figure: number) => `${sectionId(section)}-figure-${figure}`;
 
 const classNames = (svg: string) => [...svg.matchAll(/\sclass="([^"]*)"/g)].flatMap(([, c]) => c.split(/\s+/).filter(Boolean));
 
@@ -142,8 +154,28 @@ export function articleProblems(page: ArticlePage, site: ArticleSite = {}): stri
         if (block.svg) for (const p of drawingProblems(block.svg)) problems.push(`${at}: the drawing ${p}`);
         if (block.svg && site.kinds)
           for (const kind of drawingKinds(block.svg)) if (!site.kinds.includes(kind)) problems.push(`${at}: the drawing uses kind${kind}, which the site's config doesn't name (roles.kind${kind})`);
+        if (block.minWidth !== undefined) {
+          if (!block.svg) problems.push(`${at}: minWidth is for a drawing (svg), not an image`);
+          if (!Number.isInteger(block.minWidth) || block.minWidth <= 0) problems.push(`${at}: minWidth must be a positive whole number of pixels, not ${block.minWidth}`);
+        }
       }
     });
+  }
+  // The ids the new parts give the page (a scrolling figure's caption).
+  const ids = new Map<string, string>();
+  for (const s of page.sections) {
+    ids.set(sectionId(s), "a section's anchor");
+    ids.set(`${sectionId(s)}-title`, "a section's heading");
+  }
+  for (const section of page.sections) {
+    let figure = 0;
+    for (const block of section.blocks) {
+      if (block.kind === "figure") figure++;
+      const own = block.kind === "figure" && block.minWidth !== undefined ? figureId(section, figure) : undefined;
+      if (own === undefined) continue;
+      if (ids.has(own)) problems.push(`"${page.title}", section "${section.heading}": the figure's caption id "${own}" is ${ids.get(own)} already`);
+      ids.set(own, "a figure's caption");
+    }
   }
   return problems;
 }
