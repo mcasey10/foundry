@@ -7,8 +7,9 @@
 //     data-stepping; the check undoes both. Turning scripts off in Chrome would stop axe too.);
 //   • a page's step-through (the AI page, the demo replay) doesn't work by keyboard: Tab reaches Next, Enter and
 //     Space work it, and a step's button opens that step;
-//   • an article's parts that are worked by keyboard don't work by it: at phone width a wide drawing's frame scrolls
-//     inside itself, Tab reaches it and an arrow key scrolls it;
+//   • an article's parts that are worked by keyboard don't work by it: Tab reaches a collapsed contents line, Enter
+//     opens it and Tab then reaches its first link; and at phone width a wide drawing's frame scrolls inside itself,
+//     Tab reaches it and an arrow key scrolls it;
 //   • a page scrolls sideways at phone width (site.check.phoneWidth: 375px);
 //   • an internal link or anchor goes nowhere: every link on every page is followed to its file, and an
 //     anchor (#…) to an element with that id;
@@ -287,6 +288,18 @@ async function tabTo(tab, test) {
   return true;
 }
 
+/** An article's collapsed contents line (details.article-contents--collapsed), by keyboard alone. */
+async function checkContents(tab, page) {
+  await load(tab, `${origin}/${page}`);
+  const open = () => tab.evaluate(`document.querySelector("details.article-contents--collapsed").open`);
+  if (await open()) problems.push(`/${page}: the collapsed contents line is open as the page loads`);
+  if (!(await tabTo(tab, `e.matches("details.article-contents--collapsed > summary")`))) return problems.push(`/${page}: Tab never reaches the contents line`);
+  await press(tab, "Enter");
+  if (!(await open())) return problems.push(`/${page}: Enter on the contents line doesn't open it`);
+  await press(tab, "Tab");
+  if (!(await tab.evaluate(`document.activeElement === document.querySelector("details.article-contents--collapsed nav a")`))) problems.push(`/${page}: after the contents line opens, Tab doesn't reach its first link`);
+}
+
 /** At phone width, each wide drawing's frame (.article-figure__frame--scroll) scrolls inside itself, by keyboard too. */
 async function checkScrollFrames(tab, page) {
   const frames = await tab.evaluate(`[...document.querySelectorAll(".article-figure__frame--scroll")].map((f) => ({ scroll: f.scrollWidth, view: f.clientWidth, tabindex: f.getAttribute("tabindex") }))`);
@@ -307,7 +320,7 @@ async function checkScrollFrames(tab, page) {
 
 let runs = 0;
 let switches = 0;
-const parts = { scroll: 0, frames: 0 };
+const parts = { contents: 0, scroll: 0, frames: 0 };
 try {
   const tab = await openTab();
   for (const page of PAGES) {
@@ -357,6 +370,12 @@ try {
       await tab.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
       await checkSteps(tab, page);
     }
+    // An article's collapsed contents line: by keyboard alone.
+    if (html.includes("article-contents--collapsed")) {
+      await tab.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+      await checkContents(tab, page);
+      parts.contents++;
+    }
     // Phone width: nothing may make the page scroll sideways.
     await tab.send("Emulation.setDeviceMetricsOverride", { width: PHONE_WIDTH, height: 812, deviceScaleFactor: 2, mobile: true });
     await load(tab, `${origin}/${page}`);
@@ -388,6 +407,7 @@ for (const problem of problems) console.error(`  ✗ ${problem}`);
 const notYet = pending.size ? ` Not built yet, and allowed for now: ${[...pending].map((p) => `/${p}`).join(", ")}.` : "";
 // The article parts worked by keyboard, named only on a site that has them.
 const articleParts = [
+  parts.contents ? `the collapsed contents line on ${parts.contents} page(s)` : "",
   parts.scroll ? `${parts.frames} wide drawing frame(s) at phone width on ${parts.scroll} page(s)` : "",
 ].filter(Boolean);
 console.log(

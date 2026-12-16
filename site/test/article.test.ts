@@ -200,3 +200,15 @@ test("a wide drawing: minWidth gives it a frame that scrolls sideways, named by 
   assert.deepEqual(articleProblems(page([{ kind: "figure", svg: DRAWING, caption: "c", alt: "a", minWidth: 0 }])), [`${at}: minWidth must be a positive whole number of pixels, not 0`]);
   assert.deepEqual(articleProblems(page([{ kind: "figure", svg: DRAWING, caption: "c", alt: "a", minWidth: 10.5 }])), [`${at}: minWidth must be a positive whole number of pixels, not 10.5`]);
 });
+
+test("the contents closed under one line, opened by a click or the keyboard", () => {
+  const p: ArticlePage = { ...PLAIN, collapseContents: true };
+  assert.deepEqual(articleProblems(p), []);
+  const html = articleHtml(p);
+  assert.match(html, /<p class="lead">A lead\.<\/p>\n<details class="article-contents article-contents--collapsed"><summary>On this page<\/summary><nav aria-label="On this page"><ul><li><a href="#one">One<\/a><\/li><\/ul><\/nav><\/details>\n<section/);
+  assert.doesNotMatch(html, /<details[^>]* open/);
+  assert.equal(html.replace(/<details[\s\S]*<\/details>/, ""), PLAIN_HTML.replace(/<nav class="article-contents"[\s\S]*?<\/nav>/, ""));
+  assert.match(articleCss(p), /\.article-contents--collapsed summary \{ width: fit-content; cursor: pointer; color: role\(accent\); \}/);
+  assert.deepEqual(articleProblems({ ...PLAIN, contents: undefined, collapseContents: true }), [`"Plain": collapseContents needs contents (the line's label)`]);
+  assert.equal(articleCss({ ...PLAIN, contents: undefined }), ARTICLE_CSS);
+});

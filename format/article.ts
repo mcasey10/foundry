@@ -8,8 +8,9 @@
 // theme, in every color mode. articleProblems says what breaks these rules; the renderer stops on the first.
 //
 // Each of these is opt-in, and a page that doesn't use it renders as it did before it existed: a site's kinds of box
-// (the kindN classes, from roles.kindN), and a wide drawing that scrolls in its own frame (`minWidth`). A page that
-// uses any of them takes its CSS from articleCss(page) (site/render/article.ts).
+// (the kindN classes, from roles.kindN), a wide drawing that scrolls in its own frame (`minWidth`), and the contents
+// list closed under one line (`collapseContents`). A page that uses any of them takes its CSS from articleCss(page)
+// (site/render/article.ts).
 
 /** A page of explanation: its title (the page's h1), the paragraph under it, and its sections in order. */
 export interface ArticlePage {
@@ -18,6 +19,11 @@ export interface ArticlePage {
   lead?: string;
   /** With a label, a list of the sections' links under the lead, named by it for screen readers ("On this page"). */
   contents?: string;
+  /**
+   * With `contents`: the list closed under one line, its label, which opens it on a click (or Enter or Space). Native
+   * (a details element), so it works without JavaScript.
+   */
+  collapseContents?: boolean;
   sections: ArticleSection[];
 }
 
@@ -134,6 +140,7 @@ export function articleProblems(page: ArticlePage, site: ArticleSite = {}): stri
   const problems: string[] = [];
   if (!page.title.trim()) problems.push("the page has no title");
   if (page.sections.length === 0) problems.push(`"${page.title}" has no sections`);
+  if (page.collapseContents && !page.contents) problems.push(`"${page.title}": collapseContents needs contents (the line's label)`);
   const seen = new Set<string>();
   for (const section of page.sections) {
     const id = sectionId(section);

@@ -4,8 +4,8 @@
 // It stops, with one line, on the first thing articleProblems finds. A drawing's shapes take the site's colors from
 // the figure classes; the figure's text alternative is given to the drawing (role="img") or the image.
 //
-// A page that uses the opt-in parts (kinds of box, a scrolling frame) passes articleCss(page) instead: ARTICLE_CSS
-// and the rules for what the page uses, so a page that uses none gets ARTICLE_CSS as it is.
+// A page that uses the opt-in parts (kinds of box, a scrolling frame, the collapsed contents) passes articleCss(page)
+// instead: ARTICLE_CSS and the rules for what the page uses, so a page that uses none gets ARTICLE_CSS as it is.
 
 import { esc } from "../shell.mjs";
 import { articleProblems, figureId, pageKinds, sectionId, type ArticleBlock, type ArticlePage, type ArticleSection } from "../../format/article";
@@ -61,9 +61,12 @@ export function articleHtml(page: ArticlePage, options: ArticleOptions = {}): st
       }
     }
   };
-  const contents = page.contents
-    ? `\n<nav class="article-contents" aria-label="${esc(page.contents)}"><ul>${page.sections.map((s) => `<li><a href="#${sectionId(s)}">${esc(s.heading)}</a></li>`).join("")}</ul></nav>`
-    : "";
+  const list = page.contents ? `<ul>${page.sections.map((s) => `<li><a href="#${sectionId(s)}">${esc(s.heading)}</a></li>`).join("")}</ul>` : "";
+  const contents = !page.contents
+    ? ""
+    : page.collapseContents
+      ? `\n<details class="article-contents article-contents--collapsed"><summary>${esc(page.contents)}</summary><nav aria-label="${esc(page.contents)}">${list}</nav></details>`
+      : `\n<nav class="article-contents" aria-label="${esc(page.contents)}">${list}</nav>`;
   const sections = page.sections.map((s) => {
     const id = sectionId(s);
     let figure = 0;
@@ -115,6 +118,12 @@ export const SCROLL_CSS = `.article-figure__frame--scroll { overflow-x: auto; }
 .article-figure__frame--scroll:focus-visible { outline: 2px solid role(focus); outline-offset: 2px; }
 `;
 
+/** The contents closed under one line: its label in the link color, its marker kept, the shell's focus outline. */
+export const COLLAPSED_CSS = `.article-contents--collapsed { margin: 16px 0 0; }
+.article-contents--collapsed summary { width: fit-content; cursor: pointer; color: role(accent); }
+.article-contents--collapsed ul { margin-top: 8px; }
+`;
+
 /** ARTICLE_CSS, then the rules for each opt-in part the page uses (and only those). */
 export function articleCss(page: ArticlePage): string {
   const blocks = page.sections.flatMap((s) => s.blocks);
@@ -122,6 +131,7 @@ export function articleCss(page: ArticlePage): string {
   return (
     ARTICLE_CSS +
     pageKinds(page).map(kindCss).join("") +
-    (figures.some((f) => f.minWidth !== undefined) ? SCROLL_CSS : "")
+    (figures.some((f) => f.minWidth !== undefined) ? SCROLL_CSS : "") +
+    (page.contents && page.collapseContents ? COLLAPSED_CSS : "")
   );
 }
