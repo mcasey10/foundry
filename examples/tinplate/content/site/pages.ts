@@ -1,13 +1,15 @@
 // Tinplate's website: the home page, which shows Tinplate's contract as written in its source; an article page
-// (format/article.ts) on how it's built, with a small drawing in the figure classes; and an article page of figures
-// that uses each of the format's opt-in parts (kinds of box, linked boxes and cards, a wide drawing, pairs, and the
-// collapsed contents line), so Tinplate's checks show each one in Light and Dark.
+// (format/article.ts) on how it's built, with a small drawing in the figure classes and the two detailed build
+// diagrams Foundry draws from Tinplate's config (site/build-diagrams.ts); and an article page of figures that uses each
+// of the format's opt-in parts (kinds of box, linked boxes and cards, a wide drawing, pairs, and the collapsed contents
+// line), so Tinplate's checks show each one in Light and Dark.
 
 import { renderPage, esc } from "../../../../site/shell.mjs";
 import { codeSymbol, readText, runExcerpts, tsEntry } from "../../../../site/excerpts";
-import { ARTICLE_CSS, ARTICLE_SCRIPT, articleCss, articleHtml } from "../../../../site/render/article";
+import { ARTICLE_SCRIPT, articleCss, articleHtml } from "../../../../site/render/article";
 import type { ArticlePage } from "../../../../format/article";
 import type { PageList, SiteContext } from "../../../../site/types";
+import { buildDiagrams } from "../../../../site/build-diagrams";
 
 const contract = (ctx: SiteContext) => codeSymbol(readText(ctx.root, "definitions/contract.ts"), "export const CONTRACT", "Tinplate's contract");
 const definition = (ctx: SiteContext, name: string) => tsEntry(readText(ctx.root, "definitions/components.ts"), name, `Tinplate's ${name} definition`);
@@ -31,6 +33,12 @@ const FLOW = `<svg viewBox="0 0 520 132" xmlns="http://www.w3.org/2000/svg">
   <path class="line accent" d="M324 66 C354 66 354 98 380 98" marker-end="url(#tin-arrow)"/>
 </svg>`;
 
+/** Build 1 and Build 2 in detail, drawn by Foundry from Tinplate's config. */
+const detailed = (ctx: SiteContext) => {
+  const { buildOne, buildTwo } = buildDiagrams(ctx);
+  return [buildOne, buildTwo];
+};
+
 const about = (ctx: SiteContext): ArticlePage => ({
   title: "How Tinplate is built",
   lead: "Tinplate is made up, for trying Foundry: a dozen tokens and two components, built the way a real design system is.",
@@ -46,6 +54,13 @@ const about = (ctx: SiteContext): ArticlePage => ({
           caption: "The tokens and the definitions go in; Foundry builds the React target and the Figma library from them.",
           alt: "Tokens and Definitions point to Foundry, which points to React and to the Figma library.",
         },
+      ],
+    },
+    {
+      heading: "The two builds in detail",
+      blocks: [
+        { kind: "paragraph", text: "Foundry draws these two from Tinplate's config, and checks that every command, file and package they name is there." },
+        ...detailed(ctx),
       ],
     },
     {
@@ -250,7 +265,7 @@ const list: PageList = {
           repositoryUrl: ctx.addresses.REPOSITORY_URL as string,
           releasesUrl: `${ctx.addresses.REPOSITORY_URL}/releases`,
           main: articleHtml(about(ctx), { base: "../" }),
-          css: ARTICLE_CSS,
+          css: articleCss(about(ctx)),
         }),
     },
     {

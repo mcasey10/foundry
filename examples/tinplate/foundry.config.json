@@ -217,7 +217,9 @@
     "card": "theme/page",
     "kind1": "theme/brand",
     "kind2": "theme/good",
-    "kind3": "theme/ink-muted"
+    "kind3": "theme/ink-muted",
+    "kind4": "theme/bad",
+    "kind5": "theme/ink"
   },
   "site": {
     "out": "site",
@@ -263,6 +265,16 @@
     ],
     "pages": "content/site/pages.ts",
     "tokenSite": "content/site/tokens.ts",
+    "buildDiagrams": {
+      "target": "react",
+      "kinds": {
+        "designSystem": 1,
+        "product": 4,
+        "build": 3,
+        "people": 2,
+        "band": 5
+      }
+    },
     "copy": [
       {
         "from": "ai",
@@ -304,6 +316,9 @@
   },
   "docs": {
     "sync": "content/docs-sync.ts"
+  },
+  "commands": {
+    "build-plugin": "npm run build"
   },
   "addresses": {
     "module": "definitions/addresses.ts",

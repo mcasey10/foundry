@@ -152,8 +152,8 @@ test("kinds: the classes, the roles they need, and their CSS", () => {
   const p = page([{ kind: "figure", svg: KINDS, caption: "c", alt: "a" }]);
   assert.deepEqual(articleProblems(p, { kinds: [1, 2] }), [`"A page", section "One", block 1 (figure): the drawing uses kind3, which the site's config doesn't name (roles.kind3)`]);
   assert.deepEqual(articleProblems(p), []);
-  // Tinplate names three kinds (its brand, good and ink-muted colors).
-  assert.deepEqual(siteKinds(), [1, 2, 3]);
+  // Tinplate names five kinds (its brand, good, ink-muted, bad and ink colors).
+  assert.deepEqual(siteKinds(), [1, 2, 3, 4, 5]);
   assert.match(articleHtml(p), /<rect class="panel kind1-outline"/);
   const css = articleCss(p);
   assert.ok(css.startsWith(ARTICLE_CSS));
@@ -165,14 +165,14 @@ test("kinds: the classes, the roles they need, and their CSS", () => {
   assert.doesNotMatch(css, /kind4/);
   assert.match(roleStyles(css), /stroke: var\(--tin-color-brand\)/);
   assert.doesNotMatch(roleStyles(css), /role\(/);
-  assert.throws(() => articleHtml(page([{ kind: "figure", svg: `<svg viewBox="0 0 1 1"><rect class="kind4-fill"/></svg>`, caption: "c", alt: "a" }])), {
-    message: `articleHtml: "A page", section "One", block 1 (figure): the drawing uses kind4, which the site's config doesn't name (roles.kind4)`,
+  assert.throws(() => articleHtml(page([{ kind: "figure", svg: `<svg viewBox="0 0 1 1"><rect class="kind6-fill"/></svg>`, caption: "c", alt: "a" }])), {
+    message: `articleHtml: "A page", section "One", block 1 (figure): the drawing uses kind6, which the site's config doesn't name (roles.kind6)`,
   });
 });
 
 test("kinds: each at least 3:1 against the page and the figure's frame, in every color mode, or the build stops", () => {
   const rows = kindContrast();
-  assert.equal(rows.length, 3 * 2 * 2);
+  assert.equal(rows.length, 5 * 2 * 2);
   assert.ok(rows.every((r) => r.pass && r.ratio >= 3));
   assert.deepEqual(kindContrastProblems(rows), []);
   const colors = { "t/page": { Light: "#FFFFFF", Dark: "#000000" }, "t/frame": { Light: "#F0F0F0", Dark: "#202020" }, "t/blue": { Light: "#1F4FA0", Dark: "#9CC3E8" }, "t/pale": { Light: "#B0B0B0", Dark: "#B0B0B0" } } as Record<string, Record<string, string>>;

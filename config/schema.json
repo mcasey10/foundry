@@ -17,7 +17,24 @@
         "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
         "tagline": { "$ref": "#/$defs/text" },
         "versionFrom": { "$ref": "#/$defs/path" },
-        "versionedParts": { "$ref": "#/$defs/paths" }
+        "versionedParts": { "$ref": "#/$defs/paths" },
+        "sampleProduct": {
+          "description": "The design system's sample product, a product built with it to show it in use: its name and whether it's done or still to come (or absent, none). The build diagrams' Build 2 names it.",
+          "anyOf": [
+            {
+              "type": "object",
+              "required": ["name", "status"],
+              "additionalProperties": false,
+              "properties": { "name": { "$ref": "#/$defs/text" }, "status": { "enum": ["done", "coming"] } }
+            },
+            {
+              "type": "object",
+              "required": ["status"],
+              "additionalProperties": false,
+              "properties": { "status": { "const": "absent" } }
+            }
+          ]
+        }
       }
     },
     "tokens": {
@@ -294,6 +311,28 @@
             "scan": { "description": "Opt-in: check:terms and check:paths read the built Storybook too (its pages, scripts, styles, JSON and source maps), where a bundler can write the build folder's path.", "type": "boolean" }
           }
         },
+        "buildDiagrams": {
+          "description": "Opt-in: How it's built's two detailed diagrams, Build 1 and Build 2, drawn by Foundry from this config (site/build-diagrams.ts buildDiagrams). target: the code target they draw. kinds: the kind (roles.kindN) of each of the five marks. ci: the CI workflow whose triggers and steps the CI band shows (without it, no band). Every name the drawings show is checked when the page builds.",
+          "type": "object",
+          "required": ["target", "kinds"],
+          "additionalProperties": false,
+          "properties": {
+            "target": { "$ref": "#/$defs/text" },
+            "ci": { "$ref": "#/$defs/path" },
+            "kinds": {
+              "type": "object",
+              "required": ["designSystem", "product", "build", "people", "band"],
+              "additionalProperties": false,
+              "properties": {
+                "designSystem": { "description": "The design system: its specifications, and what it releases.", "type": "integer", "minimum": 1 },
+                "product": { "description": "The product's people, and what they bring.", "type": "integer", "minimum": 1 },
+                "build": { "description": "A build and its review.", "type": "integer", "minimum": 1 },
+                "people": { "description": "What people write or review.", "type": "integer", "minimum": 1 },
+                "band": { "description": "A step every build passes through.", "type": "integer", "minimum": 1 }
+              }
+            }
+          }
+        },
         "copy": {
           "type": "array",
           "items": {
@@ -423,7 +462,7 @@
     },
     "commands": {
       "type": "object",
-      "description": "How the design system runs a command its messages name: a Foundry command (\"export:ai\") or the target's Storybook build (\"build-storybook\"), mapped to the line a person types (\"npm run export:ai\"). Without an entry a Foundry command is named \"foundry <command>\".",
+      "description": "How the design system runs a command its messages name: a Foundry command (\"export:ai\"), the target's Storybook build (\"build-storybook\", run in the target's folder) or the plugin's bundle (\"build-plugin\", run in the plugin's folder), mapped to the line a person types (\"npm run export:ai\"). Without an entry a Foundry command is named \"foundry <command>\". The build diagrams (site.buildDiagrams) draw these lines.",
       "additionalProperties": { "$ref": "#/$defs/text" }
     },
     "diagrams": {

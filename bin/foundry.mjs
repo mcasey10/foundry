@@ -82,8 +82,8 @@ function usage() {
 /** A path as the user would type it from the working folder, with forward slashes. */
 const shown = (path) => (relative(process.cwd(), path) || path).split("\\").join("/");
 
-/** Steps Foundry's messages name that aren't Foundry commands; `commands` may give a line for each. */
-const STEPS = ["build-storybook"];
+/** Steps Foundry's messages or drawings name that aren't Foundry commands; `commands` may give a line for each. */
+const STEPS = ["build-storybook", "build-plugin"];
 
 function checkConfig({ file, config }) {
   // `commands`: each entry must name a Foundry command or one of the steps above, or no message would use it.

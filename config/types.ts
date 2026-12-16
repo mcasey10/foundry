@@ -126,7 +126,18 @@ export interface Roles {
 export interface FoundryConfig {
   $schema?: string;
   format: number;
-  designSystem: { name: string; id: string; tagline?: string; versionFrom: Path; versionedParts?: Path[] };
+  designSystem: {
+    name: string;
+    id: string;
+    tagline?: string;
+    versionFrom: Path;
+    versionedParts?: Path[];
+    /**
+     * The design system's sample product, a product built with it to show it in use: its name and whether it's done or
+     * still to come, or absent (none). The build diagrams' Build 2 names it.
+     */
+    sampleProduct?: { name: string; status: "done" | "coming" } | { name?: undefined; status: "absent" };
+  };
   tokens: {
     file: Path;
     prefix: string;
@@ -202,6 +213,16 @@ export interface FoundryConfig {
      * environment. Opt-in, `scan`: check:terms and check:paths read it too (pages, scripts, styles, JSON, source maps).
      */
     storybook?: { target: string; path: string; env?: Record<string, string>; scan?: boolean };
+    /**
+     * Opt-in: How it's built's two detailed diagrams, Build 1 and Build 2, drawn from this config (site/build-diagrams.ts
+     * buildDiagrams): the code target they draw, the kind (roles.kindN) of each of the five marks, and the CI workflow
+     * the CI band reads (without it, no band). Every name they show is checked when the page builds.
+     */
+    buildDiagrams?: {
+      target: string;
+      ci?: Path;
+      kinds: { designSystem: number; product: number; build: number; people: number; band: number };
+    };
     copy?: { from: Path; to: Path }[];
     decks?: Path;
     llmsTxt?: Path;
@@ -258,9 +279,10 @@ export interface FoundryConfig {
     plugin?: { manifest: Path };
   };
   /**
-   * How the design system runs a command its messages name: a Foundry command ("export:ai") or the target's
-   * Storybook build ("build-storybook"), mapped to the line a person types ("npm run export:ai"). Without an entry a
-   * Foundry command is named "foundry <command>" (commandLine in load.mjs).
+   * How the design system runs a command its messages name: a Foundry command ("export:ai"), the target's Storybook
+   * build ("build-storybook", run in the target's folder) or the plugin's bundle ("build-plugin", run in the plugin's
+   * folder), mapped to the line a person types ("npm run export:ai"). Without an entry a Foundry command is named
+   * "foundry <command>" (commandLine in load.mjs). The build diagrams (site.buildDiagrams) draw these lines.
    */
   commands?: Record<string, string>;
   diagrams?: {
