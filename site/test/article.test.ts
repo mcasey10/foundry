@@ -3,8 +3,9 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FIGURE_CLASSES, articleProblems, drawingProblems, sectionId, type ArticlePage } from "../../format/article";
-import { ARTICLE_CSS, articleHtml } from "../render/article";
+import { FIGURE_CLASSES, articleProblems, drawingKinds, drawingProblems, pageKinds, sectionId, type ArticlePage } from "../../format/article";
+import { ARTICLE_CSS, articleCss, articleHtml } from "../render/article";
+import { kindContrast, kindContrastOf, kindContrastProblems, siteKinds } from "../render/kinds";
 import { roleStyles } from "../shell.mjs";
 
 const DRAWING = `<svg viewBox="0 0 100 40" xmlns="http://www.w3.org/2000/svg"><rect class="panel" x="1" y="1" width="40" height="20"/><text class="ink" x="4" y="14">A</text><path class="line accent" d="M41 10 L60 10"/></svg>`;
@@ -76,7 +77,7 @@ test("a drawing names no color: only the figure classes, on every shape", () => 
   assert.deepEqual(drawingProblems(`<svg viewBox="0 0 1 1"><rect class="panel" fill="#ff0000"/></svg>`), [`writes fill="#ff0000"; use the figure classes`]);
   assert.deepEqual(drawingProblems(`<svg viewBox="0 0 1 1"><rect class="panel" fill="none"/></svg>`), []);
   assert.deepEqual(drawingProblems(`<svg viewBox="0 0 1 1"><rect class="panel" style="fill: red"/></svg>`), ["has a style; use the figure classes"]);
-  assert.deepEqual(drawingProblems(`<svg viewBox="0 0 1 1"><rect class="brand"/></svg>`), [`uses the class "brand", which isn't a figure class (${FIGURE_CLASSES.join(", ")})`]);
+  assert.deepEqual(drawingProblems(`<svg viewBox="0 0 1 1"><rect class="brand"/></svg>`), [`uses the class "brand", which isn't a figure class (${FIGURE_CLASSES.join(", ")}, or a kind's: kindN-outline, kindN-fill)`]);
   assert.deepEqual(drawingProblems(`<svg viewBox="0 0 1 1"><text x="1">A</text></svg>`), ["has a <text> without a figure class"]);
   assert.deepEqual(drawingProblems(`<svg viewBox="0 0 1 1"><rect class="panel"/><script>x()</script></svg>`), ["has a script"]);
   assert.deepEqual(drawingProblems(`<svg width="10"><rect class="panel"/></svg>`), ["has no viewBox, so it can't scale to its frame"]);
@@ -97,4 +98,90 @@ test("the article's CSS names roles only, and every figure class has a rule", ()
   assert.doesNotMatch(ARTICLE_CSS, /var\(--|#[0-9a-f]{3,8}\b/i);
   for (const name of FIGURE_CLASSES) assert.match(ARTICLE_CSS, new RegExp(`\\.article-figure svg \\.${name} \\{`));
   assert.doesNotMatch(roleStyles(ARTICLE_CSS), /role\(/);
+});
+
+// ------------------------------------------------------------ the opt-in parts: each with a page that uses it and one that doesn't
+
+/** A page with every block the format had before the opt-in parts, and its HTML as the renderer wrote it then. */
+const PLAIN: ArticlePage = {
+  title: "Plain",
+  lead: "A lead.",
+  contents: "On this page",
+  sections: [
+    {
+      heading: "One",
+      blocks: [
+        { kind: "paragraph", text: "Text." },
+        { kind: "excerpt", source: "a.ts", label: "the constant", text: "const a = 1;" },
+        { kind: "figure", svg: DRAWING, caption: "A box.", alt: "A box." },
+        { kind: "figure", image: { src: "pictures/a.png", width: 10, height: 10 }, caption: "A picture.", alt: "A picture." },
+      ],
+    },
+  ],
+};
+const PLAIN_HTML = `<article class="article">
+<h1>Plain</h1>
+<p class="lead">A lead.</p>
+<nav class="article-contents" aria-label="On this page"><ul><li><a href="#one">One</a></li></ul></nav>
+<section class="article-section" id="one" aria-labelledby="one-title">
+  <h2 id="one-title">One</h2>
+  <p>Text.</p>
+  <figure class="excerpt"><figcaption><code>a.ts</code>: the constant</figcaption><pre><code>const a = 1;</code></pre></figure>
+  <figure class="article-figure"><div class="article-figure__frame">${DRAWING.replace("<svg", `<svg role="img" aria-label="A box."`)}</div><figcaption>A box.</figcaption></figure>
+  <figure class="article-figure"><div class="article-figure__frame"><img src="pictures/a.png" alt="A picture." width="10" height="10"></div><figcaption>A picture.</figcaption></figure>
+</section>
+</article>`;
+
+test("a page that uses none of the opt-in parts renders as before, and its CSS is ARTICLE_CSS", () => {
+  assert.equal(articleHtml(PLAIN), PLAIN_HTML);
+  assert.equal(articleCss(PLAIN), ARTICLE_CSS);
+  assert.deepEqual(pageKinds(PLAIN), []);
+});
+
+/** Three boxes, one per kind (outline on a panel), and a key: a swatch in each kind's fill, its name in ink. */
+const KINDS = `<svg viewBox="0 0 300 100" xmlns="http://www.w3.org/2000/svg"><rect class="panel kind1-outline" x="0" y="0" width="90" height="40" stroke-width="2"/><rect class="panel kind2-outline" x="100" y="0" width="90" height="40" stroke-width="2"/><path class="line kind3-outline" d="M200 20 L290 20"/><rect class="kind1-fill" x="0" y="60" width="10" height="10"/><text class="ink" x="14" y="69">Ours</text></svg>`;
+
+test("kinds: the classes, the roles they need, and their CSS", () => {
+  assert.deepEqual(drawingProblems(KINDS), []);
+  assert.deepEqual(drawingKinds(KINDS), [1, 2, 3]);
+  assert.deepEqual(drawingProblems(`<svg viewBox="0 0 1 1"><rect class="kind0-outline"/><rect class="kind1-line"/></svg>`), [
+    `uses the class "kind0-outline", which isn't a figure class (${FIGURE_CLASSES.join(", ")}, or a kind's: kindN-outline, kindN-fill)`,
+    `uses the class "kind1-line", which isn't a figure class (${FIGURE_CLASSES.join(", ")}, or a kind's: kindN-outline, kindN-fill)`,
+  ]);
+  assert.deepEqual(drawingProblems(`<svg viewBox="0 0 1 1"><text class="kind2-fill" x="1">A</text></svg>`), ["has a <text> in a kind's class (kind2-fill): text stays ink or muted"]);
+  const p = page([{ kind: "figure", svg: KINDS, caption: "c", alt: "a" }]);
+  assert.deepEqual(articleProblems(p, { kinds: [1, 2] }), [`"A page", section "One", block 1 (figure): the drawing uses kind3, which the site's config doesn't name (roles.kind3)`]);
+  assert.deepEqual(articleProblems(p), []);
+  // Tinplate names three kinds (its brand, good and ink-muted colors).
+  assert.deepEqual(siteKinds(), [1, 2, 3]);
+  assert.match(articleHtml(p), /<rect class="panel kind1-outline"/);
+  const css = articleCss(p);
+  assert.ok(css.startsWith(ARTICLE_CSS));
+  for (const n of [1, 2, 3]) {
+    assert.match(css, new RegExp(`\\.article-figure svg \\.kind${n}-outline \\{ fill: none; stroke: role\\(kind${n}\\); \\}`));
+    assert.match(css, new RegExp(`\\.article-figure svg \\.panel\\.kind${n}-outline \\{ fill: role\\(panel\\); \\}`));
+    assert.match(css, new RegExp(`\\.article-figure svg \\.kind${n}-fill \\{ fill: role\\(kind${n}\\); \\}`));
+  }
+  assert.doesNotMatch(css, /kind4/);
+  assert.match(roleStyles(css), /stroke: var\(--tin-color-brand\)/);
+  assert.doesNotMatch(roleStyles(css), /role\(/);
+  assert.throws(() => articleHtml(page([{ kind: "figure", svg: `<svg viewBox="0 0 1 1"><rect class="kind4-fill"/></svg>`, caption: "c", alt: "a" }])), {
+    message: `articleHtml: "A page", section "One", block 1 (figure): the drawing uses kind4, which the site's config doesn't name (roles.kind4)`,
+  });
+});
+
+test("kinds: each at least 3:1 against the page and the figure's frame, in every color mode, or the build stops", () => {
+  const rows = kindContrast();
+  assert.equal(rows.length, 3 * 2 * 2);
+  assert.ok(rows.every((r) => r.pass && r.ratio >= 3));
+  assert.deepEqual(kindContrastProblems(rows), []);
+  const colors = { "t/page": { Light: "#FFFFFF", Dark: "#000000" }, "t/frame": { Light: "#F0F0F0", Dark: "#202020" }, "t/blue": { Light: "#1F4FA0", Dark: "#9CC3E8" }, "t/pale": { Light: "#B0B0B0", Dark: "#B0B0B0" } } as Record<string, Record<string, string>>;
+  const weak = kindContrastOf({ roles: { surface: "t/page", panel: "t/frame", kind1: "t/blue", kind2: "t/pale" }, modes: ["Light", "Dark"], color: (t, m) => colors[t][m] });
+  assert.deepEqual(kindContrastProblems(weak), [
+    "roles.kind2 (t/pale, #B0B0B0) is 2.17:1 against the page background (roles.surface, t/page, #FFFFFF) in Light: a kind needs at least 3:1 in every color mode",
+    "roles.kind2 (t/pale, #B0B0B0) is 1.90:1 against the figure's frame (roles.panel, t/frame, #F0F0F0) in Light: a kind needs at least 3:1 in every color mode",
+  ]);
+  assert.throws(() => kindContrastOf({ roles: { surface: "t/page", panel: "t/frame", kind1: "t/see" }, modes: ["Light"], color: () => "#1F4FA080" }), {
+    message: "roles.kind1 names t/see, which is #1F4FA080 in Light: a kind's color must be solid (#RRGGBB)",
+  });
 });

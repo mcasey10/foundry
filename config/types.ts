@@ -115,6 +115,12 @@ export interface Roles {
   textCaption?: string;
   /** The guidance cards' fill (`figma.guidanceColumn: "cards"`); `panel` without it. */
   card?: string;
+  /**
+   * The website's kinds of box (kind1, kind2, …, up to kind99): each a color token of the design system's own, which
+   * a drawing's kindN-outline and kindN-fill classes draw (format/article.ts). Each needs at least 3:1 against
+   * `surface` and `panel` in every color mode; the article renderer checks it when a page draws a kind.
+   */
+  [kind: `kind${number}`]: string | undefined;
 }
 
 export interface FoundryConfig {

@@ -214,7 +214,10 @@
     "space3xl": "space/large",
     "pagePadding": "space/large",
     "barHeight": "space/large",
-    "card": "theme/page"
+    "card": "theme/page",
+    "kind1": "theme/brand",
+    "kind2": "theme/good",
+    "kind3": "theme/ink-muted"
   },
   "site": {
     "out": "site",

@@ -69,7 +69,7 @@ export function roleCss(name) {
 }
 
 /** Page styles that name roles as role(panel): each becomes the role's CSS (roleCss). */
-export const roleStyles = (css) => css.replace(/role\(([A-Za-z]+)\)/g, (_, name) => roleCss(name));
+export const roleStyles = (css) => css.replace(/role\(([A-Za-z][A-Za-z0-9]*)\)/g, (_, name) => roleCss(name));
 
 /** The shell's own styles, in roles. The version appears only in a comment, beside the brand. */
 const shellCss = (version) => roleStyles(`

@@ -6,6 +6,10 @@
 // A figure is an image file or a drawing (an SVG written inline). A drawing names no color: each shape carries one of
 // the figure classes below, which the renderer styles with the site's roles, so the same drawing takes any site's
 // theme, in every color mode. articleProblems says what breaks these rules; the renderer stops on the first.
+//
+// Each of these is opt-in, and a page that doesn't use it renders as it did before it existed: a site's kinds of box
+// (the kindN classes, from roles.kindN). A page that uses any of them takes its CSS from articleCss(page)
+// (site/render/article.ts).
 
 /** A page of explanation: its title (the page's h1), the paragraph under it, and its sections in order. */
 export interface ArticlePage {
@@ -57,12 +61,30 @@ export type ArticleBlock =
  */
 export const FIGURE_CLASSES = ["ink", "muted", "line", "panel", "accent", "accent-subtle"] as const;
 
+/**
+ * A site's kinds of box, each a color role the site's config names (roles.kind1, roles.kind2, …: its own tokens; the
+ * meaning of each is the drawing's, given by its key): `kindN-outline`, an outline in the kind's color (no fill; on a
+ * `panel` box, the panel's fill with the kind's edge; with `line`, a line in it), and `kindN-fill`, a solid mark in it
+ * (a key's swatch, a dot). Never text: a kind is checked at 3:1, as an outline needs, and text needs more.
+ */
+export const KIND_CLASS = /^kind([1-9][0-9]?)-(outline|fill)$/;
+
 /** The elements of a drawing that paint, each of which must carry a figure class. */
 const DRAWN = ["rect", "circle", "ellipse", "path", "line", "polyline", "polygon", "text"];
 
 /** A section's anchor: its id, or its heading in lower case with every run of other characters as one hyphen. */
 export const sectionId = (section: ArticleSection) =>
   section.id ?? section.heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+const classNames = (svg: string) => [...svg.matchAll(/\sclass="([^"]*)"/g)].flatMap(([, c]) => c.split(/\s+/).filter(Boolean));
+
+/** The kinds (N of kindN) a drawing uses, in order. */
+export const drawingKinds = (svg: string): number[] =>
+  [...new Set(classNames(svg).flatMap((name) => KIND_CLASS.exec(name)?.[1] ?? []).map(Number))].sort((a, b) => a - b);
+
+/** The kinds every drawing of a page uses, in order. */
+export const pageKinds = (page: ArticlePage): number[] =>
+  [...new Set(page.sections.flatMap((s) => s.blocks.flatMap((b) => (b.kind === "figure" && b.svg ? drawingKinds(b.svg) : []))))].sort((a, b) => a - b);
 
 /** What makes a drawing unusable in any theme: a color written into it, a style, a script, or a shape without a class. */
 export function drawingProblems(svg: string): string[] {
@@ -75,19 +97,28 @@ export function drawingProblems(svg: string): string[] {
     if (value !== "none") problems.push(`writes ${attribute}="${value}"; use the figure classes`);
   }
   if (/\srole\s*=|\saria-label\s*=/.test(svg)) problems.push("has its own role or aria-label; the figure's alt gives it");
-  for (const [, classes] of svg.matchAll(/\sclass="([^"]*)"/g)) {
-    for (const name of classes.split(/\s+/).filter(Boolean)) {
-      if (!(FIGURE_CLASSES as readonly string[]).includes(name)) problems.push(`uses the class "${name}", which isn't a figure class (${FIGURE_CLASSES.join(", ")})`);
-    }
+  for (const name of classNames(svg)) {
+    if (!(FIGURE_CLASSES as readonly string[]).includes(name) && !KIND_CLASS.test(name))
+      problems.push(`uses the class "${name}", which isn't a figure class (${FIGURE_CLASSES.join(", ")}, or a kind's: kindN-outline, kindN-fill)`);
   }
   for (const [tag, name] of svg.matchAll(new RegExp(`<(${DRAWN.join("|")})(?=[\\s/>])[^>]*>`, "g"))) {
     if (!/\sclass="[^"]*\S[^"]*"/.test(tag)) problems.push(`has a <${name}> without a figure class`);
+    const kind = name === "text" ? classNames(tag).find((c) => KIND_CLASS.test(c)) : undefined;
+    if (kind) problems.push(`has a <text> in a kind's class (${kind}): text stays ink or muted`);
   }
   return problems;
 }
 
-/** Every way a page breaks the format, as lines; empty when it doesn't. */
-export function articleProblems(page: ArticlePage): string[] {
+/** What articleProblems needs to know of the site: the kinds its config names (roles.kindN), when it checks them. */
+export interface ArticleSite {
+  kinds?: readonly number[];
+}
+
+/**
+ * Every way a page breaks the format, as lines; empty when it doesn't. With `site.kinds`, a drawing may use only the
+ * kinds the site names (the renderer passes the config's).
+ */
+export function articleProblems(page: ArticlePage, site: ArticleSite = {}): string[] {
   const problems: string[] = [];
   if (!page.title.trim()) problems.push("the page has no title");
   if (page.sections.length === 0) problems.push(`"${page.title}" has no sections`);
@@ -109,6 +140,8 @@ export function articleProblems(page: ArticlePage): string[] {
         if (!block.caption.trim()) problems.push(`${at} has no caption`);
         if (Boolean(block.svg) === Boolean(block.image)) problems.push(`${at} needs a drawing (svg) or an image, not ${block.svg ? "both" : "neither"}`);
         if (block.svg) for (const p of drawingProblems(block.svg)) problems.push(`${at}: the drawing ${p}`);
+        if (block.svg && site.kinds)
+          for (const kind of drawingKinds(block.svg)) if (!site.kinds.includes(kind)) problems.push(`${at}: the drawing uses kind${kind}, which the site's config doesn't name (roles.kind${kind})`);
       }
     });
   }

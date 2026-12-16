@@ -232,6 +232,9 @@
         "textLabel": { "$ref": "#/$defs/role" },
         "textCaption": { "$ref": "#/$defs/role" },
         "card": { "description": "The guidance cards' fill (figma.guidanceColumn \"cards\"); panel without it.", "$ref": "#/$defs/role" }
+      },
+      "patternProperties": {
+        "^kind[1-9][0-9]?$": { "description": "A kind of box in the website's drawings (kind1, kind2, …): a color token of the design system's own, which the figure classes kindN-outline and kindN-fill draw. Each needs at least 3:1 against surface and panel in every color mode; the article renderer checks it.", "$ref": "#/$defs/role" }
       }
     },
     "site": {

@@ -70,7 +70,9 @@ export function validate(value, schema, root = schema, path = "") {
     }
     for (const [key, child] of Object.entries(value)) {
       const sub = path ? `${path}.${key}` : key;
+      const pattern = Object.keys(schema.patternProperties ?? {}).find((p) => new RegExp(p).test(key));
       if (schema.properties && key in schema.properties) problems.push(...validate(child, schema.properties[key], root, sub));
+      else if (pattern !== undefined) problems.push(...validate(child, schema.patternProperties[pattern], root, sub));
       else if (schema.additionalProperties === false) problems.push(`${at(path)}: "${key}" isn't a known field`);
       else if (typeof schema.additionalProperties === "object") problems.push(...validate(child, schema.additionalProperties, root, sub));
     }

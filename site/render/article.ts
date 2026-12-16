@@ -3,10 +3,14 @@
 //   renderPage({ …, main: articleHtml(page, { base }), css: ARTICLE_CSS })
 // It stops, with one line, on the first thing articleProblems finds. A drawing's shapes take the site's colors from
 // the figure classes; the figure's text alternative is given to the drawing (role="img") or the image.
+//
+// A page that uses the opt-in parts (kinds of box) passes articleCss(page) instead: ARTICLE_CSS and the rules for what
+// the page uses, so a page that uses none gets ARTICLE_CSS as it is.
 
 import { esc } from "../shell.mjs";
-import { articleProblems, sectionId, type ArticleBlock, type ArticlePage } from "../../format/article";
+import { articleProblems, pageKinds, sectionId, type ArticleBlock, type ArticlePage } from "../../format/article";
 import { excerpt } from "./excerpt";
+import { kindContrastProblems, kindContrast, siteKinds } from "./kinds";
 import { inlineText, local } from "./text";
 
 export interface ArticleOptions {
@@ -18,8 +22,13 @@ export interface ArticleOptions {
 
 /** The article: its title, lead, contents (with a label), and sections. */
 export function articleHtml(page: ArticlePage, options: ArticleOptions = {}): string {
-  const problems = articleProblems(page);
+  const kinds = pageKinds(page);
+  const problems = articleProblems(page, kinds.length ? { kinds: siteKinds() } : {});
   if (problems.length) throw new Error(`articleHtml: ${problems[0]}${problems.length > 1 ? ` (and ${problems.length - 1} more)` : ""}`);
+  if (kinds.length) {
+    const weak = kindContrastProblems(kindContrast());
+    if (weak.length) throw new Error(`articleHtml: "${page.title}" draws kinds of box, and ${weak[0]}${weak.length > 1 ? ` (and ${weak.length - 1} more)` : ""}`);
+  }
   const base = options.base ?? "";
   const inline = (text: string) => inlineText(text, base);
   const block = (b: ArticleBlock): string => {
@@ -89,3 +98,14 @@ export const ARTICLE_CSS = `
 .article-figure svg .line.accent { fill: none; stroke: role(accent); }
 .article-figure svg .accent-subtle { fill: role(accentSubtle); stroke: role(accent); }
 `;
+
+/** A kind's two classes, in its role's color: an outline (on a panel box, the panel's fill), and a solid mark. */
+export const kindCss = (kind: number) => `.article-figure svg .kind${kind}-outline { fill: none; stroke: role(kind${kind}); }
+.article-figure svg .panel.kind${kind}-outline { fill: role(panel); }
+.article-figure svg .kind${kind}-fill { fill: role(kind${kind}); }
+`;
+
+/** ARTICLE_CSS, then the rules for each opt-in part the page uses (and only those). */
+export function articleCss(page: ArticlePage): string {
+  return ARTICLE_CSS + pageKinds(page).map(kindCss).join("");
+}
