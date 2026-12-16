@@ -8,9 +8,9 @@
 // theme, in every color mode. articleProblems says what breaks these rules; the renderer stops on the first.
 //
 // Each of these is opt-in, and a page that doesn't use it renders as it did before it existed: a site's kinds of box
-// (the kindN classes, from roles.kindN), a wide drawing that scrolls in its own frame (`minWidth`), two pictures side
-// by side (a `pair` block), and the contents list closed under one line (`collapseContents`). A page that uses any
-// of them takes its CSS from articleCss(page) (site/render/article.ts).
+// (the kindN classes, from roles.kindN), a drawing whose boxes are links (`links`), a wide drawing that scrolls in its
+// own frame (`minWidth`), two pictures side by side (a `pair` block), and the contents list closed under one line
+// (`collapseContents`). A page that uses any of them takes its CSS from articleCss(page) (site/render/article.ts).
 
 /** A page of explanation: its title (the page's h1), the paragraph under it, and its sections in order. */
 export interface ArticlePage {
@@ -41,6 +41,21 @@ export interface ArticleLink {
   note?: string;
 }
 
+/**
+ * A box of a drawing that is a link (a figure's `links`): `box` is the id of a <rect> in the drawing, drawn in the
+ * drawing's own coordinates (not inside a transform), which the link is laid over; `label` names the link for screen
+ * readers (the box's own heading, say) and adds no text on top; `target` is where it goes: "#id", an excerpt's id or a
+ * section's anchor on the same page; an address ("https://…"; one on the website itself is made relative); or a path
+ * from the site's root ("tokens/"). `heading`, the id of a <text> in the drawing, is underlined while the pointer is
+ * over the box.
+ */
+export interface FigureLink {
+  box: string;
+  target: string;
+  label: string;
+  heading?: string;
+}
+
 /** A picture in a pair: an image file (its address from the site's root), its text alternative and caption, and a link. */
 export interface PairPicture {
   image: { src: string; width: number; height: number };
@@ -65,14 +80,17 @@ export type ArticleBlock =
   /** A note set apart from the text, with an optional label shown first ("Limit"). */
   | { kind: "note"; text: string; label?: string }
   | { kind: "links"; links: ArticleLink[] }
-  /** Text read from a file (site/excerpts.ts reads it), captioned with its source; a commit's needs a commit link. */
-  | { kind: "excerpt"; source: string; label: string; text: string; commit?: string }
+  /**
+   * Text read from a file (site/excerpts.ts reads it), captioned with its source; a commit's needs a commit link. `id`
+   * gives it an anchor, so a figure's box can open it.
+   */
+  | { kind: "excerpt"; source: string; label: string; text: string; commit?: string; id?: string }
   /**
    * A figure: a drawing (`svg`, written inline, its shapes styled by the figure classes) or an image file (`image`,
    * its address from the site's root), never both; a caption shown under it, and `alt`, the text alternative a screen
    * reader reads instead of it. A drawing may also take `minWidth` (CSS pixels): the narrowest it is shown, so on a
    * narrower screen its frame scrolls sideways instead of shrinking it (for wide, short drawings; a tall one is read on
-   * a phone by zooming the page).
+   * a phone by zooming the page); and `links`, boxes of the drawing that are links.
    */
   | {
       kind: "figure";
@@ -81,6 +99,7 @@ export type ArticleBlock =
       svg?: string;
       image?: { src: string; width: number; height: number };
       minWidth?: number;
+      links?: FigureLink[];
     }
   /** Two pictures side by side (or a picture and a text), each with its caption; one under the other on a phone. */
   | { kind: "pair"; items: PairItem[] };
@@ -121,7 +140,29 @@ export const drawingKinds = (svg: string): number[] =>
 export const pageKinds = (page: ArticlePage): number[] =>
   [...new Set(page.sections.flatMap((s) => s.blocks.flatMap((b) => (b.kind === "figure" && b.svg ? drawingKinds(b.svg) : []))))].sort((a, b) => a - b);
 
-/** What a pair picture's address may be: an address, or a path from the site's root. */
+/** The opening tag of the element of a drawing with this id, or undefined. */
+const tagWithId = (svg: string, id: string) =>
+  [...svg.matchAll(/<([a-zA-Z]+)(?=[\s/>])[^>]*>/g)].find(([tag]) => new RegExp(`\\sid="${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`).test(tag));
+
+/** The numbers of a drawing's viewBox: [x, y, width, height], or undefined. */
+export function viewBoxOf(svg: string): [number, number, number, number] | undefined {
+  const parts = /\sviewBox="([^"]+)"/.exec(svg)?.[1].trim().split(/[\s,]+/).map(Number);
+  return parts && parts.length === 4 && parts.every(Number.isFinite) && parts[2] > 0 && parts[3] > 0 ? (parts as [number, number, number, number]) : undefined;
+}
+
+/** A <rect>'s place in its drawing ({ x, y, width, height }), by its id; undefined unless it has all four as numbers. */
+export function boxOf(svg: string, id: string): { x: number; y: number; width: number; height: number } | undefined {
+  const found = tagWithId(svg, id);
+  if (!found || found[1] !== "rect") return undefined;
+  const value = (name: string) => Number(new RegExp(`\\s${name}="(-?[0-9.]+)"`).exec(found[0])?.[1]);
+  const box = { x: value("x"), y: value("y"), width: value("width"), height: value("height") };
+  return Object.values(box).every(Number.isFinite) && box.width > 0 && box.height > 0 ? box : undefined;
+}
+
+/** An id the page's markup can use: a letter, then letters, digits, hyphens and underscores. */
+const ID = /^[A-Za-z][A-Za-z0-9_-]*$/;
+
+/** What a figure link's or a pair picture's address may be: an address, or a path from the site's root. */
 function addressProblem(url: string): string | null {
   if (/^https:\/\/\S+$/.test(url)) return null;
   if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return "isn't an https:// address or a path from the site's root";
@@ -191,7 +232,27 @@ export function articleProblems(page: ArticlePage, site: ArticleSite = {}): stri
           if (!block.svg) problems.push(`${at}: minWidth is for a drawing (svg), not an image`);
           if (!Number.isInteger(block.minWidth) || block.minWidth <= 0) problems.push(`${at}: minWidth must be a positive whole number of pixels, not ${block.minWidth}`);
         }
+        if (block.links !== undefined) {
+          if (!block.svg) problems.push(`${at}: links are for a drawing (svg), not an image`);
+          if (block.links.length === 0) problems.push(`${at} has links, but none`);
+          const boxes = new Set<string>();
+          block.links.forEach((link, j) => {
+            const the = `${at}, link ${j + 1}`;
+            if (!link.label.trim()) problems.push(`${the} has no label`);
+            if (boxes.has(link.box)) problems.push(`${the}: the box "${link.box}" has a link already`);
+            boxes.add(link.box);
+            if (!ID.test(link.box)) problems.push(`${the}: its box "${link.box}" must start with a letter, then letters, digits, - or _`);
+            else if (block.svg && !boxOf(block.svg, link.box)) problems.push(`${the}: "${link.box}" isn't the id of a <rect> in the drawing with x, y, width and height`);
+            if (link.heading !== undefined && !ID.test(link.heading)) problems.push(`${the}: its heading "${link.heading}" must start with a letter, then letters, digits, - or _`);
+            else if (block.svg && link.heading !== undefined && tagWithId(block.svg, link.heading)?.[1] !== "text") problems.push(`${the}: its heading "${link.heading}" isn't the id of a <text> in the drawing`);
+            if (!link.target.startsWith("#")) {
+              const wrong = addressProblem(link.target);
+              if (wrong) problems.push(`${the}: its target "${link.target}" ${wrong}`);
+            }
+          });
+        }
       }
+      if (block.kind === "excerpt" && block.id !== undefined && !ID.test(block.id)) problems.push(`${at}: its id "${block.id}" must start with a letter, then letters, digits, - or _`);
       if (block.kind === "pair") {
         if (block.items.length !== 2) problems.push(`${at} has ${block.items.length} items, not 2`);
         if (!block.items.some((item) => "image" in item)) problems.push(`${at} has no picture`);
@@ -208,7 +269,7 @@ export function articleProblems(page: ArticlePage, site: ArticleSite = {}): stri
       }
     });
   }
-  // The ids the new parts give the page (a scrolling figure's caption).
+  // The ids the new parts give the page (excerpts', and a scrolling figure's caption), and where a box's "#" goes.
   const ids = new Map<string, string>();
   for (const s of page.sections) {
     ids.set(sectionId(s), "a section's anchor");
@@ -218,11 +279,21 @@ export function articleProblems(page: ArticlePage, site: ArticleSite = {}): stri
     let figure = 0;
     for (const block of section.blocks) {
       if (block.kind === "figure") figure++;
-      const own = block.kind === "figure" && block.minWidth !== undefined ? figureId(section, figure) : undefined;
+      const own = block.kind === "excerpt" ? block.id : block.kind === "figure" && block.minWidth !== undefined ? figureId(section, figure) : undefined;
       if (own === undefined) continue;
-      if (ids.has(own)) problems.push(`"${page.title}", section "${section.heading}": the figure's caption id "${own}" is ${ids.get(own)} already`);
-      ids.set(own, "a figure's caption");
+      const what = block.kind === "excerpt" ? `the excerpt id "${own}"` : `the figure's caption id "${own}"`;
+      if (ids.has(own)) problems.push(`"${page.title}", section "${section.heading}": ${what} is ${ids.get(own)} already`);
+      ids.set(own, block.kind === "excerpt" ? "an excerpt's id" : "a figure's caption");
     }
   }
+  const anchors = new Set(page.sections.map(sectionId).concat(page.sections.flatMap((s) => s.blocks.flatMap((b) => (b.kind === "excerpt" && b.id ? [b.id] : [])))));
+  for (const section of page.sections)
+    section.blocks.forEach((block, i) => {
+      if (block.kind !== "figure" || !block.links) return;
+      block.links.forEach((link, j) => {
+        if (link.target.startsWith("#") && !anchors.has(link.target.slice(1)))
+          problems.push(`"${page.title}", section "${section.heading}", block ${i + 1} (figure), link ${j + 1}: its target ${link.target} is no excerpt's id or section's anchor on this page`);
+      });
+    });
   return problems;
 }

@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FIGURE_CLASSES, articleProblems, drawingKinds, drawingProblems, pageKinds, sectionId, type ArticlePage } from "../../format/article";
-import { ARTICLE_CSS, articleCss, articleHtml } from "../render/article";
+import { ARTICLE_CSS, ARTICLE_SCRIPT, articleCss, articleHtml } from "../render/article";
 import { kindContrast, kindContrastOf, kindContrastProblems, siteKinds } from "../render/kinds";
 import { roleStyles } from "../shell.mjs";
 
@@ -186,6 +186,64 @@ test("kinds: each at least 3:1 against the page and the figure's frame, in every
   });
 });
 
+/** Two boxes and a heading, for linked figures. */
+const MAP = `<svg viewBox="10 20 200 100" xmlns="http://www.w3.org/2000/svg"><rect id="box-a" class="panel" x="10" y="20" width="50" height="25"/><text id="head-a" class="ink" x="14" y="34">A</text><rect id="box-b" class="panel" rx="4" x="110" y="70" width="100" height="50"/><g id="group"><rect class="panel" x="1" y="1" width="1" height="1"/></g></svg>`;
+
+test("a drawing whose boxes are links: each link laid over its box, the drawing's alt kept, the pop-up script", () => {
+  const p: ArticlePage = {
+    title: "Linked",
+    sections: [
+      {
+        heading: "Files",
+        blocks: [
+          { kind: "figure", svg: MAP, caption: "Two boxes.", alt: "Box A, then box B.", links: [
+            { box: "box-a", target: "#the-file", label: "Box A", heading: "head-a" },
+            { box: "box-b", target: "tokens/", label: "Box B" },
+          ] },
+          { kind: "excerpt", id: "the-file", source: "a.ts", label: "the constant", text: "const a = 1;" },
+        ],
+      },
+    ],
+  };
+  assert.deepEqual(articleProblems(p), []);
+  const html = articleHtml(p, { base: "../" });
+  assert.match(html, /<figure class="article-figure article-figure--linked"><div class="article-figure__frame"><p class="article-figure__alt">Box A, then box B\.<\/p><div class="article-figure__map"><svg aria-hidden="true" focusable="false" viewBox=/);
+  assert.doesNotMatch(html, /role="img"/);
+  assert.match(html, /<li><a class="article-figure__box" href="#the-file" data-box="box-a" style="left: 0%; top: 0%; width: 25%; height: 25%"><span class="article-figure__label">Box A<\/span><\/a><\/li>/);
+  assert.match(html, /<li><a class="article-figure__box" href="\.\.\/tokens\/" data-box="box-b" style="left: 50%; top: 50%; width: 50%; height: 50%"><span class="article-figure__label">Box B<\/span><\/a><\/li>/);
+  assert.match(html, /<figure class="excerpt" id="the-file"><figcaption>/);
+  const css = articleCss(p);
+  assert.match(css, /\.article-figure__box \{ position: absolute; display: block; \}/);
+  assert.match(css, /\.article-figure__map:has\(a\[data-box="box-a"\]:hover\) #box-a \{ stroke: role\(accent\); stroke-width: 2px; \}/);
+  assert.match(css, /\.article-figure__map:has\(a\[data-box="box-a"\]:hover\) #head-a \{ text-decoration: underline; \}/);
+  assert.doesNotMatch(css, /#head-b/);
+  assert.doesNotMatch(roleStyles(css), /role\(|#[0-9a-f]{3,8}\b/i);
+  assert.match(ARTICLE_SCRIPT, /showModal\(\)/);
+  assert.match(ARTICLE_SCRIPT, /data-script-added/);
+  // The same figure without links renders as a figure always has.
+  const plain = articleHtml({ title: "Plain", sections: [{ heading: "Files", blocks: [{ kind: "figure", svg: MAP, caption: "Two boxes.", alt: "Box A, then box B." }] }] });
+  assert.match(plain, /<figure class="article-figure"><div class="article-figure__frame"><svg role="img" aria-label="Box A, then box B\." viewBox=/);
+});
+
+test("a linked figure's boxes, headings and targets must be there", () => {
+  const at = `"A page", section "One", block 1 (figure)`;
+  const fig = (links: { box: string; target: string; label: string; heading?: string }[], svg = MAP) => page([{ kind: "figure", svg, caption: "c", alt: "a", links }]);
+  assert.deepEqual(articleProblems(fig([{ box: "nope", target: "https://example.com/", label: "N" }])), [`${at}, link 1: "nope" isn't the id of a <rect> in the drawing with x, y, width and height`]);
+  assert.deepEqual(articleProblems(fig([{ box: "group", target: "https://example.com/", label: "G" }])), [`${at}, link 1: "group" isn't the id of a <rect> in the drawing with x, y, width and height`]);
+  assert.deepEqual(articleProblems(fig([{ box: "box-a", target: "https://example.com/", label: "A", heading: "box-b" }])), [`${at}, link 1: its heading "box-b" isn't the id of a <text> in the drawing`]);
+  assert.deepEqual(articleProblems(fig([{ box: "box-a", target: "#nowhere", label: "A" }])), [`${at}, link 1: its target #nowhere is no excerpt's id or section's anchor on this page`]);
+  assert.deepEqual(articleProblems(fig([{ box: "box-a", target: "#one", label: "" }, { box: "box-a", target: "/tokens/", label: "A" }])), [
+    `${at}, link 1 has no label`,
+    `${at}, link 2: the box "box-a" has a link already`,
+    `${at}, link 2: its target "/tokens/" starts with / or #: a path from the site's root starts with its first folder`,
+  ]);
+  assert.deepEqual(articleProblems(fig([{ box: "box-a", target: "javascript:x()", label: "A" }])), [`${at}, link 1: its target "javascript:x()" isn't an https:// address or a path from the site's root`]);
+  assert.deepEqual(articleProblems(fig([])), [`${at} has links, but none`]);
+  assert.deepEqual(articleProblems(page([{ kind: "figure", image: { src: "a.png", width: 1, height: 1 }, caption: "c", alt: "a", links: [{ box: "a", target: "#one", label: "A" }] }])), [`${at}: links are for a drawing (svg), not an image`]);
+  assert.deepEqual(articleProblems(page([{ kind: "excerpt", id: "1st", source: "a", label: "l", text: "t" }])), [`"A page", section "One", block 1 (excerpt): its id "1st" must start with a letter, then letters, digits, - or _`]);
+  assert.deepEqual(articleProblems(page([{ kind: "excerpt", id: "one-title", source: "a", label: "l", text: "t" }])), [`"A page", section "One": the excerpt id "one-title" is a section's heading already`]);
+});
+
 test("a wide drawing: minWidth gives it a frame that scrolls sideways, named by its caption", () => {
   const p: ArticlePage = { title: "Wide", sections: [{ heading: "Path", blocks: [{ kind: "paragraph", text: "x" }, { kind: "figure", svg: DRAWING, caption: "The path.", alt: "A box.", minWidth: 1268 }] }] };
   assert.deepEqual(articleProblems(p), []);
@@ -195,6 +253,9 @@ test("a wide drawing: minWidth gives it a frame that scrolls sideways, named by 
   const css = articleCss(p);
   assert.match(css, /\.article-figure__frame--scroll \{ overflow-x: auto; \}/);
   assert.match(css, /\.article-figure__frame--scroll:focus-visible \{ outline: 2px solid role\(focus\); outline-offset: 2px; \}/);
+  // With links too: the min-width goes on the boxes' map, so each link stays over its box.
+  const both = articleHtml({ title: "Both", sections: [{ heading: "Map", blocks: [{ kind: "figure", svg: MAP, caption: "c", alt: "a", minWidth: 900, links: [{ box: "box-a", target: "#map", label: "A" }] }] }] });
+  assert.match(both, /<div class="article-figure__frame article-figure__frame--scroll" tabindex="0" role="region" aria-labelledby="map-figure-1"><p class="article-figure__alt">a<\/p><div class="article-figure__map" style="min-width: 900px"><svg aria-hidden="true" focusable="false" viewBox=/);
   const at = `"A page", section "One", block 1 (figure)`;
   assert.deepEqual(articleProblems(page([{ kind: "figure", image: { src: "a.png", width: 1, height: 1 }, caption: "c", alt: "a", minWidth: 800 }])), [`${at}: minWidth is for a drawing (svg), not an image`]);
   assert.deepEqual(articleProblems(page([{ kind: "figure", svg: DRAWING, caption: "c", alt: "a", minWidth: 0 }])), [`${at}: minWidth must be a positive whole number of pixels, not 0`]);

@@ -8,8 +8,10 @@
 //   • a page's step-through (the AI page, the demo replay) doesn't work by keyboard: Tab reaches Next, Enter and
 //     Space work it, and a step's button opens that step;
 //   • an article's parts that are worked by keyboard don't work by it: Tab reaches a collapsed contents line, Enter
-//     opens it and Tab then reaches its first link; and at phone width a wide drawing's frame scrolls inside itself,
-//     Tab reaches it and an arrow key scrolls it;
+//     opens it and Tab then reaches its first link; a drawing's linked box sits over its box (every one), Tab reaches
+//     the first, and Enter opens its excerpt in the pop-up (focus on Close, Escape puts the excerpt back and focus on
+//     the box) or goes to its anchor; and at phone width a wide drawing's frame scrolls inside itself, Tab reaches it
+//     and an arrow key scrolls it;
 //   • a page scrolls sideways at phone width (site.check.phoneWidth: 375px);
 //   • an internal link or anchor goes nowhere: every link on every page is followed to its file, and an
 //     anchor (#…) to an element with that id;
@@ -250,6 +252,7 @@ async function press(tab, key) {
     Tab: { code: "Tab", keyCode: 9 },
     Enter: { code: "Enter", keyCode: 13, text: "\r" },
     " ": { code: "Space", keyCode: 32, text: " " },
+    Escape: { code: "Escape", keyCode: 27 },
     ArrowRight: { code: "ArrowRight", keyCode: 39 },
   };
   const { code, keyCode, text } = keys[key];
@@ -300,6 +303,45 @@ async function checkContents(tab, page) {
   if (!(await tab.evaluate(`document.activeElement === document.querySelector("details.article-contents--collapsed nav a")`))) problems.push(`/${page}: after the contents line opens, Tab doesn't reach its first link`);
 }
 
+/** A drawing's linked boxes (.article-figure--linked): each link over its box, and the first in-page one by keyboard. */
+async function checkLinkedFigures(tab, page) {
+  await load(tab, `${origin}/${page}`);
+  const off = await tab.evaluate(`[...document.querySelectorAll(".article-figure--linked a.article-figure__box")].flatMap((a) => {
+    const box = document.getElementById(a.dataset.box);
+    if (!box) return [a.dataset.box + ": no element with that id"];
+    const [l, b] = [a.getBoundingClientRect(), box.getBoundingClientRect()];
+    const far = Math.max(Math.abs(l.left - b.left), Math.abs(l.top - b.top), Math.abs(l.right - b.right), Math.abs(l.bottom - b.bottom));
+    return far > 1.5 ? [a.dataset.box + ": its link is " + far.toFixed(1) + "px off the box"] : [];
+  })`);
+  for (const o of off) problems.push(`/${page}: a linked box, ${o}`);
+  const boxes = await tab.evaluate(`document.querySelectorAll(".article-figure--linked a.article-figure__box").length`);
+  const first = `e.matches(".article-figure--linked a.article-figure__box[href^='#']")`;
+  if (!(await tab.evaluate(`Boolean(document.querySelector(".article-figure--linked a.article-figure__box[href^='#']"))`))) return boxes;
+  if (!(await tabTo(tab, first))) {
+    problems.push(`/${page}: Tab never reaches a linked box`);
+    return boxes;
+  }
+  const hash = await tab.evaluate(`document.activeElement.hash`);
+  await press(tab, "Enter");
+  await sleep(100);
+  const target = `document.getElementById(decodeURIComponent(${JSON.stringify(hash)}.slice(1)))`;
+  const dialog = await tab.evaluate(`(() => { const d = document.querySelector("dialog[open]"); if (!d) return null; const t = ${target};
+    return { holds: Boolean(t && d.contains(t)), close: document.activeElement === d.querySelector("button") }; })()`);
+  if (dialog) {
+    if (!dialog.holds) problems.push(`/${page}: the pop-up doesn't hold the box's excerpt (${hash})`);
+    if (!dialog.close) problems.push(`/${page}: when the pop-up opens, focus isn't on its Close button`);
+    await press(tab, "Escape");
+    await sleep(100);
+    const after = await tab.evaluate(`(() => { const t = ${target};
+      return { open: Boolean(document.querySelector("dialog")), back: Boolean(t && !t.closest("dialog") && t.closest("main")), focus: document.activeElement?.hash === ${JSON.stringify(hash)} }; })()`);
+    if (after.open) problems.push(`/${page}: Escape doesn't close the pop-up`);
+    if (!after.back) problems.push(`/${page}: after the pop-up closes, the excerpt isn't back in the page`);
+    if (!after.focus) problems.push(`/${page}: after the pop-up closes, focus isn't back on the box`);
+    parts.popups++;
+  } else if ((await tab.evaluate("location.hash")) !== hash) problems.push(`/${page}: Enter on a linked box neither opens its excerpt nor goes to ${hash}`);
+  return boxes;
+}
+
 /** At phone width, each wide drawing's frame (.article-figure__frame--scroll) scrolls inside itself, by keyboard too. */
 async function checkScrollFrames(tab, page) {
   const frames = await tab.evaluate(`[...document.querySelectorAll(".article-figure__frame--scroll")].map((f) => ({ scroll: f.scrollWidth, view: f.clientWidth, tabindex: f.getAttribute("tabindex") }))`);
@@ -320,7 +362,7 @@ async function checkScrollFrames(tab, page) {
 
 let runs = 0;
 let switches = 0;
-const parts = { contents: 0, scroll: 0, frames: 0 };
+const parts = { contents: 0, linked: 0, boxes: 0, popups: 0, scroll: 0, frames: 0 };
 try {
   const tab = await openTab();
   for (const page of PAGES) {
@@ -370,11 +412,16 @@ try {
       await tab.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
       await checkSteps(tab, page);
     }
-    // An article's collapsed contents line: by keyboard alone.
+    // An article's collapsed contents line and its linked boxes: by keyboard alone.
     if (html.includes("article-contents--collapsed")) {
       await tab.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
       await checkContents(tab, page);
       parts.contents++;
+    }
+    if (html.includes("article-figure--linked")) {
+      await tab.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+      parts.boxes += await checkLinkedFigures(tab, page);
+      parts.linked++;
     }
     // Phone width: nothing may make the page scroll sideways.
     await tab.send("Emulation.setDeviceMetricsOverride", { width: PHONE_WIDTH, height: 812, deviceScaleFactor: 2, mobile: true });
@@ -408,6 +455,7 @@ const notYet = pending.size ? ` Not built yet, and allowed for now: ${[...pendin
 // The article parts worked by keyboard, named only on a site that has them.
 const articleParts = [
   parts.contents ? `the collapsed contents line on ${parts.contents} page(s)` : "",
+  parts.linked ? `${parts.boxes} linked box(es) on ${parts.linked} page(s) (${parts.popups} opened its excerpt in the pop-up)` : "",
   parts.scroll ? `${parts.frames} wide drawing frame(s) at phone width on ${parts.scroll} page(s)` : "",
 ].filter(Boolean);
 console.log(

@@ -4,12 +4,13 @@
 // It stops, with one line, on the first thing articleProblems finds. A drawing's shapes take the site's colors from
 // the figure classes; the figure's text alternative is given to the drawing (role="img") or the image.
 //
-// A page that uses the opt-in parts (kinds of box, a scrolling frame, a pair, the collapsed contents) passes
-// articleCss(page) instead: ARTICLE_CSS and the rules for what the page uses, so a page that uses none gets
-// ARTICLE_CSS as it is.
+// A page that uses the opt-in parts (kinds of box, a drawing's linked boxes, a scrolling frame, a pair, the collapsed
+// contents) passes articleCss(page) instead: ARTICLE_CSS and the rules for what the page uses, so a page that uses
+// none gets ARTICLE_CSS as it is. A page whose boxes open excerpts in a pop-up also passes ARTICLE_SCRIPT as its
+// script; without it, each box's link goes to its excerpt below.
 
 import { esc } from "../shell.mjs";
-import { articleProblems, figureId, pageKinds, sectionId, type ArticleBlock, type ArticlePage, type ArticleSection, type PairItem } from "../../format/article";
+import { articleProblems, boxOf, figureId, pageKinds, sectionId, viewBoxOf, type ArticleBlock, type ArticlePage, type ArticleSection, type FigureLink, type PairItem } from "../../format/article";
 import { excerpt } from "./excerpt";
 import { kindContrastProblems, kindContrast, siteKinds } from "./kinds";
 import { inlineText, local } from "./text";
@@ -21,7 +22,10 @@ export interface ArticleOptions {
   commitUrl?: (commit: string) => string;
 }
 
-/** Where a picture's link goes: an address made relative if it is on this website; a path from the root, from the page. */
+/** A number as a percentage of a whole, short (no trailing zeros), for a box laid over its drawing. */
+const percent = (part: number, whole: number) => `${Number(((part / whole) * 100).toFixed(4))}%`;
+
+/** Where a box's link goes: an anchor on the page as it is; an address or a path from the root made relative. */
 const href = (target: string, base: string) => (target.startsWith("#") || /^https:\/\//.test(target) ? local(target, base) : base + target);
 
 /** The article: its title, lead, contents (with a label), and sections. */
@@ -35,6 +39,17 @@ export function articleHtml(page: ArticlePage, options: ArticleOptions = {}): st
   }
   const base = options.base ?? "";
   const inline = (text: string) => inlineText(text, base);
+  /** A drawing whose boxes are links: the drawing hidden from screen readers, its text alternative, a link over each box. */
+  const linked = (svg: string, alt: string, links: FigureLink[], minWidth?: number) => {
+    const [vx, vy, vw, vh] = viewBoxOf(svg)!;
+    const items = links.map((l) => {
+      const b = boxOf(svg, l.box)!;
+      const place = `left: ${percent(b.x - vx, vw)}; top: ${percent(b.y - vy, vh)}; width: ${percent(b.width, vw)}; height: ${percent(b.height, vh)}`;
+      return `<li><a class="article-figure__box" href="${esc(href(l.target, base))}" data-box="${esc(l.box)}" style="${place}"><span class="article-figure__label">${esc(l.label)}</span></a></li>`;
+    });
+    const drawing = svg.trim().replace(/^<svg/, `<svg aria-hidden="true" focusable="false"`);
+    return `<p class="article-figure__alt">${esc(alt)}</p><div class="article-figure__map"${minWidth ? ` style="min-width: ${minWidth}px"` : ""}>${drawing}<ul class="article-figure__boxes">${items.join("")}</ul></div>`;
+  };
   const pairItem = (item: PairItem, other: PairItem) => {
     if ("image" in item) {
       const img = `<img src="${esc(base + item.image.src)}" alt="${esc(item.alt)}" width="${item.image.width}" height="${item.image.height}">`;
@@ -59,9 +74,15 @@ export function articleHtml(page: ArticlePage, options: ArticleOptions = {}): st
           .join("")}</ul>`;
       case "excerpt": {
         if (b.commit && !options.commitUrl) throw new Error(`articleHtml: "${page.title}": an excerpt from commit ${b.commit} needs commitUrl`);
-        return excerpt({ ...b, language: "text" }, options.commitUrl ?? (() => ""));
+        const html = excerpt({ source: b.source, label: b.label, text: b.text, commit: b.commit, language: "text" }, options.commitUrl ?? (() => ""));
+        return b.id ? html.replace(/^<figure class="excerpt">/, `<figure class="excerpt" id="${esc(b.id)}">`) : html;
       }
       case "figure": {
+        if (b.svg && b.links) {
+          const id = b.minWidth ? figureId(section, figure) : "";
+          const frame = b.minWidth ? `<div class="article-figure__frame article-figure__frame--scroll" tabindex="0" role="region" aria-labelledby="${id}">` : `<div class="article-figure__frame">`;
+          return `<figure class="article-figure article-figure--linked">${frame}${linked(b.svg, b.alt, b.links, b.minWidth)}</div><figcaption${id ? ` id="${id}"` : ""}>${inline(b.caption)}</figcaption></figure>`;
+        }
         const body = b.svg
           ? b.svg.trim().replace(/^<svg/, `<svg role="img" aria-label="${esc(b.alt)}"${b.minWidth ? ` style="min-width: ${b.minWidth}px"` : ""}`)
           : `<img src="${esc(base + b.image!.src)}" alt="${esc(b.alt)}" width="${b.image!.width}" height="${b.image!.height}">`;
@@ -132,6 +153,25 @@ export const SCROLL_CSS = `.article-figure__frame--scroll { overflow-x: auto; }
 .article-figure__frame--scroll:focus-visible { outline: 2px solid role(focus); outline-offset: 2px; }
 `;
 
+/**
+ * A drawing whose boxes are links: each link laid over its box (its own text, the label, shown only to screen
+ * readers), a keyboard focus outline around it (the shell's), and the pop-up ARTICLE_SCRIPT opens an excerpt in.
+ */
+export const LINKED_CSS = `.article-figure__map { position: relative; }
+.article-figure ul.article-figure__boxes { list-style: none; margin: 0; padding: 0; max-width: none; }
+.article-figure__boxes li { margin: 0; }
+.article-figure__box { position: absolute; display: block; }
+.article-figure__label, .article-figure__alt { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.article-dialog { width: min(880px, calc(100vw - 32px)); max-width: none; padding: 16px; border: 1px solid role(border); border-radius: role(radiusMd); background: role(surface); color: role(text); }
+.article-dialog > figure { margin: 0; }
+.article-dialog__close { display: block; margin: 0 0 8px auto; font: inherit; font-size: 13px; padding: 4px 10px; border-radius: role(radiusSm); border: 1px solid role(borderStrong); background: role(panel); color: role(text); cursor: pointer; }
+`;
+
+/** While the pointer is over a box's link, the box beneath takes the accent color (and its heading, if named, an underline). */
+export const boxHoverCss = (link: FigureLink) =>
+  `.article-figure__map:has(a[data-box="${link.box}"]:hover) #${link.box} { stroke: role(accent); stroke-width: 2px; }\n` +
+  (link.heading ? `.article-figure__map:has(a[data-box="${link.box}"]:hover) #${link.heading} { text-decoration: underline; }\n` : "");
+
 /** Two pictures side by side, at most 280px each; one column under the shell's phone width. */
 export const PAIR_CSS = `.article-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 280px)); gap: 16px; margin: 24px 0; }
 .article-pair__item { margin: 0; }
@@ -154,11 +194,51 @@ export const COLLAPSED_CSS = `.article-contents--collapsed { margin: 16px 0 0; }
 export function articleCss(page: ArticlePage): string {
   const blocks = page.sections.flatMap((s) => s.blocks);
   const figures = blocks.flatMap((b) => (b.kind === "figure" ? [b] : []));
+  const links = figures.flatMap((f) => f.links ?? []);
   return (
     ARTICLE_CSS +
     pageKinds(page).map(kindCss).join("") +
     (figures.some((f) => f.minWidth !== undefined) ? SCROLL_CSS : "") +
+    (links.length ? LINKED_CSS + links.map(boxHoverCss).join("") : "") +
     (blocks.some((b) => b.kind === "pair") ? PAIR_CSS : "") +
     (page.contents && page.collapseContents ? COLLAPSED_CSS : "")
   );
 }
+
+/**
+ * For a page whose drawings' boxes open excerpts (renderPage's `script`): a click on a box whose link goes to an
+ * excerpt on the page opens that excerpt in a dialog, moved there and put back when it closes; focus goes to the
+ * dialog's Close button and back to the box's link; Escape closes it, as does a click outside it. A box that goes to a
+ * section or elsewhere is a plain link. What it adds is marked data-script-added.
+ */
+export const ARTICLE_SCRIPT = `
+(() => {
+  document.querySelectorAll(".article-figure--linked a.article-figure__box[href^='#']").forEach((link) => {
+    link.addEventListener("click", (event) => {
+      const target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+      if (!target || !target.matches("figure.excerpt")) return;
+      event.preventDefault();
+      const dialog = document.createElement("dialog");
+      dialog.className = "article-dialog";
+      dialog.setAttribute("data-script-added", "");
+      dialog.setAttribute("aria-label", link.textContent);
+      const close = document.createElement("button");
+      close.type = "button";
+      close.className = "article-dialog__close";
+      close.textContent = "Close";
+      const place = document.createComment("");
+      target.before(place);
+      dialog.append(close, target);
+      close.addEventListener("click", () => dialog.close());
+      dialog.addEventListener("click", (e) => {
+        const r = dialog.getBoundingClientRect();
+        if (e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) dialog.close();
+      });
+      dialog.addEventListener("close", () => { place.replaceWith(target); dialog.remove(); link.focus(); });
+      document.body.append(dialog);
+      dialog.showModal();
+      close.focus();
+    });
+  });
+})();
+`;
