@@ -27,10 +27,30 @@ const environment = () => {
   return env;
 };
 
+/**
+ * Removes a folder and everything in it. On Windows a process that has just stopped (a server the test ran in the
+ * folder) can still hold it for a moment, and the removal fails with EBUSY, EPERM or ENOTEMPTY: it is tried again, with
+ * a wait that grows by REMOVE_RETRY_MS each time, up to REMOVE_RETRIES times (about 5.5 seconds in all) before it gives
+ * up. The loop is the helper's own: Node 20's rmSync doesn't retry a folder that is busy itself (Node 24's does).
+ */
+export const REMOVE_RETRIES = 10;
+export const REMOVE_RETRY_MS = 100;
+const RETRY_CODES = ["EBUSY", "EPERM", "ENOTEMPTY"];
+export function removeFolder(dir: string) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return rmSync(dir, { recursive: true, force: true });
+    } catch (error) {
+      if (attempt > REMOVE_RETRIES || !RETRY_CODES.includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, attempt * REMOVE_RETRY_MS);
+    }
+  }
+}
+
 /** A temporary folder (outside every design system), removed with the returned function. */
 export function tempFolder(prefix = "foundry-release-test-") {
   const dir = mkdtempSync(join(tmpdir(), prefix));
-  return { dir, remove: () => rmSync(dir, { recursive: true, force: true }) };
+  return { dir, remove: () => removeFolder(dir) };
 }
 
 /** Writes files (path → text or bytes) under a folder. */

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // npm run test:release (in Foundry's checkout): the release tools' tests (every *.test.ts in this folder), in Node's
 // test runner through Foundry's tsx: demo:kit and demo:extract, each run in a made-up design system written to a
-// temporary folder (temp-ds.ts). Exit 1 if any test fails.
+// temporary folder (temp-ds.ts), and that helper's removal of a folder a process has just left. Exit 1 if any test
+// fails.
 
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
