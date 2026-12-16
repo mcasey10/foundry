@@ -133,7 +133,7 @@ const settings = JSON.parse(readFileSync(settingsPath, "utf8"));
 let denied = [];
 if (local) {
   const absolute = (path) => {
-    if (!/^\/\/[^/]/.test(path)) throw new Error(`${K.localSettings}: "${path}" must be an absolute path with a leading double slash, e.g. //c/Users/name/project`);
+    if (!/^\/\/[^/]/.test(path)) throw new Error(`${K.localSettings}: "${path}" must be an absolute path with a leading double slash, e.g. //c/path/to/project`);
     return path.replace(/\/+$/, "");
   };
   // A folder: everything inside it. A file: that file (a folder rule, path/**, never matches a file).
