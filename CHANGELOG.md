@@ -569,6 +569,12 @@ All notable changes to Foundry are recorded here. The format follows
 - `site` runs the target's Storybook build as one command line, its output folder quoted, so Node 24 no longer warns
   about arguments passed to a shell (`DEP0190`, on Windows) and a folder with a space still works (0.1.0-pre.12).
 - `site:serve` sends `.jpg` and `.jpeg` files as `image/jpeg` (0.1.0-pre.13).
+- `site:serve` runs its server in the `foundry` process itself, so whatever stops `foundry site:serve` stops the server:
+  on Linux and macOS a server run as a child outlived a `foundry` ended by a signal, still holding its port. Its test
+  checks that the port is free once the process has stopped (0.1.0-pre.13).
+- Foundry's test scripts (`test:angular`, `test:plugin`, `test:release`, `test:site`, `mcp:test`) run each test file
+  under a two-minute limit (`lib/test-files.mjs`): a file still running then fails, instead of running until CI's job
+  limit (0.1.0-pre.13).
 - The tests' temporary folders are removed even when a process the test ran in one has only just stopped: on Windows
   the removal tries again for about five seconds instead of failing with EPERM (`release/test/temp-ds.ts`,
   0.1.0-pre.13).

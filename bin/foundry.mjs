@@ -4,14 +4,15 @@
 // Finds the design system's foundry.config.json (by walking up from the working folder, or --config), validates
 // it, and runs the command. A command runs as its own Node process, in the same working folder, with every
 // argument after its name passed on unchanged and FOUNDRY_CONFIG set to the config's path; TypeScript commands run
-// through Foundry's own tsx. Exit code: the command's, or 1 if the config can't be used.
+// through Foundry's own tsx. A server (site:serve) runs in this process instead, so that whatever stops `foundry` stops
+// the server too. Exit code: the command's, or 1 if the config can't be used.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { ConfigError, FORMATS, SCHEMA_FILE, loadConfig } from "../config/load.mjs";
 import { staleDeclarations } from "../lib/declarations.mjs";
 import { TSCONFIG_OPTIONS } from "../lib/tsconfig-options.mjs";
@@ -21,7 +22,8 @@ const require = createRequire(import.meta.url);
 
 /**
  * Every command, by name. `file` is relative to Foundry's folder; `args` come before the user's; `tsx` runs it
- * through tsx; `builtIn` is handled here. `config: false` runs without a design system (Foundry's own checks).
+ * through tsx; `builtIn` is handled here; `inProcess` runs the file in this process (a server: see the end of this
+ * file). `config: false` runs without a design system (Foundry's own checks).
  */
 const COMMANDS = {
   "tokens:css": { file: "tokens/build-css.mjs", about: "Write the token CSS (dist/tokens.css, or the file given)" },
@@ -40,7 +42,7 @@ const COMMANDS = {
   "tokens:site": { file: "tokens/site.mjs", tsx: true, about: "Write the token reference (site.out/tokens/), the token CSS beside it, and the fonts" },
   "site:pages": { file: "site/pages.ts", tsx: true, about: "Write the design system's pages (site.pages) in the page shell, and the files they copy" },
   site: { file: "site/build.mjs", about: "Build the whole website: token reference, MCP server, pages, Storybook, copied folders, decks, llms.txt" },
-  "site:serve": { file: "site/serve.mjs", about: "Serve the built site at http://localhost:6008 (or the port given)" },
+  "site:serve": { file: "site/serve.mjs", inProcess: true, about: "Serve the built site at http://localhost:6008 (or the port given)" },
   "check:site": { file: "site/check.mjs", about: "Every page in headless Chrome: axe in every color mode, step-throughs by keyboard, phone width, links, menus" },
   "check:excerpts": { file: "site/check-excerpts.ts", tsx: true, about: "Every page's excerpts can still be read from their sources (without building the site)" },
   "docs:sync": { file: "docs/sync.ts", tsx: true, about: "Write the parts of the docs that come from data (docs.sync)" },
@@ -219,10 +221,19 @@ if (command.config !== false) {
 if (command.builtIn) process.exit(command.builtIn(loaded ?? {}, rest));
 
 const file = join(foundry, command.file);
-const runner = command.tsx ? [require.resolve("tsx/cli"), file] : [file];
-const result = spawnSync(process.execPath, [...runner, ...(command.args ?? []), ...rest], {
-  stdio: "inherit",
-  env: loaded ? { ...process.env, FOUNDRY_CONFIG: loaded.file } : process.env,
-});
-if (result.error) throw result.error;
-process.exit(result.status ?? 1);
+if (command.inProcess) {
+  // A server runs until it is stopped. As a child it would outlive a `foundry` ended by a signal on Linux and macOS
+  // (a signal reaches only the process it is sent to), still holding its port and its output; in this process, it
+  // stops with it. The file reads its arguments and FOUNDRY_CONFIG as it would as a child.
+  if (loaded) process.env.FOUNDRY_CONFIG = loaded.file;
+  process.argv = [process.argv[0], file, ...(command.args ?? []), ...rest];
+  await import(pathToFileURL(file).href);
+} else {
+  const runner = command.tsx ? [require.resolve("tsx/cli"), file] : [file];
+  const result = spawnSync(process.execPath, [...runner, ...(command.args ?? []), ...rest], {
+    stdio: "inherit",
+    env: loaded ? { ...process.env, FOUNDRY_CONFIG: loaded.file } : process.env,
+  });
+  if (result.error) throw result.error;
+  process.exit(result.status ?? 1);
+}
