@@ -28,6 +28,7 @@ jobs:
       - run: npm run tokens:css
       - run: npm run check:ai
       - run: npm run mcp:build
+      - run: npm run mcp:test
       - name: Plugin, build
         working-directory: plugin
         run: npm run build
@@ -35,7 +36,9 @@ jobs:
         working-directory: web
         run: |
           npm ci
+          npm run check:parity
           npm run build-storybook
+          npm run check:docs
       - run: npm run package
       - name: Website
         run: npm run site
@@ -116,7 +119,7 @@ test("the facts: every build with the line that runs it, CI in words, nothing re
       ],
     );
     assert.equal(facts.builds[0].program, "esbuild");
-    assert.deepEqual(facts.ci, { when: "on every pull request, every push to main or ci, and on demand", checksAi: true });
+    assert.deepEqual(facts.ci, { when: "on every pull request, every push to main or ci, and on demand", checks: ["components", "storybook", "aiFiles", "mcpServer"] });
     assert.deepEqual(facts.specifications, { contents: "Component definitions, tokens, docs and guidelines, config", paths: ["definitions/", "tokens.json", "foundry.config.json"] });
     assert.equal(facts.figmaCode, "plugin/src/");
     assert.equal(facts.componentCode, "web/src/");
@@ -142,10 +145,22 @@ test("the drawings: article figures in the config's kinds, with the CI band, the
     assert.deepEqual(drawingProblems(one.svg!), []);
     assert.deepEqual(drawingProblems(two.svg!), []);
     assert.deepEqual(articleProblems(page(figures), { kinds: [1, 2, 3, 4, 5] }), []);
-    assert.match(one.svg!, />Run again in CI on every pull request, every push to main or ci, and on demand</);
+    assert.match(one.svg!, />Run again in CI on every pull request, every push to main or ci, and on demand;</);
+    assert.match(one.svg!, />the Angular components, Storybook, the files for AI tools and the MCP server are checked against Pewter's specifications\.</);
     assert.match(one.svg!, />CI bundles the plugin, but a person runs Build library in Figma; it checks the files for AI tools rather than rebuilding them\.</);
     assert.match(one.svg!, />Pewter, released: its seven elements</);
-    assert.match(one.svg!, />compared</);
+    // The dotted line between the two reviews, its label in three lines between two builds' arrows.
+    assert.match(one.svg!, />the reviewers<\/text><text [^>]*>compare how<\/text><text [^>]*>they look</);
+    // The run in a test copy, its note wrapped to the box.
+    assert.match(one.svg!, />A person runs Build library in<\/text><text [^>]*>a test copy of the Figma file\.</);
+    // The release band, in the people's outline (kind 4 here); the CI band in its own (5), each once with its key entry.
+    assert.match(one.svg!, /<rect class="kind4-outline" x="0" y="\d+" width="920" height="70" rx="2" stroke-width="2"\/><text [^>]*>Merge, then release</);
+    assert.match(one.svg!, />The change is merged into main\.</);
+    assert.match(one.svg!, />At release, a person updates the library file in Figma the same way and publishes it; the other six elements are made from main\.</);
+    assert.equal(one.svg!.split('class="kind5-outline"').length - 1, 2);
+    assert.match(one.svg!, />Written, reviewed or released by people</);
+    assert.match(one.svg!, />Run automatically by CI</);
+    assert.doesNotMatch(one.svg!, /A step every build passes through/);
     assert.match(one.svg!, />esbuild, run by</);
     assert.match(one.svg!, />Pewter's own script:</);
     // Foundry's own commands dashed (five builds and the key), the other program on Foundry's setup dotted (Storybook,
@@ -155,12 +170,49 @@ test("the drawings: article figures in the config's kinds, with the CI band, the
     for (const kind of [1, 3, 4, 5]) assert.match(one.svg!, new RegExp(`class="kind${kind}-outline"`));
     assert.equal(one.caption, "Build 1 in detail: who writes what, the seven builds and what runs each one, the reviews, and the release. Nothing is released yet.");
     assert.match(one.alt, /^Build 1 in detail, top to bottom\./);
-    assert.match(one.alt, /Then a band across the drawing: Run again in CI on every pull request, every push to main or ci, and on demand\./);
+    for (const words of [
+      "Then a band across the drawing, outlined as run automatically by CI: Run again in CI on every pull request, every push to main or ci, and on demand; the Angular components, Storybook, the files for AI tools and the MCP server are checked against Pewter's specifications. CI bundles the plugin,",
+      "A person runs Build library in a test copy of the Figma file.",
+      "joined by a dotted line marked the reviewers compare how they look:",
+      "Then a second band, outlined as done by people: Merge, then release. The change is merged into main. At release, a person updates the library file in Figma the same way and publishes it; the other six elements are made from main.",
+      "Key: Pewter; written, reviewed or released by people; run automatically by CI; a dashed outline,",
+    ]) assert.ok(one.alt.includes(words), `the text alternative says "${words}"`);
     assert.match(two.svg!, />Ledger, Pewter's sample product: coming</);
     assert.match(two.svg!, /<rect class="muted" [^>]*fill-opacity="0\.12"\/>/);
     assert.match(two.svg!, />Still to come</);
     assert.match(two.svg!, />The files for AI tools, the pewter MCP server, pewter-web, the Figma library</);
     assert.equal(two.caption, "Build 2 in detail: what a product's screen is built with, where its review sends what it finds, and who accepts it. Ledger, Pewter's sample product, is still to come.");
+  } finally {
+    ds.remove();
+  }
+});
+
+test("the CI band says only what CI checks; without a workflow there is no band, and no key entry for one", () => {
+  const ds = pewter();
+  const root = ds.dir;
+  const drawn = (workflow: string | null) => {
+    if (workflow !== null) writeFiles(root, { ".github/workflows/ci.yml": workflow });
+    const config = workflow === null ? { ...CONFIG, site: { ...CONFIG.site, buildDiagrams: { ...CONFIG.site!.buildDiagrams!, ci: undefined } } } : CONFIG;
+    const { buildOne, facts } = buildDiagrams({ root, config: config as FoundryConfig, configFile: "foundry.config.json" });
+    if (buildOne.kind !== "figure") throw new Error("not a figure");
+    return { svg: buildOne.svg!, alt: buildOne.alt, checks: facts.ci?.checks };
+  };
+  const without = (...checks: string[]) => WORKFLOW.split("\n").filter((l) => !checks.some((c) => l.includes(c))).join("\n");
+  try {
+    const two = drawn(without("check:parity", "check:docs"));
+    assert.deepEqual(two.checks, ["aiFiles", "mcpServer"]);
+    assert.match(two.svg, />the files for AI tools and the MCP server are checked against Pewter's specifications\.</);
+    const one = drawn(without("check:parity", "check:docs", "check:ai"));
+    assert.match(one.svg, />the MCP server is checked against Pewter's specifications\.</);
+    const none = drawn(without("check:", "mcp:test"));
+    assert.deepEqual(none.checks, []);
+    assert.match(none.svg, />Run again in CI on every pull request, every push to main or ci, and on demand</);
+    assert.doesNotMatch(none.svg + none.alt, /checked against/);
+    const noCi = drawn(null);
+    assert.doesNotMatch(noCi.svg, /Run again in CI|Run automatically by CI|kind5-outline/);
+    assert.match(noCi.svg, />Merge, then release</);
+    assert.match(noCi.alt, /Then a band, outlined as done by people: Merge, then release\./);
+    assert.doesNotMatch(noCi.alt, /by CI/);
   } finally {
     ds.remove();
   }
@@ -201,9 +253,12 @@ test("CI in words, from the workflow's on: in each form, and its steps' commands
     { line: "npm run tokens:css", folder: "" },
     { line: "npm run check:ai", folder: "" },
     { line: "npm run mcp:build", folder: "" },
+    { line: "npm run mcp:test", folder: "" },
     { line: "npm run build", folder: "plugin" },
     { line: "npm ci", folder: "web" },
+    { line: "npm run check:parity", folder: "web" },
     { line: "npm run build-storybook", folder: "web" },
+    { line: "npm run check:docs", folder: "web" },
     { line: "npm run package", folder: "" },
     { line: "npm run site", folder: "" },
   ]);
@@ -216,7 +271,7 @@ test("a note's lines: each unit on its own line, a unit too wide broken between 
   assert.throws(() => wrapUnits(["a-package-name-far-too-long-for-it:"], 108, 11, 0.6), { message: `build diagrams: "a-package-name-far-too-long-for-it:" is too wide for its box (108 wide)` });
 });
 
-test("Tinplate's diagrams: six builds (no Storybook), Foundry's commands run directly, no CI band, released", () => {
+test("Tinplate's diagrams: six builds (no Storybook, so one review), Foundry's commands run directly, its CI band, released", () => {
   const { root, config } = loadConfig();
   const figures = buildDiagrams({ root, config });
   assert.deepEqual(drawnNameProblems(figures.names), []);
@@ -231,12 +286,13 @@ test("Tinplate's diagrams: six builds (no Storybook), Foundry's commands run dir
       ["package", "foundry package", ""],
     ],
   );
-  assert.equal(figures.facts.ci, undefined);
+  assert.deepEqual(figures.facts.ci, { when: "on every pull request, every push to main, and on demand", checks: ["components", "aiFiles", "mcpServer"] });
   assert.equal(figures.facts.released, true);
   assert.equal(figures.facts.sampleProduct, undefined);
   const one = figures.buildOne.kind === "figure" ? figures.buildOne : undefined!;
-  assert.doesNotMatch(one.svg!, /Run again in CI/);
-  assert.doesNotMatch(one.svg!, />compared</);
+  assert.match(one.svg!, />the React components, the files for AI tools and the MCP server are checked against Tinplate's specifications\.</);
+  assert.doesNotMatch(one.svg!, />the reviewers</);
+  assert.match(one.svg!, />At release, a person updates the library file in Figma the same way and publishes it; the other five elements are made from main\.</);
   assert.match(one.svg!, />Tinplate, released: its six elements</);
   assert.equal(one.caption, "Build 1 in detail: who writes what, the six builds and what runs each one, the review, and the release.");
   const html = articleHtml(page(figures));

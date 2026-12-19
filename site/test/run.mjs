@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // npm run test:site (in Foundry's checkout): the website's tests (every *.test.ts in this folder), in Node's test
 // runner through Foundry's tsx: the article format and its renderer, the build diagrams, the family strip, the diagram
-// CSS, code's text color, and site:serve's content types (in a made-up design system of its own). The page
+// CSS, code's text color, the framed story's script, and site:serve's content types (in a made-up design system of its own). The page
 // shell reads a design system's config when it loads, so they run against Tinplate's (examples/tinplate), which opts in
 // to the strip and has an article page. Each file runs under a time limit (../../lib/test-files.mjs). Exit 1 if any
 // test fails.

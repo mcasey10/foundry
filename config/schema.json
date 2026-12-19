@@ -312,7 +312,7 @@
           }
         },
         "buildDiagrams": {
-          "description": "Opt-in: How it's built's two detailed diagrams, Build 1 and Build 2, drawn by Foundry from this config (site/build-diagrams.ts buildDiagrams). target: the code target they draw. kinds: the kind (roles.kindN) of each of the five marks. ci: the CI workflow whose triggers and steps the CI band shows (without it, no band). Every name the drawings show is checked when the page builds.",
+          "description": "Opt-in: How it's built's two detailed diagrams, Build 1 and Build 2, drawn by Foundry from this config (site/build-diagrams.ts buildDiagrams). target: the code target they draw. kinds: the kind (roles.kindN) of each of the five marks. ci: the CI workflow whose triggers, builds and checks the CI band shows (without it, no band). Every name the drawings show is checked when the page builds.",
           "type": "object",
           "required": ["target", "kinds"],
           "additionalProperties": false,
@@ -327,8 +327,8 @@
                 "designSystem": { "description": "The design system: its specifications, and what it releases.", "type": "integer", "minimum": 1 },
                 "product": { "description": "The product's people, and what they bring.", "type": "integer", "minimum": 1 },
                 "build": { "description": "A build and its review.", "type": "integer", "minimum": 1 },
-                "people": { "description": "What people write or review.", "type": "integer", "minimum": 1 },
-                "band": { "description": "A step every build passes through.", "type": "integer", "minimum": 1 }
+                "people": { "description": "What people write, review or release.", "type": "integer", "minimum": 1 },
+                "band": { "description": "What CI runs automatically: its band.", "type": "integer", "minimum": 1 }
               }
             }
           }

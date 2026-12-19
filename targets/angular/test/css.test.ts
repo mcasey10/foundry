@@ -83,6 +83,58 @@ test("a custom property that is neither a token, nor defined in the stylesheet, 
   assert.equal(set.status, 0);
 });
 
+test("an example's own custom property counts as defined in the file that defines it; a component's doesn't, and tokens are as before", () => {
+  const config = JSON.parse(files["foundry.config.json"]);
+  config.targets.angular.examples = { folder: "angular/src/examples", allowImports: ["pewter-angular"], allowClassPrefixes: [] };
+  const optedIn = { "foundry.config.json": JSON.stringify(config, null, 2) + "\n" };
+  const screen = (styles: string, template = "<main></main>", more = "") => `@Component({
+  selector: "app-screen",
+  template: \`${template}\`,
+  styles: \`${styles}\`,
+})
+export class Screen {}
+${more}`;
+  const own = ".rows { --from-edge: calc(var(--pw-space-8) * 3); --to-sum: calc(var(--from-edge) + var(--pw-space-8)); padding: 0 var(--to-sum); }";
+  const counted = ".cards { grid-template-columns: repeat(var(--cards), 1fr); }";
+  const passing = check({
+    ...optedIn,
+    "angular/src/examples/orders/rows.ts": screen(own),
+    "angular/src/examples/orders/cards.ts": screen(counted, '<div class="cards" [style.--cards]="3"></div>'),
+    "angular/src/examples/orders/code.ts": screen(counted, "<main></main>", 'document.body.style.setProperty("--cards", "3");\n'),
+    "angular/src/examples/orders/plain.css": ":root { --gap: var(--pw-space-8); }\n.x { gap: var(--gap); }\n",
+    "angular/src/examples/orders/page.html": '<div [style.--gap]="gap" style="gap: var(--gap)"></div>\n',
+  });
+  assert.equal(passing.stderr, "");
+  assert.equal(passing.status, 0);
+  const failing = check({
+    ...optedIn,
+    // Not defined in its own file: nowhere, in another file, and only in a comment.
+    "angular/src/examples/orders/a.css": ".x { gap: var(--nowhere); }\n",
+    "angular/src/examples/orders/b.css": ".x { gap: var(--cards); }\n",
+    "angular/src/examples/orders/c.css": "/* --note: 1 */\n.card--open:hover { gap: var(--note); margin: var(--open); }\n",
+    "angular/src/examples/orders/cards.ts": screen(counted, '<div class="cards" [style.--cards]="3"></div>'),
+    // Its own property's value is made of tokens, and a name with the prefix is still a token's.
+    "angular/src/examples/orders/d.css": ".x { --gap: 4px; gap: var(--gap); padding: var(--pw-space-9); }\n",
+    // A component isn't an example.
+    "angular/src/push-button/push-button.css": ".pw-push-button { --gap: var(--pw-space-8); gap: var(--gap); }\n",
+  });
+  const undefinedIn = (file: string, line: number, declaration: string, name: string) => `  ✗ src/${file}:${line}  ${declaration}  — ${name} is not a token, nor a property defined here or set in code\n`;
+  assert.equal(
+    failing.stderr,
+    undefinedIn("examples/orders/a.css", 1, "gap: var(--nowhere)", "--nowhere") +
+      undefinedIn("examples/orders/b.css", 1, "gap: var(--cards)", "--cards") +
+      undefinedIn("examples/orders/c.css", 2, "gap: var(--note)", "--note") +
+      undefinedIn("examples/orders/c.css", 2, "margin: var(--open)", "--open") +
+      '  ✗ src/examples/orders/d.css:1  --gap: 4px  — "4px" is a fixed length or time, not a token\n' +
+      undefinedIn("examples/orders/d.css", 1, "padding: var(--pw-space-9)", "--pw-space-9") +
+      undefinedIn("push-button/push-button.css", 1, "gap: var(--gap)", "--gap"),
+  );
+  assert.equal(failing.status, 1);
+  // Without an examples folder, the same files are a component's: the property isn't defined.
+  const noExamples = check({ "angular/src/examples/orders/plain.css": ":root { --gap: var(--pw-space-8); }\n.x { gap: var(--gap); }\n" });
+  assert.equal(noExamples.stderr, undefinedIn("examples/orders/plain.css", 2, "gap: var(--gap)", "--gap"));
+});
+
 test("css.containerQueries: a condition at a container token's width passes; a raw one fails, in a .css file and an inline style", () => {
   const config = JSON.parse(files["foundry.config.json"]);
   config.css.containerQueries = { group: "size", match: "^container/" };

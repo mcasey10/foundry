@@ -1,0 +1,50 @@
+{
+  "about": "A made-up session, for trying the replay: no one ran it.",
+  "answersLabel": "As Tinplate's server would answer",
+  "session": {
+    "date": "2026-11-05",
+    "tool": "Claude Code 0.0.1",
+    "model": "Made-up 1.0",
+    "mode": "auto",
+    "durationSeconds": 20
+  },
+  "request": {
+    "opening": "Build a confirm row with Tinplate.\n\nIt says whether a draft is saved, and has one button to save it and one to cancel.",
+    "full": "run/request.md"
+  },
+  "report": "Done: a Badge that says Unsaved, a primary Button and a secondary one. Two choices are left to you. For example:\nwhat Cancel does when nothing has changed.",
+  "events": [
+    {
+      "at": 2,
+      "kind": "note",
+      "text": "I'll read what Tinplate says at https://tinplate.example.com/ai/ through its server first."
+    },
+    {
+      "at": 5,
+      "kind": "mcp",
+      "tool": "get_component",
+      "arguments": {
+        "name": "Button"
+      },
+      "answer": "{\n  \"name\": \"Button\",\n  \"description\": \"Starts an action. For example:\\nsaving a draft.\",\n  \"useWhen\": \"Someone does something.\",\n  \"react\": {\n    \"component\": \"Button\",\n    \"import\": \"import { Button } from \\\"tinplate-react\\\";\",\n    …\n  }\n}",
+      "answerChars": 213,
+      "ok": true
+    },
+    {
+      "at": 9,
+      "kind": "note",
+      "text": "Two things are the product's to decide. For example:\nwhat Cancel does when nothing has changed."
+    },
+    {
+      "at": 12,
+      "kind": "tool",
+      "tool": "Write",
+      "what": "Wrote Confirm.tsx"
+    },
+    {
+      "at": 16,
+      "kind": "note",
+      "text": "Each [component] in the row comes from Tinplate."
+    }
+  ]
+}

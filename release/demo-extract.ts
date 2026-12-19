@@ -7,7 +7,8 @@
 // MCP server (mcp.serverName) in order (tool, arguments, the answer shortened by the AI page's rules, its full size,
 // and when), the session's short notes, what its other tool calls were for (in its own words, never the command),
 // and the start of its final report. Only the session's first turn, up to that report.
-// Left out: every path, the user's messages, anything after the report, and the session's reasoning.
+// Left out: every local path and address (local-text.ts), the user's messages, anything after the report, and the
+// session's reasoning.
 // The answers are as the server gave them on the day, from a pre-release build: never regenerated.
 //
 // Usage: foundry demo:extract <transcript.jsonl> --banned <file>
@@ -24,6 +25,7 @@ import { dirname, resolve } from "node:path";
 import { loadConfig } from "../config/load.mjs";
 import type { FoundryConfig } from "../config/types";
 import { shortJson, type Shape } from "../site/excerpts";
+import { localTextIn, textsOf } from "./local-text";
 import { replayWords } from "./replay";
 
 const loaded = loadConfig();
@@ -103,7 +105,6 @@ function shapeFor(tool: string, answer: Record<string, unknown>): Shape {
 
 // ---------------------------------------------------------------- reading the transcript
 
-const PATH = /[A-Za-z]:[\\/]|(?:^|[\s"'(])\/(?:c|Users|home)\/|\\Users\\|AppData|\.claude[\\/]|localhost|127\.0\.0\.1/i;
 const time = (entry: Entry) => Date.parse(entry.timestamp ?? "");
 const firstUser = entries.find((e) => e.type === "user" && typeof e.message?.content === "string") ?? entries.find((e) => e.type === "user");
 const start = time(firstUser!);
@@ -146,7 +147,7 @@ for (const entry of entries) {
     }
     if (entry.type === "assistant" && c.type === "text" && entry !== reportEntry) {
       const text = String(c.text).trim();
-      if (text && text.length <= 300 && !PATH.test(text)) events.push({ at, kind: "note", text: edited(text) });
+      if (text && text.length <= 300 && !localTextIn(text)) events.push({ at, kind: "note", text: edited(text) });
     }
     if (c.type === "tool_result") {
       const use = uses.get(String(c.tool_use_id));
@@ -177,7 +178,7 @@ events.sort((a, b) => (a.at as number) - (b.at as number));
 const reportText = reportEntry ? content(reportEntry).filter((c) => c.type === "text").map((c) => String(c.text)).join("") : "";
 const reportOpening = reportText
   .split(/(?<=\.)\s+/)
-  .filter((sentence) => !PATH.test(sentence))
+  .filter((sentence) => !localTextIn(sentence))
   .slice(0, 3)
   .join(" ");
 
@@ -199,7 +200,7 @@ const session = {
 const text = JSON.stringify(session, null, 2) + "\n";
 const problems = [
   ...banned.filter(({ term }) => text.toLowerCase().includes(term.toLowerCase())).map(() => "a banned term"),
-  ...(PATH.test(text) ? ["a local path or address"] : []),
+  ...(textsOf(session).some(localTextIn) ? ["a local path or address"] : []),
 ];
 if (problems.length) {
   console.error(`Not written: the extract contains ${[...new Set(problems)].join(" and ")}.`);

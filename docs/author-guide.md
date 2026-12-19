@@ -690,7 +690,10 @@ package and the MCP server, and the record of it can be shown on the website.
 | `demo:extract <transcript.jsonl> --banned <file>` | A transcript, `release.replay`, `mcp.codeBlock` (the code block of a component's answer the record keeps: `react` without it) | The replay record | After a demo session you want to show |
 | `check:demo-session` | The replay record, the export's addresses | Nothing | Before committing a record |
 
-Never commit a transcript; a demo kit's local settings stay outside the repository too.
+`demo:extract` leaves out a note or a sentence that names a local path or a local server, and writes nothing if one is
+left; `check:demo-session` fails on one. Both read the text as a person would: a drive is one letter at the start of a
+word, so `https://` isn't one, nor is "For example:" at the end of a line. Never commit a transcript of a real session
+(Tinplate's is made up); a demo kit's local settings stay outside the repository too.
 
 ## The website
 
@@ -780,8 +783,9 @@ line counts each part it checked.
 How a design system is built and used, in two detailed diagrams drawn by Foundry from the config, so a How it's built
 page can't drift from the design system's own scripts, CI and release: **Build 1 in detail** (the specifications; Design
 writing the Figma drawing code and Engineering the components; the builds in the order of Foundry's overview, each
-outlined by who runs it and naming the line that runs it; when CI runs them again; the run of the library command in
-Figma, with Foundry's machinery inside it; the reviews, compared; merge, then release; the design system, released) and
+outlined by who runs it and naming the line that runs it; when CI runs them again, and what it checks; the run of the
+library command in a test copy of the Figma file, with Foundry's machinery inside it; the reviews, whose reviewers
+compare how the Figma library and Storybook look; merge, then release; the design system, released) and
 **Build 2 in detail** (the design system, released; the request, the design and the sample data from the product's
 people; an AI tool or a developer builds the screen; the review, with fixes as rework and gaps to the product's backlog
 or the design system's; the product screen, accepted, or still to come). Each is an article figure, with its text
@@ -792,6 +796,7 @@ Opt in with `site.buildDiagrams`, and put the two figures in your article:
 ```json
 "buildDiagrams": {
   "target": "react",
+  "ci": ".github/workflows/ci.yml",
   "kinds": { "designSystem": 1, "product": 4, "build": 3, "people": 2, "band": 5 }
 }
 ```
@@ -806,13 +811,23 @@ const { buildOne, buildTwo } = buildDiagrams(ctx); // ctx: the page module's Sit
 - **`target`** is the code target they draw (its package, its components' folder, its kind's name).
 - **`kinds`** gives the kind (`roles.kindN`) of each of the five marks: `designSystem` (its specifications and what it
   releases), `product` (the product's people and what they bring), `build` (a build and its review), `people` (what
-  people write or review) and `band` (a step every build passes through, drawn across the drawing). Five different
-  kinds, each checked at 3:1 like any kind. Something still to come has a muted fill and no outline.
+  people write, review or release: the merge and the release are a band across the drawing, in this kind's outline) and
+  `band` (what CI runs automatically: its band). Build 1's key says who does each step with them: "Written, reviewed or
+  released by people", "Run automatically by CI". Five different kinds, each checked at 3:1 like any kind. Something
+  still to come has a muted fill and no outline.
 - **`ci`** (optional) is the CI workflow (`.github/workflows/ci.yml`). Its `on:` gives when CI runs, in words ("on
   every pull request, every push to main or ci, and on demand": `pull_request`, `push` with its branches and tags,
   `schedule` and `workflow_dispatch`; another event stops the build), and its steps say which builds CI runs, in which
   folder, so the band says what CI does differently (it bundles the plugin but no one runs it in Figma; it checks the
-  files for AI tools with `check:ai` rather than rebuilding them). Without it, no CI band.
+  files for AI tools with `check:ai` rather than rebuilding them). The band also names what CI checks against the
+  specifications, from the checks its steps run: the components (`check:parity`), Storybook (`check:docs`), the files
+  for AI tools (`check:ai`) and the MCP server (`mcp:test`). It never says every output is checked: no check in CI
+  compares the token CSS or the plugin's bundle with the specifications (the library checks run in Figma). Without
+  `ci`, no CI band.
+
+Two things the drawing says are the process this guide describes, not read from the config: a person runs the library
+command in a test copy of the Figma file before the library file ([Releases](#releases)), and a change is merged into
+`main`, which the release is made from.
 
 **Where each name comes from.** The design system's name and `designSystem.sampleProduct`; the specifications from
 the target's `definitions` folder, `tokens.file` and the config file; the Figma drawing code's folder from the plugin's
@@ -838,6 +853,23 @@ shows it's there.
 
 The drawings are 920 wide and tall, so leave them without `minWidth`: on a phone they shrink to the column and are
 read by zooming the page.
+
+### A framed story
+
+`renderFramePage` (`site/shell.mjs`) makes a page that is one framed screen: a slim bar over a Storybook story that fills
+the window. `FRAME_THEME_JS(src, modes)` (`site/render/frame.ts`), as the page's `script`, makes the story follow the
+page's color switch: it opens the story again with the mode in its address. For a story a reader works in (an
+application, a form), that loses what they did, so opt in to changing the mode in place:
+
+```ts
+script: FRAME_THEME_JS(src, ctx.modes, { inPlace: "app-root" }),
+```
+
+`inPlace` is a CSS selector of an element that is in the story once it is drawn. From then on the page sends the story
+what Storybook's own toolbar sends, so the story stays as the reader left it; until then the mode goes in the address,
+as without the option. The story must be on the same site as the page, as a Storybook built into the site is.
+`check:site` then works the color switch on that page, and fails if the story is opened again or doesn't show the mode.
+Tinplate's Framed story page uses it, with a stand-in for the story, since Tinplate has no Storybook.
 
 ### The family strip
 
@@ -924,7 +956,9 @@ You write the components. Foundry checks that they follow the definitions and co
   `check:parity` fails if a defined component isn't in it.
 - **Tokens only.** CSS uses the token custom properties and text classes, with the code prefix, never a raw
   color, length or font value: `check:css`. A container query's width, which can't be a custom property, is matched
-  against your container tokens when the config names them ([Container widths](#container-widths)).
+  against your container tokens when the config names them ([Container widths](#container-widths)). An example (a file
+  in `examples.folder`) may also have custom properties of its own, named in lower case without the code prefix
+  (`--confirm-gap`), each defined in the file that uses it; their values are tokens too. A component may not.
 - **The public API** is the file `targets.react.index` names. Example screens import only the package's name and
   React (`check:examples`), never a component's internal class names.
 - **Storybook** is the target's own (its version and config are yours). Foundry's checks read the built
@@ -1004,7 +1038,8 @@ example screens.
   static `style="…"` in a template (a `.html` file, or a `template` string in a component or a story). It also fails on
   a fixed unit in a style binding (`[style.width.px]`) and on a quoted raw value in `[style.…]`, `[style]`, `[ngStyle]`
   or `[attr.style]`. With `css.containerQueries`, it reads container conditions in `.css` files and inline `styles`
-  ([Container widths](#container-widths)).
+  ([Container widths](#container-widths)). An example's own custom properties count as defined as in React, in the file
+  that defines them: in its stylesheet, in a component's inline `styles`, template (`[style.--cards]`) or code.
 - **`angular:stub "<Figma name>"`** starts a component: the four files in `src/<file name>/` of the target's folder (or
   under `--out`), every member typed from the definition and contract (a contract input as `input<unknown>()`, for you
   to type), a template with the component's class and its text inputs, and stories with the Docs text, controls, a
@@ -1450,7 +1485,7 @@ own CI runs Tinplate on Linux with Node 20.20.2 and Node 24.22.2, the Angular ta
 the code targets' container conditions and stacked story grid), which need no design system and no Figma, the
 website's tests (`npm run test:site`: the article format and its renderer, the build diagrams, the page shell,
 `site:serve` and the Storybook scan, against Tinplate's config and made-up design systems), and the release tools'
-tests (`npm run test:release`: `demo:kit` and `demo:extract`, each in a made-up design system of its own, and the
+tests (`npm run test:release`: `demo:kit`, `demo:extract` and `check:demo-session`, in made-up design systems, and the
 helper that writes and removes those).
 
 **Term and path lists stay outside the repository.** `check:terms` fails if a banned term appears anywhere, or a

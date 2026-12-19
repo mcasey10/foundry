@@ -330,6 +330,11 @@ All notable changes to Foundry are recorded here. The format follows
   show is checked when the page builds: a script that isn't in its folder's `package.json`, a Foundry build whose
   script doesn't run that Foundry command, or a folder that isn't there stops the build with the name. Tinplate's How
   it's built page shows its own.
+- A framed story that changes color mode in place (0.1.0-pre.14), opt-in: `FRAME_THEME_JS(src, modes, { inPlace })`
+  sends a story that is drawn the mode as Storybook's own toolbar does, instead of opening it again, so what a reader did
+  in it stays. `check:site` works the color switch on such a page and fails if the story is opened again or doesn't show
+  the mode. Without the option the script is as before. Tinplate's new Framed story page uses it, with a stand-in for
+  the story.
 
 ### Changed
 
@@ -537,6 +542,17 @@ All notable changes to Foundry are recorded here. The format follows
   the replay's code block; `site:serve`'s `.jpg`; the Storybook scan; the kinds; the article pages' opt-in parts and
   their `check:site` steps; the build diagrams; `designSystem.sampleProduct`, `site.buildDiagrams` and `commands`'
   `build-plugin`; `test:site` and `test:release`.
+- Build 1's drawing and its text alternative (0.1.0-pre.14): the line between the two reviews says what is compared ("the
+  reviewers compare how they look"); the library command is run in a test copy of the Figma file; the release band says
+  what a person does in Figma and what is made from `main`, in the people's outline; the key says who does each step
+  ("Written, reviewed or released by people", "Run automatically by CI"), with no CI entry without a CI band; and the CI
+  band names what CI checks against the specifications, read from the checks the workflow runs (`check:parity`,
+  `check:docs`, `check:ai`, `mcp:test`). Tinplate has a CI workflow for its drawing to read.
+- `check:css`: in an example (the target's `examples.folder`), a custom property of its own, named without the code
+  prefix, counts as defined in the file that defines it; its value is checked like any other. For components, and for
+  names with the prefix, nothing changes. Tinplate's example has one (0.1.0-pre.14).
+- Tinplate has a replay record (`release.replay`), written from its made-up transcript, so its run covers `demo:extract`
+  and `check:demo-session`: both now exit 0 in `run/expected.tsv` (0.1.0-pre.14).
 
 ### Deprecated
 
@@ -578,3 +594,7 @@ All notable changes to Foundry are recorded here. The format follows
 - The tests' temporary folders are removed even when a process the test ran in one has only just stopped: on Windows
   the removal tries again for about five seconds instead of failing with EPERM (`release/test/temp-ds.ts`,
   0.1.0-pre.13).
+- `demo:extract` and `check:demo-session` no longer take `https://`, or a word and a colon at the end of a line ("For
+  example:"), for a Windows path: they read the record's text decoded, not its JSON, and a drive is one letter at the
+  start of a word. Both use one rule (`release/local-text.ts`), so a record the first writes has nothing local the second
+  finds (0.1.0-pre.14).

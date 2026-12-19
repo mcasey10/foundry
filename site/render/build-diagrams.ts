@@ -1,9 +1,9 @@
 // How it's built's two detailed diagrams, drawn from a design system's facts (site/build-diagrams.ts reads them from its
 // config, package.json files and CI workflow, and checks every name they show): Build 1 in detail (the specifications;
 // who writes the Figma drawing code and the code target's components; the builds, in the order of Foundry's overview,
-// each outlined by who runs it and naming the command that runs it; when CI runs them again; the run of the library
-// command in Figma, with Foundry's machinery inside it; the reviews, compared; merge, then release; the design system,
-// released), and Build 2 in detail (the design system, released; the request, the design and the sample data from the
+// each outlined by who runs it and naming the command that runs it; when CI runs them again, and what it checks against
+// the specifications; the run of the library command in a test copy of the Figma file, with Foundry's machinery inside
+// it; the reviews, compared; merge, then release; the design system, released), and Build 2 in detail (the design system, released; the request, the design and the sample data from the
 // product's people; an AI tool or a developer builds the screen; the review, with fixes as rework and gaps to the
 // product's backlog or the design system's; the product screen, accepted, or still to come).
 //
@@ -64,9 +64,9 @@ export interface BuildDiagramKinds {
   product: number;
   /** A build and its review. */
   build: number;
-  /** What people write or review. */
+  /** What people write, review or release: the merge and the release are a band across the drawing in it. */
   people: number;
-  /** A step every build passes through: a band across the drawing. */
+  /** What CI runs automatically: its band across the drawing. */
   band: number;
 }
 
@@ -79,6 +79,15 @@ export interface BuildFact {
   program?: string;
   inCi?: boolean;
 }
+
+/**
+ * What CI can check against the specifications, each with the Foundry check that does it: the components and Storybook
+ * against the definitions, the files for AI tools against every source, the MCP server against those files. No check in
+ * CI compares the token CSS or the plugin's bundle with them (the library checks run in Figma), so the band never says
+ * that every output is checked.
+ */
+export const CHECKED_IN_CI = { components: "check:parity", storybook: "check:docs", aiFiles: "check:ai", mcpServer: "mcp:test" } as const;
+export type CheckedInCi = keyof typeof CHECKED_IN_CI;
 
 /** Everything the two drawings show, each read from the design system (site/build-diagrams.ts). */
 export interface BuildDiagramFacts {
@@ -101,8 +110,8 @@ export interface BuildDiagramFacts {
   machinery: string[];
   /** The builds, in BUILD_ORDER; every one but storybook is there. */
   builds: BuildFact[];
-  /** When CI runs ("on every pull request, …"), and whether it checks the files for AI tools; none: no CI band. */
-  ci?: { when: string; checksAi: boolean };
+  /** When CI runs ("on every pull request, …"), and what it checks against the specifications; none: no CI band. */
+  ci?: { when: string; checks: CheckedInCi[] };
   /** Whether the changelog has a release (a version heading without the release placeholder). */
   released: boolean;
   /** The design system's sample product, if it names one (designSystem.sampleProduct). */
@@ -236,8 +245,25 @@ function buildWords(f: BuildDiagramFacts, b: BuildFact): { title: string[]; note
   }
 }
 
-/** The CI band's two lines: when CI runs, and what it does differently (each build it doesn't run, and the run in Figma). */
-function ciBand(f: BuildDiagramFacts): { name: string; note: string } {
+/** What CI checks against the specifications, in a sentence's words ("the Angular components and Storybook are checked against …"), or "". */
+function checkedWords(f: BuildDiagramFacts): string {
+  const words: Record<CheckedInCi, string> = {
+    components: `the ${f.target} components`,
+    storybook: "Storybook",
+    aiFiles: "the files for AI tools",
+    mcpServer: "the MCP server",
+  };
+  const checks = f.ci!.checks;
+  if (!checks.length) return "";
+  const one = checks.length === 1 && (checks[0] === "storybook" || checks[0] === "mcpServer");
+  return `${listWords(checks.map((c) => words[c]))} ${one ? "is" : "are"} checked against ${possessive(f.name)} specifications.`;
+}
+
+/**
+ * The CI band: its name (when CI runs, and what it checks, each a line of its own), and what it does differently (each
+ * build it doesn't run, and the run in Figma).
+ */
+function ciBand(f: BuildDiagramFacts): { name: string[]; note: string[] } {
   const plugin = f.builds.find((b) => b.id === "plugin")!;
   const first = plugin.inCi
     ? `CI bundles the plugin, but a person runs ${f.libraryCommand} in Figma`
@@ -245,10 +271,13 @@ function ciBand(f: BuildDiagramFacts): { name: string; note: string } {
   const rest: string[] = [];
   const notRun = f.builds.filter((b) => b.id !== "plugin" && !b.inCi);
   const ai = notRun.find((b) => b.id === "aiFiles");
-  if (ai && f.ci!.checksAi) rest.push("it checks the files for AI tools rather than rebuilding them");
-  const others = notRun.filter((b) => !(b.id === "aiFiles" && f.ci!.checksAi)).map((b) => buildName(f, b.id));
+  const checksAi = f.ci!.checks.includes("aiFiles");
+  if (ai && checksAi) rest.push("it checks the files for AI tools rather than rebuilding them");
+  const others = notRun.filter((b) => !(b.id === "aiFiles" && checksAi)).map((b) => buildName(f, b.id));
   if (others.length) rest.push(`it doesn't build ${listWords(others, { or: true })}`);
-  return { name: `Run again in CI ${f.ci!.when}`, note: `${[first, ...rest].join("; ")}.` };
+  const when = `Run again in CI ${f.ci!.when}`;
+  const checked = checkedWords(f);
+  return { name: checked ? [`${when};`, checked] : [when], note: [`${[first, ...rest].join("; ")}.`] };
 }
 
 /** A build named in a sentence. */
@@ -267,12 +296,22 @@ function buildName(f: BuildDiagramFacts, id: BuildId): string {
 /** The run in Figma: its name, who runs it, and Foundry's machinery inside it. */
 const runWords = (f: BuildDiagramFacts) => ({
   name: `Run ${f.libraryCommand} in Figma`,
-  note: "A person runs it in Figma.",
+  note: `A person runs ${f.libraryCommand} in a test copy of the Figma file.`,
   machinery: `Inside the run, Foundry's plugin machinery builds the ${listWords(f.machinery)}, then runs the library checks.`,
 });
 
 const RELEASE_NAME = "Merge, then release";
-const releaseNote = (f: BuildDiagramFacts) => `In Figma, a person runs ${f.libraryCommand} in the library file, where its checks run, and publishes the library.`;
+/** Each sentence a line of its own. "The same way": as in the test copy, by running the library command. */
+const releaseNote = (f: BuildDiagramFacts) => [
+  "The change is merged into main.",
+  `At release, a person updates the library file in Figma the same way and publishes it; the other ${WORDS[f.builds.length - 1]} elements are made from main.`,
+];
+
+/** What joins the two reviews, in the lines the drawing has room for between two builds' arrows. */
+const COMPARED = ["the reviewers", "compare how", "they look"];
+/** The key's words for who does a step, where its outline doesn't say what runs it. */
+const PEOPLE_KEY = "Written, reviewed or released by people";
+const CI_KEY = "Run automatically by CI";
 
 const hasStorybook = (f: BuildDiagramFacts) => f.builds.some((b) => b.id === "storybook");
 const reviewCount = (f: BuildDiagramFacts) => (hasStorybook(f) ? 2 : 1);
@@ -298,13 +337,19 @@ export function buildOneDrawing(f: BuildDiagramFacts): string {
   const buildH = Math.max(118, ...words.map((wd) => Math.ceil(wd.title.length * 16 + wd.note.length * 14 + 4 + 24)));
   const BUILD = { y: 232, h: buildH };
   let y = BUILD.y + BUILD.h;
-  const CI = f.ci ? { y: y + 20, h: 52 } : undefined;
+  // A band's lines: its name in bold, then its note, each wrapped to the band; its height follows them.
+  const bandLines = (b: { name: string[]; note: string[] }) => ({ name: wrapUnits(b.name, 896, 13, 0.55), note: wrapUnits(b.note, 896, 12, 0.52) });
+  const bandHeight = (b: { name: string[]; note: string[] }) => 16 + (b.name.length + b.note.length) * 18;
+  const ci = f.ci ? bandLines(ciBand(f)) : undefined;
+  const CI = ci ? { y: y + 20, h: bandHeight(ci) } : undefined;
   if (CI) y = CI.y + CI.h;
   const run = runWords(f);
+  const runNote = wrapUnits([run.note], 210 - 24, 12, 0.5);
   const machinery = wrapUnits([run.machinery], 210 - 24, 12, 0.52);
-  const RUN_BOX = { x: 0, y: y + (CI ? 22 : 32), w: 210, h: 80 + (machinery.length - 1) * 15 };
+  const RUN_BOX = { x: 0, y: y + (CI ? 22 : 32), w: 210, h: 80 + (runNote.length + machinery.length - 2) * 15 };
   const REV = { y: RUN_BOX.y + RUN_BOX.h + 22, h: 60 };
-  const REL = { y: REV.y + REV.h + 24, h: 52 };
+  const release = bandLines({ name: [RELEASE_NAME], note: releaseNote(f) });
+  const REL = { y: REV.y + REV.h + 24, h: bandHeight(release) };
   const EL = { y: REL.y + REL.h + 24, h: 46 };
   const keyY = EL.y + EL.h + 68;
   const last = COLUMNS.length - 1;
@@ -337,7 +382,7 @@ export function buildOneDrawing(f: BuildDiagramFacts): string {
   const revMid = REV.y + REV.h / 2;
   if (sb >= 0) {
     out.push(`<path class="line" stroke-dasharray="1.5 4" stroke-linecap="round" stroke-width="2" d="M${COLUMNS[0].w} ${revMid} L${n(COLUMNS[sb].x)} ${revMid}"/>`);
-    out.push(text((colMid(2) + colMid(3)) / 2, revMid - 7, "compared", { cls: "muted", size: 12 }));
+    out.push(lines((colMid(2) + colMid(3)) / 2, revMid - 7 - (COMPARED.length - 1) * 14, COMPARED, 14, { cls: "muted", size: 12 }));
   }
   // Each build's arrow on down: the plugin's to the run, then its review; Storybook's to its review; the others to
   // their elements.
@@ -352,15 +397,15 @@ export function buildOneDrawing(f: BuildDiagramFacts): string {
   // The builds.
   builds.forEach((b, i) => out.push(centerBox(k, COLUMNS[i].x, BUILD.y, COLUMNS[i].w, BUILD.h, words[i].title, words[i].note, "build", { dash: BUILD_OUTLINE[b.id] })));
   // The bands, drawn over the arrows, so each arrow passes through them.
-  const band = (y: number, h: number, b: { name: string; note: string }) =>
-    outline(k, "band", 0, y, 920, h, 2) + text(460, y + 21, b.name, { size: 13, weight: 600 }) + text(460, y + 39, b.note, { size: 12 });
-  if (CI) out.push(band(CI.y, CI.h, ciBand(f)));
-  out.push(band(REL.y, REL.h, { name: RELEASE_NAME, note: releaseNote(f) }));
+  const band = (mark: "band" | "people", y: number, h: number, b: { name: string[]; note: string[] }) =>
+    outline(k, mark, 0, y, 920, h, 2) + lines(460, y + 21, b.name, 18, { size: 13, weight: 600 }) + lines(460, y + 21 + b.name.length * 18, b.note, 18, { size: 12 });
+  if (CI) out.push(band("band", CI.y, CI.h, ci!));
+  out.push(band("people", REL.y, REL.h, release));
   // The run in Figma, under the plugin's bundle, with Foundry's machinery inside it.
   out.push(outline(k, "build", RUN_BOX.x, RUN_BOX.y, RUN_BOX.w, RUN_BOX.h, 6, "machinery"));
   out.push(text(RUN_BOX.x + 12, RUN_BOX.y + 22, run.name, { size: 13, weight: 600, anchor: "start" }));
-  out.push(text(RUN_BOX.x + 12, RUN_BOX.y + 40, run.note, { size: 12, anchor: "start" }));
-  out.push(lines(RUN_BOX.x + 12, RUN_BOX.y + 64, machinery, 15, { size: 12, anchor: "start" }));
+  out.push(lines(RUN_BOX.x + 12, RUN_BOX.y + 40, runNote, 15, { size: 12, anchor: "start" }));
+  out.push(lines(RUN_BOX.x + 12, RUN_BOX.y + 64 + (runNote.length - 1) * 15, machinery, 15, { size: 12, anchor: "start" }));
   // The reviews.
   out.push(centerBox(k, COLUMNS[0].x, REV.y, COLUMNS[0].w, REV.h, ["Review"], ["People review the", "Figma library"], "people", { rowSize: 12 }));
   if (sb >= 0) out.push(centerBox(k, COLUMNS[sb].x, REV.y, COLUMNS[sb].w, REV.h, ["Review"], ["People review", "Storybook"], "people", { rowSize: 12 }));
@@ -368,7 +413,7 @@ export function buildOneDrawing(f: BuildDiagramFacts): string {
   builds.forEach((_, i) => out.push(centerBox(k, COLUMNS[i].x, EL.y, COLUMNS[i].w, EL.h, words[i].element, [], "designSystem", { titleSize: 12 })));
   out.push(text(460, EL.y + EL.h + 28, `${f.name}, released: its ${WORDS[builds.length]} elements`, { size: 14, weight: 600 }));
   // The key.
-  out.push(key(k, keyY, [["designSystem", f.name], ["people", "Written or reviewed by people"], ["band", "A step every build passes through"]]));
+  out.push(key(k, keyY, [["designSystem", f.name], ["people", PEOPLE_KEY], ...(CI ? [["band", CI_KEY] as KeyItem] : [])]));
   out.push(key(k, keyY + 26, [["build", OUTLINE_KEY.command, "command"], ["build", OUTLINE_KEY.machinery, "machinery"]]));
   out.push(key(k, keyY + 52, [["build", OUTLINE_KEY.own, "own"]]));
   out.push(`</svg>`);
@@ -382,24 +427,24 @@ export function buildOneAlt(f: BuildDiagramFacts): string {
   const run = runWords(f);
   const ci = f.ci ? ciBand(f) : undefined;
   const reviews = sb
-    ? "Then the two reviews, outlined as written or reviewed by people, joined by a dotted line marked compared: people review the Figma library, under the run, and Storybook, under its build."
-    : "Then the review, outlined as written or reviewed by people: people review the Figma library, under the run.";
+    ? `Then the two reviews, outlined as done by people, joined by a dotted line marked ${COMPARED.join(" ")}: people review the Figma library, under the run, and Storybook, under its build.`
+    : "Then the review, outlined as done by people: people review the Figma library, under the run.";
   const straight = f.builds.length - (sb ? 2 : 1);
   return (
     `Build 1 in detail, top to bottom. Each kind of box has its own outline, as the key under the drawing names them: ${f.name}, ` +
-    "what people write or review, a band every build passes through, and the builds, dashed, dotted or solid by who " +
+    `what people write, review or release, ${ci ? "what CI runs automatically, " : ""}and the builds, dashed, dotted or solid by who ` +
     `runs them. At the top, outlined as ${f.name}, ${possessive(f.name)} specifications: ${f.specifications.contents.charAt(0).toLowerCase()}${f.specifications.contents.slice(1)}, in ` +
-    `${listWords(f.specifications.paths)}. Two arrows lead to the writers, outlined as written or reviewed by people: on the ` +
+    `${listWords(f.specifications.paths)}. Two arrows lead to the writers, outlined as done by people: on the ` +
     `left, Design writes the Figma drawing code, in ${f.figmaCode}; on the right, Engineering writes the ${f.target} ` +
     `components${sb ? " and stories" : ""}, in ${f.componentCode}. Then ${WORDS[f.builds.length]} builds in one row. ` +
     words.map((w) => `${w.title.join(" ")}, outlined ${OUTLINE_DRAWN[BUILD_OUTLINE[w.b.id]]}: ${w.note.join(" ")}`).join("; ") +
     `. The Figma drawing code leads to the first; the ${f.target} components${sb ? " and stories to the package and Storybook" : " to the package"}; ` +
     "a line marked read directly leads from the specifications to the token CSS, the website and the files for AI tools; " +
-    `and the files for AI tools lead to the MCP server. ${ci ? `Then a band across the drawing: ${ci.name}. ${ci.note} ` : ""}` +
+    `and the files for AI tools lead to the MCP server. ${ci ? `Then a band across the drawing, outlined as run automatically by CI: ${ci.name.join(" ").replace(/\.$/, "")}. ${ci.note.join(" ")} ` : ""}` +
     `Under the plugin's bundle, outlined dotted, ${run.name}. ${run.note} ${run.machinery} ${reviews} ` +
-    `The other ${WORDS[straight]} builds' arrows pass straight down${sb ? " between them" : ""}. Then ${ci ? "a second" : "a"} band: ` +
-    `${RELEASE_NAME}. ${releaseNote(f)} At the bottom, outlined as ${f.name}, ${f.name}, released: its ${WORDS[f.builds.length]} elements, ` +
-    `${words.map((w) => w.element.join(" ")).join(", ")}. Key: ${f.name}; written or reviewed by people; a step every build passes through; ` +
+    `The other ${WORDS[straight]} builds' arrows pass straight down${sb ? " between them" : ""}. Then ${ci ? "a second" : "a"} band, outlined as done by people: ` +
+    `${RELEASE_NAME}. ${releaseNote(f).join(" ")} At the bottom, outlined as ${f.name}, ${f.name}, released: its ${WORDS[f.builds.length]} elements, ` +
+    `${words.map((w) => w.element.join(" ")).join(", ")}. Key: ${f.name}; ${PEOPLE_KEY.toLowerCase()}; ${ci ? "run automatically by CI; " : ""}` +
     (["command", "machinery", "own"] as const).map((o) => `a ${OUTLINE_DRAWN[o]} outline, ${OUTLINE_KEY[o]}`).join("; ") +
     "."
   );

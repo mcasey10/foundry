@@ -1,7 +1,8 @@
 // Replay-record check: the record the website's replay page shows (release.replay.record in foundry.config.json;
 // for Sterling, docs/demo/session.json) holds nothing that identifies the machine the session ran on, and has the
 // shape the page expects. Fails on:
-//   • a local path, a user folder, a local server address, or an email address;
+//   • a local path, a user folder, a local server address (release/local-text.ts, the extractor's own rule), or an
+//     email address;
 //   • a web address that isn't one of the design system's (the addresses in the AI export's index.json links);
 //   • an event that isn't a note, a tool call, or an MCP call with its tool, arguments, and answer;
 //   • an "about" or a whole-request link that isn't the replay's words (release.replay.content, else release.replay's
@@ -15,6 +16,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadConfig } from "../config/load.mjs";
+import { LOCAL_TEXT, textsOf } from "../release/local-text.ts";
 import { replayWords } from "../release/replay.ts";
 
 const { root, config } = loadConfig();
@@ -29,14 +31,13 @@ const links = Object.values(JSON.parse(readFileSync(resolve(root, config.ai.out,
 const words = await replayWords(root, config);
 const problems = [];
 
-const LOCAL = [
-  [/[A-Za-z]:[\\/]/, "a Windows path"],
-  [/(?:^|[\s"'(`])\/(?:c|Users|home|tmp|var)\//, "a local path"],
-  [/\\Users\\|AppData|\.claude[\\/]/, "a user folder"],
-  [/localhost|127\.0\.0\.1|\[::1\]/, "a local server address"],
-  [/[\w.+-]+@[\w-]+\.[\w.]+/, "an email address"],
-];
-for (const [pattern, what] of LOCAL) if (pattern.test(text)) problems.push(`has ${what}: ${text.match(pattern)[0]}`);
+const EMAIL = /[\w.+-]+@[\w-]+\.[\w.]+/;
+// Each kind once, with the first one found, read in the record's texts as a person would read them, not in its JSON.
+const texts = textsOf(session);
+for (const [pattern, what] of [...LOCAL_TEXT, [EMAIL, "an email address"]]) {
+  const found = texts.map((t) => pattern.exec(t)).find(Boolean);
+  if (found) problems.push(`has ${what}: ${found[0].trim()}`);
+}
 for (const [url] of text.matchAll(/https?:\/\/[^\s"'`)\\]+/g)) {
   if (!links.some((link) => url.startsWith(String(link).replace(/\/$/, "")))) problems.push(`links ${url}, which isn't one of ${config.designSystem.name}'s addresses`);
 }

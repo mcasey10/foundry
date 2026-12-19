@@ -7,6 +7,8 @@
 //   • a number where a design value belongs: font-weight, font-size, line-height, z-index, opacity other than 0 / 1
 //   • var(--<prefix>-…) that names no token and isn't a custom property defined in the same file or set from a
 //     component or story (style={{ "--<prefix>-…": … }}); the prefix is tokens.prefix (stl for Sterling)
+//   • var(--…) without the prefix, except a custom property of an example's own (targets.react.examples.folder)
+//     defined in the same file
 // and on a raw color or px value in an inline style in a .tsx file.
 // Sterling skips src/styles/fonts.css: its @font-face rules describe font files, not design values.
 //
@@ -22,7 +24,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { reactTarget } from "./target.mjs";
 import { commandLine } from "../../config/load.mjs";
-import { containerCount, containerWidths, customPropertyStart, definedProperties, stylesheetProblems } from "../css-rules.mjs";
+import { containerCount, containerWidths, customPropertyStart, definedProperties, inExamples, ownProperties, stylesheetProblems, withoutComments } from "../css-rules.mjs";
 
 const { config, target, folder: ui, path, fromFolder } = reactTarget();
 const src = path(target.css.scan);
@@ -46,6 +48,8 @@ function files(dir, ext) {
 // Custom properties that components and stories set themselves, e.g. style={{ "--stl-variant-columns": 6 }}.
 const setInCode = new Set(files(src, ".tsx").flatMap((file) => [...readFileSync(file, "utf8").matchAll(new RegExp(`["'\`](${VAR}[a-z0-9-]+)["'\`]\\s*:`, "g"))].map((m) => m[1])));
 
+const isExample = inExamples(target.examples ? path(target.examples.folder) : undefined);
+
 // With css.containerQueries: the container tokens' widths, which every @container condition's lengths must match.
 const containerSpec = config.css.containerQueries;
 const containerSetup = containerSpec ? containerWidths(JSON.parse(readFileSync(path(config.tokens.file), "utf8")), containerSpec) : undefined;
@@ -57,7 +61,9 @@ let queries = 0;
 for (const file of files(src, ".css")) {
   if (skipped.has(file)) continue;
   const name = relative(ui, file).replace(/\\/g, "/");
-  const found = stylesheetProblems(readFileSync(file, "utf8"), { name, VAR, tokens, setInCode, containers });
+  const css = readFileSync(file, "utf8");
+  const own = isExample(file) ? ownProperties(withoutComments(css), VAR) : undefined;
+  const found = stylesheetProblems(css, { name, VAR, tokens, setInCode, own, containers });
   problems.push(...found.problems);
   declarations += found.declarations;
   queries += found.queries;

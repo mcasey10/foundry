@@ -12,6 +12,8 @@
 //     the first, and Enter opens its excerpt in the pop-up (focus on Close, Escape puts the excerpt back and focus on
 //     the box) or goes to its anchor; and at phone width a wide drawing's frame scrolls inside itself, Tab reaches it
 //     and an arrow key scrolls it;
+//   • a framed story that changes mode in place (FRAME_THEME_JS's inPlace) is opened again by the color switch, or
+//     doesn't show the mode it chose;
 //   • a page scrolls sideways at phone width (site.check.phoneWidth: 375px);
 //   • an internal link or anchor goes nowhere: every link on every page is followed to its file, and an
 //     anchor (#…) to an element with that id;
@@ -342,6 +344,38 @@ async function checkLinkedFigures(tab, page) {
   return boxes;
 }
 
+/**
+ * A framed story that changes mode in place (FRAME_THEME_JS's inPlace, which marks its frame with the selector that says
+ * the story is drawn): once it is drawn, each button of the color switch changes the story's mode, and the story is the
+ * same one, never opened again.
+ */
+async function checkFrameTheme(tab, page) {
+  const frame = `document.querySelector(".frame-main iframe[data-theme-in-place]")`;
+  const until = async (/** @type {string} */ test, /** @type {number} */ limit) => {
+    for (let waited = 0; waited < limit; waited += 100) {
+      if (await tab.evaluate(`Boolean(${test})`)) return true;
+      await sleep(100);
+    }
+    return false;
+  };
+  await load(tab, `${origin}/${page}`);
+  if (!(await until(`(() => { const f = ${frame}; return f.contentDocument?.querySelector(f.dataset.themeInPlace) && f.contentWindow.__STORYBOOK_ADDONS_CHANNEL__; })()`, 20000))) {
+    return problems.push(`/${page}: the framed story never shows "${await tab.evaluate(`${frame}.dataset.themeInPlace`)}", or has no Storybook channel`);
+  }
+  await tab.evaluate(`void (${frame}.contentWindow.__checkSiteSameStory = true)`);
+  for (const { mode, value } of [...COLOR_MODES.modes].reverse().concat(COLOR_MODES.modes.slice(1))) {
+    await tab.evaluate(`document.querySelector(${JSON.stringify(`.theme button[data-theme="${value}"]`)}).click()`);
+    const shows = await until(`${frame}.contentDocument?.readyState === "complete" && ${frame}.contentWindow.eval(${JSON.stringify(COLOR_MODES.current)}) === ${JSON.stringify(value)}`, 5000);
+    if (!shows) problems.push(`/${page}: the framed story doesn't show ${mode} after the color switch`);
+    if (!(await tab.evaluate(`${frame}.contentWindow.__checkSiteSameStory === true`))) {
+      problems.push(`/${page}: the framed story was opened again when the color switch chose ${mode}, instead of changing in place`);
+      break;
+    }
+  }
+  await tab.evaluate(`(() => { try { localStorage.removeItem(${JSON.stringify(config.site.themeStorageKey)}); } catch (e) {} })()`);
+  parts.inPlace++;
+}
+
 /** At phone width, each wide drawing's frame (.article-figure__frame--scroll) scrolls inside itself, by keyboard too. */
 async function checkScrollFrames(tab, page) {
   const frames = await tab.evaluate(`[...document.querySelectorAll(".article-figure__frame--scroll")].map((f) => ({ scroll: f.scrollWidth, view: f.clientWidth, tabindex: f.getAttribute("tabindex") }))`);
@@ -362,7 +396,7 @@ async function checkScrollFrames(tab, page) {
 
 let runs = 0;
 let switches = 0;
-const parts = { contents: 0, linked: 0, boxes: 0, popups: 0, scroll: 0, frames: 0 };
+const parts = { contents: 0, linked: 0, boxes: 0, popups: 0, scroll: 0, frames: 0, inPlace: 0 };
 try {
   const tab = await openTab();
   for (const page of PAGES) {
@@ -423,6 +457,11 @@ try {
       parts.boxes += await checkLinkedFigures(tab, page);
       parts.linked++;
     }
+    // A framed story that changes mode in place (the script's own mark on its frame).
+    if (html.includes("frame.dataset.themeInPlace")) {
+      await tab.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+      await checkFrameTheme(tab, page);
+    }
     // Phone width: nothing may make the page scroll sideways.
     await tab.send("Emulation.setDeviceMetricsOverride", { width: PHONE_WIDTH, height: 812, deviceScaleFactor: 2, mobile: true });
     await load(tab, `${origin}/${page}`);
@@ -460,6 +499,6 @@ const articleParts = [
 ].filter(Boolean);
 console.log(
   `${PAGES.length} pages × ${THEMES.length} color modes (${THEMES.join(", ")}), as loaded and as without JavaScript, and phone width: ${runs} axe runs; ` +
-    `the step-throughs by keyboard; ${articleParts.length ? `by keyboard, ${articleParts.join(", ")}; ` : ""}the menu on ${menus} pages; ${FAMILY ? `the family strip on ${strips} pages; ` : ""}${SYSTEM_CHOICE ? "" : `the color switch's pressed button in ${switches} runs; `}${links} internal links followed (${stories} of them name a Storybook story or docs page) — ${problems.length} problem(s).${notYet}`
+    `the step-throughs by keyboard; ${articleParts.length ? `by keyboard, ${articleParts.join(", ")}; ` : ""}${parts.inPlace ? `the framed story's mode changed in place on ${parts.inPlace} page(s); ` : ""}the menu on ${menus} pages; ${FAMILY ? `the family strip on ${strips} pages; ` : ""}${SYSTEM_CHOICE ? "" : `the color switch's pressed button in ${switches} runs; `}${links} internal links followed (${stories} of them name a Storybook story or docs page) — ${problems.length} problem(s).${notYet}`
 );
 process.exit(problems.length ? 1 : 0);

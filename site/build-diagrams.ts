@@ -9,7 +9,8 @@
 // components' from the target's index; the target (site.buildDiagrams.target), its package's name; mcp.serverName; the
 // library command (figma.plugin.commands, command "library"); each build's command from `commands` (a Foundry command's
 // line, else "foundry <command>"; "build-plugin" and "build-storybook" are required for those two builds); the CI
-// band from the workflow's `on:` and its steps (site.buildDiagrams.ci; without it, no band); the release caption from
+// band from the workflow's `on:` and its steps: the builds it runs, and the checks it runs against the specifications
+// (site.buildDiagrams.ci; without it, no band); the release caption from
 // the changelog and its placeholder (release.changelog, release.placeholder); the five marks from
 // site.buildDiagrams.kinds.
 
@@ -17,7 +18,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import type { FoundryConfig } from "../config/types";
 import {
-  BUILD_ORDER, FOUNDRY_COMMAND, buildOneFigure, buildTwoFigure, listWords, type BuildDiagramFacts, type BuildFact, type BuildId,
+  BUILD_ORDER, CHECKED_IN_CI, FOUNDRY_COMMAND, buildOneFigure, buildTwoFigure, listWords, type BuildDiagramFacts, type BuildFact, type BuildId,
+  type CheckedInCi,
 } from "./render/build-diagrams";
 import type { ArticleBlock } from "../format/article";
 
@@ -261,7 +263,9 @@ export function readBuildDiagramFacts({ root, config, configFile = basename(proc
           (r) => r.folder === (b.folder ?? "") && (r.line === b.command || r.line.startsWith(`${b.command} `) || (foundry !== undefined && runsFoundry(r.line, foundry))),
         );
       }
-      ci = { when: ciWhen(workflow), checksAi: workflow.runs.some((r) => /(?:^|\s)check:ai(?:\s|$)/.test(r.line)) };
+      const runsCheck = (check: string) => workflow.runs.some((r) => r.line.split(/\s+/).includes(check));
+      const checks = (Object.keys(CHECKED_IN_CI) as CheckedInCi[]).filter((c) => (c !== "storybook" || storybook) && runsCheck(CHECKED_IN_CI[c]));
+      ci = { when: ciWhen(workflow), checks };
     }
   }
 

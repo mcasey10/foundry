@@ -7,6 +7,8 @@
 //   • a number where a design value belongs: font-weight, font-size, line-height, z-index, letter-spacing; an opacity
 //     other than 0 / 1
 //   • var(--<prefix>-…) that names no token and isn't a custom property defined in the same stylesheet or set from code
+//   • var(--…) without the prefix, except, in an example (the target's examples folder), a custom property of the
+//     example's own that the same file defines. Its value is checked like any other: it is made of tokens
 // Allowed: tokens, 0, percentages, viewport and fr units, unitless multipliers inside calc(), and keywords
 // (transparent, currentColor, inherit, none, …). Those size things relative to their container; they aren't design
 // values.
@@ -15,6 +17,8 @@
 // `min-width: 30rem`, a named container's) must be the value, in px, of a token in that group whose name matches. A
 // custom property can't stand in a container condition, so the value is matched; a comment beside it can name the
 // token. Without the key, container conditions aren't read.
+
+import { isAbsolute, relative } from "node:path";
 
 /** @param {string} text */
 export const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -33,6 +37,31 @@ export const customPropertyStart = (prefix) => `--${escapeRegExp(prefix)}-`;
  */
 export const definedProperties = (css, VAR) => new Set([...css.matchAll(new RegExp(`(${VAR}[a-z0-9-]+)\\s*:`, "g"))].map((m) => m[1]));
 
+/**
+ * The custom properties a file defines that are its own: named without the design system's prefix, so none can be taken
+ * for a token. Defined in a stylesheet (`--cards: 3`), in a template's style binding (`[style.--cards]`), or quoted in
+ * code (`"--cards": n`, `setProperty("--cards", n)`). An example, written as an application outside the design system
+ * would be, may use one in the file that defines it; a component may not (stylesheetProblems' `own`).
+ * @param {string} text the file's text, its comments taken out
+ * @param {string} VAR customPropertyStart(prefix)
+ * @returns {Set<string>}
+ */
+export function ownProperties(text, VAR) {
+  const name = `(?!${VAR})--[a-z0-9-]+`;
+  const forms = [`(?<![\\w-])(${name})\\s*:`, `\\[style\\.(${name})\\]`, `["'\`](${name})["'\`]\\s*[:,]`];
+  return new Set(forms.flatMap((form) => [...text.matchAll(new RegExp(form, "g"))].map((m) => m[1])));
+}
+
+/**
+ * Whether a file is in the target's examples folder (targets.<id>.examples.folder), or never without one.
+ * @param {string | undefined} folder the examples folder's full path
+ */
+export const inExamples = (folder) => (/** @type {string} */ file) => {
+  if (!folder) return false;
+  const from = relative(folder, file);
+  return from !== "" && !from.startsWith("..") && !isAbsolute(from);
+};
+
 /** @type {[RegExp, string][]} */
 export const RULES = [
   [/#[0-9a-fA-F]{3,8}\b/, "a hex color"],
@@ -48,7 +77,7 @@ export const NUMERIC = /^(font-weight|font-size|line-height|z-index|letter-spaci
  * A stylesheet with its comments blanked out, keeping line breaks so line numbers stay right.
  * @param {string} css
  */
-const withoutComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
+export const withoutComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
 
 /**
  * The container widths css.containerQueries names: every token of `group` whose name matches `match`, with its value
@@ -107,11 +136,12 @@ export function containerProblems(css, { name, widths, firstLine = 1 }) {
  * Every raw value in one stylesheet's text, as "name:line  property: value  — why" lines, and how many declarations
  * it holds; with `containers` (css.containerQueries' widths), its @container conditions too, and how many it holds.
  * @param {string} css the stylesheet's text
- * @param {{ name: string, VAR: string, tokens: Set<string>, setInCode: Set<string>, firstLine?: number, containers?: ContainerWidth[] }} options
- *   `name` is how the problems name the file; `firstLine` the line the text starts on (1 for a file)
+ * @param {{ name: string, VAR: string, tokens: Set<string>, setInCode: Set<string>, own?: Set<string>, firstLine?: number, containers?: ContainerWidth[] }} options
+ *   `name` is how the problems name the file; `own` an example file's own properties (ownProperties); `firstLine` the
+ *   line the text starts on (1 for a file)
  * @returns {{ problems: string[], declarations: number, queries: number }}
  */
-export function stylesheetProblems(css, { name, VAR, tokens, setInCode, firstLine = 1, containers }) {
+export function stylesheetProblems(css, { name, VAR, tokens, setInCode, own, firstLine = 1, containers }) {
   const problems = [];
   let declarations = 0;
   const local = definedProperties(css, VAR);
@@ -135,7 +165,7 @@ export function stylesheetProblems(css, { name, VAR, tokens, setInCode, firstLin
       problems.push(`${where}  ${property}: ${value}  — an opacity other than 0 or 1`);
     }
     for (const [, used] of value.matchAll(/var\(\s*(--[a-z0-9-]+)/g)) {
-      if (!tokens.has(used) && !local.has(used) && !setInCode.has(used)) problems.push(`${where}  ${property}: ${value}  — ${used} is not a token, nor a property defined here or set in code`);
+      if (!tokens.has(used) && !local.has(used) && !setInCode.has(used) && !own?.has(used)) problems.push(`${where}  ${property}: ${value}  — ${used} is not a token, nor a property defined here or set in code`);
     }
   }
   if (!containers) return { problems, declarations, queries: 0 };

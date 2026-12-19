@@ -38,9 +38,9 @@ site:pages	0	0
 check:excerpts	0	0
 tokens:site	0	0
 site	0	0
-check:demo-session	1	1	Tinplate's config has no release.replay
 demo:kit	1	1	Tinplate's config has no release.demoKit
-demo:extract	1	1	Tinplate's config has no release.replay
+demo:extract	0	0	writes run/session.json, deleted at the start
+check:demo-session	0	0
 demo:transcript	0	0
 figma:fingerprint	0	0
 figma:fingerprint-compare	1	1	compares two fingerprints that differ, on purpose

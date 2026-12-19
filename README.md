@@ -166,9 +166,9 @@ the package (`files` in `package.json` leaves `examples/` out), so read it and r
 
    It worked if the script ends with "Every line as expected" and exits 0: each of the 49 lines in
    `<log folder>/results.tsv` has the exit code `run/expected.tsv` gives it, and the last, `committed-unchanged`,
-   is 0. Six of the lines have exit code 1 on purpose: the two `-before` checks run while the outputs are
-   deleted; `figma:fingerprint-compare` compares two fingerprints that differ; and `check:demo-session`, `demo:kit`
-   and `demo:extract` say that Tinplate's config has no section for them.
+   is 0. Four of the lines have exit code 1 on purpose: the two `-before` checks run while the outputs are
+   deleted; `figma:fingerprint-compare` compares two fingerprints that differ; and `demo:kit` says that Tinplate's
+   config has no section for it.
 
    `run/runall.sh --package <scratch folder> --expect run/expected.tsv <log folder>` does the same with Foundry
    installed as a package, the way a design system installs it. The script's header lists the environment

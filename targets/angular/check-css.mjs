@@ -9,7 +9,9 @@
 // In templates it also fails on a raw value in a style binding: [style.width.px]="…" and other bindings with a fixed
 // unit (px, rem, em, pt, ms, s), and a quoted hex color, color function or fixed length in [style.…], [style],
 // [ngStyle] or [attr.style]. Custom properties set from code ([style.--cu-…] in a template, or a quoted "--cu-…"
-// key or name in a .ts file) count as defined, as in React. With css.containerQueries, every length in an @container
+// key or name in a .ts file) count as defined, as in React. In an example (targets.<id>.examples.folder), a custom
+// property of its own, without the prefix, counts as defined when the same file defines it: in its stylesheet, its
+// inline styles or template, or its code. With css.containerQueries, every length in an @container
 // condition (in a .css file or an inline style) must be a container token's width in px.
 //
 // Usage: foundry check:css   (it runs this for a design system whose code target is of kind "angular"; needs the
@@ -19,7 +21,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { angularTarget } from "./target.mjs";
 import { commandLine } from "../../config/load.mjs";
-import { containerCount, containerWidths, customPropertyStart, definedProperties, stylesheetProblems } from "../css-rules.mjs";
+import { containerCount, containerWidths, customPropertyStart, definedProperties, inExamples, ownProperties, stylesheetProblems, withoutComments } from "../css-rules.mjs";
 
 const { config, target, folder, path, fromFolder } = angularTarget();
 const src = path(target.css.scan);
@@ -99,8 +101,12 @@ const problems = [...(containerSetup?.problems ?? [])];
 let declarations = 0;
 let templates = 0;
 let queries = 0;
-const check = (css, name, firstLine) => {
-  const found = stylesheetProblems(css, { name, VAR, tokens, setInCode, firstLine, containers });
+const isExample = inExamples(target.examples ? path(target.examples.folder) : undefined);
+/** An example file's own custom properties, from its text without comments; none for a component's file. */
+const ownOf = (file, text) => (isExample(file) ? ownProperties(text, VAR) : undefined);
+const withoutHtmlComments = (text) => text.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[^\n]/g, " "));
+const check = (css, name, firstLine, own) => {
+  const found = stylesheetProblems(css, { name, VAR, tokens, setInCode, own, firstLine, containers });
   problems.push(...found.problems);
   declarations += found.declarations;
   queries += found.queries;
@@ -109,14 +115,14 @@ const check = (css, name, firstLine) => {
 /** A quoted raw value inside a binding's expression: a hex color, a color function, or a fixed length or time. */
 const RAW_IN_EXPRESSION = /["'`][^"'`]*?(#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\(|(?<![\w.-])\d*\.?\d+(?:px|rem|em|pt|ms|s)\b)/;
 
-/** Checks one template's text; `firstLine` is the line it starts on in its file. */
-function checkTemplate(text, name, firstLine) {
+/** Checks one template's text; `firstLine` is the line it starts on in its file, `own` the file's own properties. */
+function checkTemplate(text, name, firstLine, own) {
   templates++;
-  const html = text.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[^\n]/g, " "));
+  const html = withoutHtmlComments(text);
   const where = (index) => `${name}:${lineAt(html, index) + firstLine - 1}`;
   for (const match of html.matchAll(/(?<=[\s<])style\s*=\s*(["'])([\s\S]*?)\1/g)) {
     // A static style attribute is a stylesheet's one rule.
-    check(`{${match[2]}}`, name, lineAt(html, match.index) + firstLine - 1);
+    check(`{${match[2]}}`, name, lineAt(html, match.index) + firstLine - 1, own);
   }
   for (const match of html.matchAll(/\[(style(?:\.[\w-]+)*|ngStyle|attr\.style)\]\s*=\s*(["'])([\s\S]*?)\2/g)) {
     const [binding, target, , expression] = match;
@@ -127,18 +133,25 @@ function checkTemplate(text, name, firstLine) {
   }
 }
 
-for (const file of scanned(".css")) check(readFileSync(file, "utf8"), nameOf(file), 1);
-for (const file of scanned(".html")) checkTemplate(readFileSync(file, "utf8"), nameOf(file), 1);
+for (const file of scanned(".css")) {
+  const css = readFileSync(file, "utf8");
+  check(css, nameOf(file), 1, ownOf(file, withoutComments(css)));
+}
+for (const file of scanned(".html")) {
+  const html = readFileSync(file, "utf8");
+  checkTemplate(html, nameOf(file), 1, ownOf(file, withoutHtmlComments(html)));
+}
 for (const file of scanned(".ts")) {
   const name = nameOf(file);
   const text = readFileSync(file, "utf8");
   // Comments blanked out, keeping line breaks and positions.
   const code = text.replace(/\/\*[\s\S]*?\*\/|(?<![:"'`\\])\/\/[^\n]*/g, (comment) => comment.replace(/[^\n]/g, " "));
+  const own = ownOf(file, withoutHtmlComments(code));
   for (const value of propertyValues(code, "styles")) {
-    for (const s of strings(value.code, value.at)) check(s.text, name, lineAt(code, s.at));
+    for (const s of strings(value.code, value.at)) check(s.text, name, lineAt(code, s.at), own);
   }
   for (const value of propertyValues(code, "template")) {
-    for (const s of strings(value.code, value.at)) checkTemplate(s.text, name, lineAt(code, s.at));
+    for (const s of strings(value.code, value.at)) checkTemplate(s.text, name, lineAt(code, s.at), own);
   }
 }
 

@@ -7,8 +7,9 @@
 #
 # Two modes:
 #   in place (no --package)  Tinplate as it is here, with this repository's own Foundry (two folders up). It first
-#                            deletes every generated output (the committed export in ai/, the diagram SVGs, the README's
-#                            generated block, and everything .gitignore lists), then regenerates them.
+#                            deletes every generated output (the committed export in ai/, the replay record in
+#                            run/session.json, the diagram SVGs, the README's generated block, and everything .gitignore
+#                            lists), then regenerates them.
 #                            Before the first run: `npm ci` at the repository's root, in react/ and in plugin/.
 #   --package <scratch>      Foundry installed as a package, the way a design system installs it: packs this
 #                            repository's working tree (npm pack), copies Tinplate's tracked files into <scratch> (new or
@@ -84,7 +85,7 @@ else
           ["content/figma.ts", "\"../../../", `"${P}`, 1],
           ["content/docs-sync.ts", "\"../../../", `"${P}`, 1],
           ["content/mcp.ts", "\"../../../", `"${P}`, 1],
-          ["content/site/pages.ts", "\"../../../../", `"${P}`, 6],
+          ["content/site/pages.ts", "\"../../../../", `"${P}`, 7],
           ["content/site/tokens.ts", "\"../../../../", `"${P}`, 1],
           ["plugin/src/main.ts", "\"../../../../", `"${P}`, 4],
           ["plugin/src/components.ts", "\"../../../../", `"${P}`, 4],
@@ -156,7 +157,7 @@ if [ "$CHROME" != "only" ]; then
   # Every tracked file as it is before the run, for the last check.
   git ls-files -z -- . | xargs -0 sha256sum > "$LOGS/tracked-before.sha"
   # A clean start: no generated output, and the README's generated block empty.
-  rm -rf ai/*.json dist site react/package react/src/tokens.css react/a11y-report.json mcp/data mcp/dist plugin/dist
+  rm -rf ai/*.json dist site react/package react/src/tokens.css react/a11y-report.json mcp/data mcp/dist plugin/dist run/session.json
   [ "$DIAGRAMS" = check ] || rm -f docs/diagrams/*.svg
   node -e '
     const fs = require("fs");
@@ -207,9 +208,9 @@ if [ "$CHROME" != "only" ]; then
   step check:excerpts $F check:excerpts
   step tokens:site $F tokens:site
   step site $F site
-  step check:demo-session $F check:demo-session
   step demo:kit $F demo:kit
-  step demo:extract $F demo:extract run/transcript.jsonl "${BANNED[@]}"
+  step demo:extract $F demo:extract run/transcript.jsonl --banned run/terms.txt
+  step check:demo-session $F check:demo-session
   step demo:transcript $F demo:transcript run/transcript.jsonl
   step figma:fingerprint $F figma:fingerprint aBcDeFgHiJkLmNoPqRsTuV
   step figma:fingerprint-compare $F figma:fingerprint compare run/fp-a.json run/fp-b.json

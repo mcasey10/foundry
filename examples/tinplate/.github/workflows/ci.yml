@@ -1,0 +1,39 @@
+# The CI workflow of a design system like Tinplate, in a repository of its own: it builds every output and checks them.
+# Tinplate's How it's built page draws its CI band from this file (site.buildDiagrams.ci). GitHub runs workflows only
+# from a repository's root, so it never runs here: Foundry's own workflow (tinplate.yml) runs Tinplate's checks.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.2
+      - run: npm ci
+      - run: npx foundry tokens:css
+      - run: npx foundry check:tokens
+      - run: npx foundry contrast
+      - run: npx foundry check:ai
+      - run: npx foundry mcp:build
+      - run: npx foundry mcp:test
+      - name: Plugin
+        working-directory: plugin
+        run: |
+          npm ci
+          npm run build
+      - name: React
+        working-directory: react
+        run: npm ci
+      - run: npx foundry check:parity
+      - run: npx foundry package
+      - run: npx foundry site
+      - run: npx foundry check:site

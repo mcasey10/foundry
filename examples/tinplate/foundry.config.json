@@ -256,6 +256,11 @@
             "path": "figures/"
           },
           {
+            "id": "framed",
+            "label": "Framed story",
+            "path": "framed/"
+          },
+          {
             "id": "code",
             "label": "Code",
             "external": "repository"
@@ -267,6 +272,7 @@
     "tokenSite": "content/site/tokens.ts",
     "buildDiagrams": {
       "target": "react",
+      "ci": ".github/workflows/ci.yml",
       "kinds": {
         "designSystem": 1,
         "product": 4,
@@ -291,7 +297,8 @@
         "",
         "tokens/",
         "about/",
-        "figures/"
+        "figures/",
+        "framed/"
       ],
       "phoneWidth": 375
     },
@@ -430,7 +437,13 @@
     "placeholderFiles": [
       "CHANGELOG.md",
       "ai/"
-    ]
+    ],
+    "replay": {
+      "record": "run/session.json",
+      "label": "As Tinplate's server would answer",
+      "about": "A made-up session, for trying the replay: no one ran it.",
+      "prompt": "run/request.md"
+    }
   },
   "checks": {
     "terms": {

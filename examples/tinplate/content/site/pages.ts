@@ -1,10 +1,11 @@
 // Tinplate's website: the home page, which shows Tinplate's contract as written in its source; an article page
 // (format/article.ts) on how it's built, with a small drawing in the figure classes and the two detailed build
-// diagrams Foundry draws from Tinplate's config (site/build-diagrams.ts); and an article page of figures that uses each
+// diagrams Foundry draws from Tinplate's config (site/build-diagrams.ts); an article page of figures that uses each
 // of the format's opt-in parts (kinds of box, linked boxes and cards, a wide drawing, pairs, and the collapsed contents
-// line), so Tinplate's checks show each one in Light and Dark.
+// line), so Tinplate's checks show each one in Light and Dark; and a framed page whose story changes color mode in place.
 
-import { renderPage, esc } from "../../../../site/shell.mjs";
+import { renderFramePage, renderPage, esc } from "../../../../site/shell.mjs";
+import { FRAME_THEME_JS } from "../../../../site/render/frame";
 import { codeSymbol, readText, runExcerpts, tsEntry } from "../../../../site/excerpts";
 import { ARTICLE_SCRIPT, articleCss, articleHtml } from "../../../../site/render/article";
 import type { ArticlePage } from "../../../../format/article";
@@ -234,6 +235,39 @@ const figures = (ctx: SiteContext): ArticlePage => ({
   ],
 });
 
+/**
+ * A stand-in for a Storybook story: Tinplate has no Storybook, and site:pages writes this page itself. It does the two
+ * things of a story's that a framed page uses: it takes its color mode from its address (globals=theme:Dark), and, once
+ * open, from the channel ("updateGlobals"), keeping what was typed into it.
+ */
+const STORY = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order: a stand-in story</title>
+<link rel="stylesheet" href="../../tokens.css">
+<style>
+body { margin: 0; padding: var(--tin-space-large); background: var(--tin-color-page); color: var(--tin-color-ink); font: 14px/1.5 sans-serif; }
+</style>
+</head>
+<body>
+<main id="story">
+<h1>Order</h1>
+<p><label>Note <input name="note"></label></p>
+</main>
+<script>
+(() => {
+  const show = (mode) => document.documentElement.setAttribute("data-mode", mode.toLowerCase());
+  show(/globals=theme:(\\w+)/.exec(location.search)?.[1] ?? "Light");
+  window.__STORYBOOK_ADDONS_CHANNEL__ = { emit: (event, { globals }) => { if (event === "updateGlobals") show(globals.theme); } };
+})();
+</script>
+</body>
+</html>
+`;
+const STORY_SRC = "story/index.html?viewMode=story";
+
 const list: PageList = {
   pages: [
     {
@@ -286,8 +320,25 @@ const list: PageList = {
         }),
       excerpts: { what: "Tinplate's figures page: its two definitions", problems: (ctx) => runExcerpts([() => definition(ctx, "Button"), () => definition(ctx, "Badge")]) },
     },
+    {
+      id: "framed",
+      out: "framed/index.html",
+      build: (ctx) =>
+        renderFramePage({
+          title: "A framed story: Tinplate",
+          description: "A framed story that follows the page's color mode without opening again.",
+          base: "../",
+          version: ctx.version,
+          bar: "<strong>A framed story:</strong> type a note, then change the color mode. The note stays.",
+          note: "A stand-in for a Storybook story, since Tinplate has no Storybook.",
+          links: `<a href="../">Back to Tinplate</a>`,
+          frame: { src: STORY_SRC, title: "Order, a stand-in story" },
+          script: FRAME_THEME_JS(STORY_SRC, ctx.modes, { inPlace: "#story" }),
+        }),
+    },
+    { id: "framed", out: "framed/story/index.html", build: () => STORY },
   ],
-  done: "Wrote Tinplate's three pages.",
+  done: "Wrote Tinplate's four pages, and the stand-in story one of them frames.",
   footer: { repository: "Code", notes: ["Tinplate is made up, for trying Foundry."] },
 };
 
