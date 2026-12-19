@@ -9,8 +9,9 @@
 //
 // Each of these is opt-in, and a page that doesn't use it renders as it did before it existed: a site's kinds of box
 // (the kindN classes, from roles.kindN), a drawing whose boxes are links (`links`), a wide drawing that scrolls in its
-// own frame (`minWidth`), two pictures side by side (a `pair` block), and the contents list closed under one line
-// (`collapseContents`). A page that uses any of them takes its CSS from articleCss(page) (site/render/article.ts).
+// own frame (`minWidth`), two pictures side by side (a `pair` block), the contents list closed under one line
+// (`collapseContents`), two sections side by side (`beside`), and part of a section closed under one line (a `closed`
+// block). A page that uses any of them takes its CSS from articleCss(page) (site/render/article.ts).
 
 /** A page of explanation: its title (the page's h1), the paragraph under it, and its sections in order. */
 export interface ArticlePage {
@@ -32,7 +33,18 @@ export interface ArticleSection {
   id?: string;
   heading: string;
   blocks: ArticleBlock[];
+  /**
+   * This section sits beside the one before it, in two equal columns, and under it in a window narrower than STACK_WIDTH.
+   * Two sections make a pair, never three, and neither holds a figure: a figure keeps the column's width.
+   */
+  beside?: boolean;
 }
+
+/**
+ * The narrowest window, in CSS pixels, in which two sections sit side by side; in a narrower one they are one under the
+ * other. A page's own two-column block uses it too, so the page changes its layout once.
+ */
+export const STACK_WIDTH = 900;
 
 /** A link in a link list, with an optional line under it. Addresses on the website itself become relative. */
 export interface ArticleLink {
@@ -71,7 +83,8 @@ export interface PairText {
 }
 export type PairItem = PairPicture | PairText;
 
-export type ArticleBlock =
+/** The blocks of text: what a section holds beside its figures, and all that a closed block holds. */
+export type TextBlock =
   | { kind: "paragraph"; text: string }
   /** A list whose order doesn't matter. */
   | { kind: "list"; items: string[] }
@@ -84,7 +97,16 @@ export type ArticleBlock =
    * Text read from a file (site/excerpts.ts reads it), captioned with its source; a commit's needs a commit link. `id`
    * gives it an anchor, so a figure's box can open it.
    */
-  | { kind: "excerpt"; source: string; label: string; text: string; commit?: string; id?: string }
+  | { kind: "excerpt"; source: string; label: string; text: string; commit?: string; id?: string };
+
+export type ArticleBlock =
+  | TextBlock
+  /**
+   * Part of a section closed under one line, its label, which opens and closes it on a click (or Enter or Space). Native
+   * (a details element), so it works without JavaScript. It holds blocks of text, excerpts among them: no figure, no pair
+   * and no closed block. A figure's box can open an excerpt inside it, which leaves the block as it was.
+   */
+  | { kind: "closed"; label: string; blocks: TextBlock[] }
   /**
    * A figure: a drawing (`svg`, written inline, its shapes styled by the figure classes) or an image file (`image`,
    * its address from the site's root), never both; a caption shown under it, and `alt`, the text alternative a screen
@@ -119,6 +141,12 @@ export const FIGURE_CLASSES = ["ink", "muted", "line", "panel", "accent", "accen
  * (a key's swatch, a dot). Never text: a kind is checked at 3:1, as an outline needs, and text needs more.
  */
 export const KIND_CLASS = /^kind([1-9][0-9]?)-(outline|fill)$/;
+
+/** The kinds of block a closed block holds (TextBlock's). */
+const TEXT_BLOCKS: readonly string[] = ["paragraph", "list", "steps", "note", "links", "excerpt"] satisfies TextBlock["kind"][];
+
+/** A section's blocks in reading order, those inside its closed blocks after each. */
+export const blocksOf = (section: ArticleSection): ArticleBlock[] => section.blocks.flatMap((b): ArticleBlock[] => (b.kind === "closed" ? [b, ...b.blocks] : [b]));
 
 /** The elements of a drawing that paint, each of which must carry a figure class. */
 const DRAWN = ["rect", "circle", "ellipse", "path", "line", "polyline", "polygon", "text"];
@@ -199,6 +227,14 @@ export interface ArticleSite {
   kinds?: readonly number[];
 }
 
+/** What breaks the format in a block of text, in a section or in a closed block. */
+function textProblems(block: ArticleBlock, at: string): string[] {
+  if ((block.kind === "list" || block.kind === "steps") && block.items.length === 0) return [`${at} has no items`];
+  if (block.kind === "links" && block.links.length === 0) return [`${at} has no links`];
+  if (block.kind === "excerpt" && block.id !== undefined && !ID.test(block.id)) return [`${at}: its id "${block.id}" must start with a letter, then letters, digits, - or _`];
+  return [];
+}
+
 /**
  * Every way a page breaks the format, as lines; empty when it doesn't. With `site.kinds`, a drawing may use only the
  * kinds the site names (the renderer passes the config's).
@@ -209,9 +245,16 @@ export function articleProblems(page: ArticlePage, site: ArticleSite = {}): stri
   if (page.sections.length === 0) problems.push(`"${page.title}" has no sections`);
   if (page.collapseContents && !page.contents) problems.push(`"${page.title}": collapseContents needs contents (the line's label)`);
   const seen = new Set<string>();
-  for (const section of page.sections) {
+  for (const [place, section] of page.sections.entries()) {
     const id = sectionId(section);
     const where = `"${page.title}", section "${section.heading}"`;
+    if (section.beside) {
+      const before = page.sections[place - 1];
+      if (!before) problems.push(`${where}: beside needs a section before it`);
+      else if (before.beside) problems.push(`${where}: beside makes a pair, and "${before.heading}" is in one already`);
+      for (const s of before ? [before, section] : [section])
+        if (s.blocks.some((b) => b.kind === "figure")) problems.push(`"${page.title}", section "${s.heading}": a section side by side with another holds no figure: a figure keeps the column's width`);
+    }
     if (!section.heading.trim()) problems.push(`"${page.title}" has a section without a heading`);
     if (!id) problems.push(`${where} has no anchor: give it an id`);
     else if (seen.has(id)) problems.push(`${where}: its anchor #${id} is used twice`);
@@ -219,8 +262,16 @@ export function articleProblems(page: ArticlePage, site: ArticleSite = {}): stri
     if (section.blocks.length === 0) problems.push(`${where} has no blocks`);
     section.blocks.forEach((block, i) => {
       const at = `${where}, block ${i + 1} (${block.kind})`;
-      if ((block.kind === "list" || block.kind === "steps") && block.items.length === 0) problems.push(`${at} has no items`);
-      if (block.kind === "links" && block.links.length === 0) problems.push(`${at} has no links`);
+      problems.push(...textProblems(block, at));
+      if (block.kind === "closed") {
+        if (!block.label.trim()) problems.push(`${at} has no label`);
+        if (block.blocks.length === 0) problems.push(`${at} has no blocks`);
+        block.blocks.forEach((inner, j) => {
+          const the = `${at}, block ${j + 1} (${inner.kind})`;
+          if (!TEXT_BLOCKS.includes(inner.kind)) problems.push(`${the}: a closed block holds ${TEXT_BLOCKS.join(", ")} blocks only`);
+          else problems.push(...textProblems(inner, the));
+        });
+      }
       if (block.kind === "figure") {
         if (!block.alt.trim()) problems.push(`${at} has no text alternative (alt)`);
         if (!block.caption.trim()) problems.push(`${at} has no caption`);
@@ -252,7 +303,6 @@ export function articleProblems(page: ArticlePage, site: ArticleSite = {}): stri
           });
         }
       }
-      if (block.kind === "excerpt" && block.id !== undefined && !ID.test(block.id)) problems.push(`${at}: its id "${block.id}" must start with a letter, then letters, digits, - or _`);
       if (block.kind === "pair") {
         if (block.items.length !== 2) problems.push(`${at} has ${block.items.length} items, not 2`);
         if (!block.items.some((item) => "image" in item)) problems.push(`${at} has no picture`);
@@ -277,7 +327,7 @@ export function articleProblems(page: ArticlePage, site: ArticleSite = {}): stri
   }
   for (const section of page.sections) {
     let figure = 0;
-    for (const block of section.blocks) {
+    for (const block of blocksOf(section)) {
       if (block.kind === "figure") figure++;
       const own = block.kind === "excerpt" ? block.id : block.kind === "figure" && block.minWidth !== undefined ? figureId(section, figure) : undefined;
       if (own === undefined) continue;
@@ -286,7 +336,7 @@ export function articleProblems(page: ArticlePage, site: ArticleSite = {}): stri
       ids.set(own, block.kind === "excerpt" ? "an excerpt's id" : "a figure's caption");
     }
   }
-  const anchors = new Set(page.sections.map(sectionId).concat(page.sections.flatMap((s) => s.blocks.flatMap((b) => (b.kind === "excerpt" && b.id ? [b.id] : [])))));
+  const anchors = new Set(page.sections.map(sectionId).concat(page.sections.flatMap((s) => blocksOf(s).flatMap((b) => (b.kind === "excerpt" && b.id ? [b.id] : [])))));
   for (const section of page.sections)
     section.blocks.forEach((block, i) => {
       if (block.kind !== "figure" || !block.links) return;

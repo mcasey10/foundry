@@ -12,6 +12,12 @@
 //     the first, and Enter opens its excerpt in the pop-up (focus on Close, Escape puts the excerpt back and focus on
 //     the box) or goes to its anchor; and at phone width a wide drawing's frame scrolls inside itself, Tab reaches it
 //     and an arrow key scrolls it;
+//   • an article's closed block (details.article-closed) is open as the page loads, or Tab and Enter don't open and
+//     close it; or a linked box whose excerpt is inside one doesn't open it in the pop-up with the block and the
+//     address as they were, closed or open, or, followed as a plain link (as without JavaScript), doesn't open the block
+//     and show the excerpt. (axe can't see inside a closed block, so the runs as without JavaScript open each one.);
+//   • two sections side by side (.article-sections) aren't beside each other at 1280, or one under the other at phone
+//     width, or either isn't a region with its heading's name to a screen reader;
 //   • a framed story that changes mode in place (FRAME_THEME_JS's inPlace) is opened again by the color switch, or
 //     doesn't show the mode it chose;
 //   • a page scrolls sideways at phone width (site.check.phoneWidth: 375px);
@@ -344,6 +350,76 @@ async function checkLinkedFigures(tab, page) {
   return boxes;
 }
 
+/** An article's closed blocks (details.article-closed), by keyboard, and the linked boxes whose excerpt is inside one. */
+async function checkClosed(tab, page) {
+  await load(tab, `${origin}/${page}`);
+  const open = () => tab.evaluate(`[...document.querySelectorAll("details.article-closed")].map((d) => d.open)`);
+  const loaded = await open();
+  if (loaded.some(Boolean)) problems.push(`/${page}: a closed block is open as the page loads`);
+  for (const i of loaded.keys()) {
+    if (!(await tabTo(tab, `e === document.querySelectorAll("details.article-closed")[${i}].querySelector("summary")`))) {
+      problems.push(`/${page}: Tab never reaches closed block ${i + 1}'s line`);
+      continue;
+    }
+    for (const want of [true, false]) {
+      await press(tab, "Enter");
+      if ((await open())[i] !== want) problems.push(`/${page}: Enter on closed block ${i + 1}'s line doesn't ${want ? "open" : "close"} it`);
+    }
+  }
+  // Each box whose excerpt is in a closed block, with the blocks closed, then open: the pop-up, and nothing else.
+  const boxes = await tab.evaluate(`[...document.querySelectorAll(".article-figure--linked a.article-figure__box[href^='#']")]
+    .filter((a) => document.getElementById(decodeURIComponent(a.hash.slice(1)))?.closest("details.article-closed")).map((a) => a.hash)`);
+  const where = (/** @type {string} */ hash) => `document.getElementById(decodeURIComponent(${JSON.stringify(hash)}.slice(1)))`;
+  const box = (/** @type {string} */ hash) => `document.querySelector(${JSON.stringify(`.article-figure--linked a.article-figure__box[href="${hash}"]`)})`;
+  for (const state of [false, true]) {
+    await load(tab, `${origin}/${page}`);
+    await tab.evaluate(`document.querySelectorAll("details.article-closed").forEach((d) => { d.open = ${state}; })`);
+    const blocks = JSON.stringify(await open());
+    for (const hash of boxes) {
+      const said = `/${page}: the box for ${hash}, its closed block ${state ? "open" : "closed"}`;
+      await tab.evaluate(`${box(hash)}.focus()`);
+      await press(tab, "Enter");
+      await sleep(100);
+      const shown = await tab.evaluate(`(() => { const d = document.querySelector("dialog[open]"), t = ${where(hash)}; return Boolean(d && t && d.contains(t) && t.getBoundingClientRect().height > 0); })()`);
+      if (!shown) problems.push(`${said}: Enter doesn't show its excerpt in the pop-up`);
+      if (JSON.stringify(await open()) !== blocks) problems.push(`${said}: the pop-up changes a closed block`);
+      await press(tab, "Escape");
+      await sleep(100);
+      if (JSON.stringify(await open()) !== blocks) problems.push(`${said}: closing the pop-up changes a closed block`);
+      if (await tab.evaluate("location.hash")) problems.push(`${said}: the pop-up changes the page's address`);
+      if (!(await tab.evaluate(`Boolean(${where(hash)}?.closest("details.article-closed")) && !document.querySelector("dialog")`))) problems.push(`${said}: after the pop-up closes, the excerpt isn't back in its closed block`);
+      parts.closedBoxes += state ? 0 : 1;
+    }
+  }
+  // As without JavaScript: the box's link with no script on it (a copy of it), followed as a browser follows a link.
+  for (const hash of boxes) {
+    await load(tab, `${origin}/${page}`);
+    await tab.evaluate(`(() => { const a = ${box(hash)}, plain = a.cloneNode(true); a.replaceWith(plain); plain.focus(); })()`);
+    await press(tab, "Enter");
+    await sleep(200);
+    const seen = await tab.evaluate(`(() => { const t = ${where(hash)}, r = t.getBoundingClientRect(); return { open: t.closest("details.article-closed").open, there: location.hash === ${JSON.stringify(hash)}, view: r.height > 0 && r.top < innerHeight && r.bottom > 0 }; })()`);
+    if (!seen.there || !seen.open || !seen.view) problems.push(`/${page}: without JavaScript, the box for ${hash} doesn't open its closed block and show the excerpt`);
+  }
+  return loaded.length;
+}
+
+/** Where each pair of sections side by side (.article-sections) is drawn: beside each other, or one under the other. */
+const besidePlaces = (tab) =>
+  tab.evaluate(`[...document.querySelectorAll(".article-sections")].map((w) => { const [a, b] = [...w.children].map((s) => s.getBoundingClientRect());
+    return w.children.length !== 2 ? "not two sections" : !a.width || !b.width ? "a section has no box" : Math.abs(a.top - b.top) < 1 && b.left >= a.right ? "beside" : b.top >= a.bottom && Math.abs(a.left - b.left) < 1 ? "under" : "neither"; })`);
+
+/** Two sections side by side, at 1280: beside each other, and each still a region named by its heading. */
+async function checkBeside(tab, page) {
+  await load(tab, `${origin}/${page}`);
+  const places = await besidePlaces(tab);
+  places.forEach((p, i) => p !== "beside" && problems.push(`/${page}: pair ${i + 1} of sections isn't side by side at 1280 (${p})`));
+  const { result } = await tab.send("Accessibility.getFullAXTree");
+  const regions = new Set(result.nodes.filter((n) => !n.ignored && n.role?.value === "region").map((n) => n.name?.value));
+  const headings = await tab.evaluate(`[...document.querySelectorAll(".article-sections > .article-section > h2")].map((h) => h.textContent)`);
+  for (const h of headings) if (!regions.has(h)) problems.push(`/${page}: the section "${h}", side by side with another, isn't a region to a screen reader`);
+  return places.length;
+}
+
 /**
  * A framed story that changes mode in place (FRAME_THEME_JS's inPlace, which marks its frame with the selector that says
  * the story is drawn): once it is drawn, each button of the color switch changes the story's mode, and the story is the
@@ -396,7 +472,7 @@ async function checkScrollFrames(tab, page) {
 
 let runs = 0;
 let switches = 0;
-const parts = { contents: 0, linked: 0, boxes: 0, popups: 0, scroll: 0, frames: 0, inPlace: 0 };
+const parts = { contents: 0, linked: 0, boxes: 0, popups: 0, scroll: 0, frames: 0, inPlace: 0, closed: 0, closedBoxes: 0, beside: 0 };
 try {
   const tab = await openTab();
   for (const page of PAGES) {
@@ -432,7 +508,8 @@ try {
         }
         if (!script)
           await tab.evaluate(`document.querySelectorAll("[data-script-added]").forEach((e) => e.remove());
-            document.querySelectorAll("[data-stepping]").forEach((list) => { list.removeAttribute("data-stepping"); [...list.children].forEach((c) => (c.hidden = false)); });`);
+            document.querySelectorAll("[data-stepping]").forEach((list) => { list.removeAttribute("data-stepping"); [...list.children].forEach((c) => (c.hidden = false)); });
+            document.querySelectorAll("details.article-closed").forEach((d) => { d.open = true; });`);
         await tab.evaluate(axeSource);
         const violations = await tab.evaluate(
           `axe.run(document, { iframes: false }).then((r) => r.violations.map((v) => ({ rule: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 3).map((n) => n.target.join(" ")) })))`
@@ -457,6 +534,16 @@ try {
       parts.boxes += await checkLinkedFigures(tab, page);
       parts.linked++;
     }
+    // An article's closed blocks, with the boxes whose excerpt is inside one; and its sections side by side.
+    if (html.includes('class="article-closed"')) {
+      await tab.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+      parts.closed += await checkClosed(tab, page);
+    }
+    const beside = html.includes('class="article-sections"');
+    if (beside) {
+      await tab.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+      parts.beside += await checkBeside(tab, page);
+    }
     // A framed story that changes mode in place (the script's own mark on its frame).
     if (html.includes("frame.dataset.themeInPlace")) {
       await tab.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -467,6 +554,7 @@ try {
     await load(tab, `${origin}/${page}`);
     const widths = await tab.evaluate("({ scroll: document.documentElement.scrollWidth, view: innerWidth })");
     if (widths.scroll > widths.view) problems.push(`/${page}: scrolls sideways at phone width (${widths.scroll}px content in a ${widths.view}px window)`);
+    if (beside) (await besidePlaces(tab)).forEach((p, i) => p !== "under" && problems.push(`/${page}: pair ${i + 1} of sections isn't one under the other at phone width (${p})`));
     // A wide drawing's frame scrolls instead, inside itself.
     if (html.includes("article-figure__frame--scroll")) {
       parts.frames += await checkScrollFrames(tab, page);
@@ -496,9 +584,10 @@ const articleParts = [
   parts.contents ? `the collapsed contents line on ${parts.contents} page(s)` : "",
   parts.linked ? `${parts.boxes} linked box(es) on ${parts.linked} page(s) (${parts.popups} opened its excerpt in the pop-up)` : "",
   parts.scroll ? `${parts.frames} wide drawing frame(s) at phone width on ${parts.scroll} page(s)` : "",
+  parts.closed ? `${parts.closed} closed block(s)${parts.closedBoxes ? ` (${parts.closedBoxes} box(es) open an excerpt inside one)` : ""}` : "",
 ].filter(Boolean);
 console.log(
   `${PAGES.length} pages × ${THEMES.length} color modes (${THEMES.join(", ")}), as loaded and as without JavaScript, and phone width: ${runs} axe runs; ` +
-    `the step-throughs by keyboard; ${articleParts.length ? `by keyboard, ${articleParts.join(", ")}; ` : ""}${parts.inPlace ? `the framed story's mode changed in place on ${parts.inPlace} page(s); ` : ""}the menu on ${menus} pages; ${FAMILY ? `the family strip on ${strips} pages; ` : ""}${SYSTEM_CHOICE ? "" : `the color switch's pressed button in ${switches} runs; `}${links} internal links followed (${stories} of them name a Storybook story or docs page) — ${problems.length} problem(s).${notYet}`
+    `the step-throughs by keyboard; ${articleParts.length ? `by keyboard, ${articleParts.join(", ")}; ` : ""}${parts.beside ? `${parts.beside} pair(s) of sections side by side; ` : ""}${parts.inPlace ? `the framed story's mode changed in place on ${parts.inPlace} page(s); ` : ""}the menu on ${menus} pages; ${FAMILY ? `the family strip on ${strips} pages; ` : ""}${SYSTEM_CHOICE ? "" : `the color switch's pressed button in ${switches} runs; `}${links} internal links followed (${stories} of them name a Storybook story or docs page) — ${problems.length} problem(s).${notYet}`
 );
 process.exit(problems.length ? 1 : 0);

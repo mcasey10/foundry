@@ -3,12 +3,13 @@
 // token reference), so they look and work alike. Styled only with the design system's tokens, in every color mode,
 // and laid out to work from phone width up.
 // What it takes from foundry.config.json: from `site`, the brand (header, footer, og:site_name), the navigation, the
-// color switch's storage key, the collection whose modes the switch offers, and the font files; from `css`, the
-// attribute each mode sets on the page and its value (colorModesOf); from `roles`, the token each part of the page is
-// styled with. The footer's words come from the page list (site.pages: its `footer`), handed over with setFooter by
-// whatever renders pages (site:pages, tokens:site). With `site.family`, a slim strip above the header links the sites
-// of a family; its addresses are constants of the addresses module, handed over with setAddresses the same way. No
-// imports beyond the config and the token helpers, so both the Node scripts and the TypeScript page builder can use it.
+// color switch's storage key, the collection whose modes the switch offers, the font files, and whether text fills its
+// column (fillColumn); from `css`, the attribute each mode sets on the page and its value (colorModesOf); from `roles`,
+// the token each part of the page is styled with. The footer's words come from the page list (site.pages: its `footer`),
+// handed over with setFooter by whatever renders pages (site:pages, tokens:site). With `site.family`, a slim strip above
+// the header links the sites of a family; its addresses are constants of the addresses module, handed over with
+// setAddresses the same way. No imports beyond the config and the token helpers, so both the Node scripts and the
+// TypeScript page builder can use it.
 
 import { DESIGN_SYSTEM, collectionOf, colorModesOf, entries, flattenPrimitives, loadTokens } from "../tokens/load.mjs";
 import { PREFIX, buildTokenCss, cssClass, cssVar } from "../tokens/css.mjs";
@@ -71,6 +72,17 @@ export function roleCss(name) {
 /** Page styles that name roles as role(panel): each becomes the role's CSS (roleCss). */
 export const roleStyles = (css) => css.replace(/role\(([A-Za-z][A-Za-z0-9]*)\)/g, (_, name) => roleCss(name));
 
+/**
+ * Whether text fills its column (site.fillColumn): the lead, paragraphs, lists, notes and captions as wide as the column
+ * they are in, as tables and figures always are. Without it, text stops at 72 characters.
+ */
+export const FILL_COLUMN = SITE.fillColumn === true;
+/**
+ * The limit on a block of text's width, as the end of its CSS rule: none when text fills its column.
+ * @param {boolean} [fillColumn]
+ */
+export const textLimit = (fillColumn = FILL_COLUMN) => (fillColumn ? "" : " max-width: 72ch;");
+
 /** The shell's own styles, in roles. The version appears only in a comment, beside the brand. */
 const shellCss = (version) => roleStyles(`
 *, *::before, *::after { box-sizing: border-box; }
@@ -102,7 +114,7 @@ main { display: block; max-width: 1120px; margin: 0 auto; padding: 24px 16px 32p
 h1 { font-size: 28px; line-height: 36px; margin: 0 0 8px; }
 h2 { font-size: 20px; line-height: 28px; margin: 0 0 8px; }
 h3 { font-size: 16px; line-height: 22px; margin: 16px 0 8px; }
-p { margin: 0 0 16px; max-width: 72ch; }
+p { margin: 0 0 16px;${textLimit()} }
 .lead { font-size: 16px; color: role(textMuted); }
 .muted { color: role(textMuted); }
 /* Code sits on its own fill, so it takes the full text color whatever text it is in (muted text on a fill can fail contrast). */

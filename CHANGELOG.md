@@ -335,6 +335,19 @@ All notable changes to Foundry are recorded here. The format follows
   in it stays. `check:site` works the color switch on such a page and fails if the story is opened again or doesn't show
   the mode. Without the option the script is as before. Tinplate's new Framed story page uses it, with a stand-in for
   the story.
+- `site.fillColumn` (0.1.0-pre.14), opt-in: text fills its column on every page (the lead, paragraphs, lists, notes and
+  captions), as tables and drawings do. Without it, text stops at 72 characters and every page is as before. The author
+  guide says when text should be narrower, and not to cap or center a drawing.
+- Two more opt-in parts of article pages (0.1.0-pre.14), each used only by a page that asks for it:
+  - two sections side by side (`beside` on the second), one under the other in a window narrower than 900px
+    (`STACK_WIDTH`); both stay sections, each a region with its heading's name;
+  - part of a section closed under one line (a `closed` block: text and excerpts), a native `details` that opens and
+    closes on its own. With `ARTICLE_SCRIPT`, a drawing's box opens an excerpt inside it in the pop-up and leaves the block
+    as it was; without JavaScript, the box's link opens the block at the excerpt.
+  `check:site` checks each: the closed block's line by keyboard, every box whose excerpt is inside one, with the block
+  closed, open, and as a plain link; the pairs beside each other at 1280 and under each other at phone width, and their
+  regions. Its accessibility runs as without JavaScript open every closed block. Tinplate sets `fillColumn`, and its
+  Figures page uses both.
 
 ### Changed
 
@@ -544,7 +557,7 @@ All notable changes to Foundry are recorded here. The format follows
   `build-plugin`; `test:site` and `test:release`.
 - Build 1's drawing and its text alternative (0.1.0-pre.14): the line between the two reviews says what is compared ("the
   reviewers compare how they look"); the library command is run in a test copy of the Figma file; the release band says
-  what a person does in Figma and what is made from `main`, in the people's outline; the key says who does each step
+  what a person does in Figma and what is released from `main`, in the people's outline; the key says who does each step
   ("Written, reviewed or released by people", "Run automatically by CI"), with no CI entry without a CI band; and the CI
   band names what CI checks against the specifications, read from the checks the workflow runs (`check:parity`,
   `check:docs`, `check:ai`, `mcp:test`). Tinplate has a CI workflow for its drawing to read.
@@ -553,6 +566,8 @@ All notable changes to Foundry are recorded here. The format follows
   names with the prefix, nothing changes. Tinplate's example has one (0.1.0-pre.14).
 - Tinplate has a replay record (`release.replay`), written from its made-up transcript, so its run covers `demo:extract`
   and `check:demo-session`: both now exit 0 in `run/expected.tsv` (0.1.0-pre.14).
+- The author guide, for 0.1.0-pre.14: `site.fillColumn` and the page widths, two sections side by side, the closed block,
+  and their `check:site` steps.
 
 ### Deprecated
 

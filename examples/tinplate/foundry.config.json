@@ -270,6 +270,7 @@
     ],
     "pages": "content/site/pages.ts",
     "tokenSite": "content/site/tokens.ts",
+    "fillColumn": true,
     "buildDiagrams": {
       "target": "react",
       "ci": ".github/workflows/ci.yml",

@@ -209,6 +209,11 @@ export interface FoundryConfig {
     pages?: Path;
     tokenSite?: Path;
     /**
+     * Opt-in: text fills its column on every page (the lead, paragraphs, lists, notes and captions), as tables and
+     * figures always do. Without it, text stops at 72 characters.
+     */
+    fillColumn?: boolean;
+    /**
      * The Storybook built into the site: the target whose Storybook it is, its folder under `out`, the build's
      * environment. Opt-in, `scan`: check:terms and check:paths read it too (pages, scripts, styles, JSON, source maps).
      */

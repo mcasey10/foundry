@@ -300,6 +300,7 @@
         },
         "pages": { "$ref": "#/$defs/path" },
         "tokenSite": { "$ref": "#/$defs/path" },
+        "fillColumn": { "description": "Opt-in: text fills its column on every page (the lead, paragraphs, lists, notes and captions), as tables and figures always do. Without it, text stops at 72 characters.", "type": "boolean" },
         "storybook": {
           "type": "object",
           "required": ["target", "path"],

@@ -5,12 +5,16 @@
 // the figure classes; the figure's text alternative is given to the drawing (role="img") or the image.
 //
 // A page that uses the opt-in parts (kinds of box, a drawing's linked boxes, a scrolling frame, a pair, the collapsed
-// contents) passes articleCss(page) instead: ARTICLE_CSS and the rules for what the page uses, so a page that uses
-// none gets ARTICLE_CSS as it is. A page whose boxes open excerpts in a pop-up also passes ARTICLE_SCRIPT as its
-// script; without it, each box's link goes to its excerpt below.
+// contents, two sections side by side, a closed block) passes articleCss(page) instead: ARTICLE_CSS and the rules for
+// what the page uses, so a page that uses none gets ARTICLE_CSS as it is. A page whose boxes open excerpts in a pop-up
+// also passes ARTICLE_SCRIPT as its script; without it, each box's link goes to its excerpt below (and the browser opens
+// a closed block to show one inside it).
+//
+// With site.fillColumn, lists, notes and captions fill the column, as the shell's paragraphs do. A drawing always scales
+// to its figure's frame, and its caption is as wide as the figure.
 
-import { esc } from "../shell.mjs";
-import { articleProblems, boxOf, figureId, pageKinds, sectionId, viewBoxOf, type ArticleBlock, type ArticlePage, type ArticleSection, type FigureLink, type PairItem } from "../../format/article";
+import { esc, textLimit } from "../shell.mjs";
+import { STACK_WIDTH, articleProblems, boxOf, figureId, pageKinds, sectionId, viewBoxOf, type ArticleBlock, type ArticlePage, type ArticleSection, type FigureLink, type PairItem } from "../../format/article";
 import { excerpt } from "./excerpt";
 import { kindContrastProblems, kindContrast, siteKinds } from "./kinds";
 import { inlineText, local } from "./text";
@@ -92,6 +96,8 @@ export function articleHtml(page: ArticlePage, options: ArticleOptions = {}): st
         }
         return `<figure class="article-figure"><div class="article-figure__frame">${body}</div><figcaption>${inline(b.caption)}</figcaption></figure>`;
       }
+      case "closed":
+        return `<details class="article-closed"><summary>${esc(b.label)}</summary>${b.blocks.map((inner) => `\n  ${block(inner, section, figure)}`).join("")}\n  </details>`;
       case "pair":
         return `<div class="article-pair">${pairItem(b.items[0], b.items[1])}${pairItem(b.items[1], b.items[0])}</div>`;
     }
@@ -102,28 +108,32 @@ export function articleHtml(page: ArticlePage, options: ArticleOptions = {}): st
     : page.collapseContents
       ? `\n<details class="article-contents article-contents--collapsed"><summary>${esc(page.contents)}</summary><nav aria-label="${esc(page.contents)}">${list}</nav></details>`
       : `\n<nav class="article-contents" aria-label="${esc(page.contents)}">${list}</nav>`;
-  const sections = page.sections.map((s) => {
+  const sections: string[] = [];
+  for (const s of page.sections) {
     const id = sectionId(s);
     let figure = 0;
-    return `<section class="article-section" id="${id}" aria-labelledby="${id}-title">
+    const html = `<section class="article-section" id="${id}" aria-labelledby="${id}-title">
   <h2 id="${id}-title">${esc(s.heading)}</h2>
   ${s.blocks.map((b) => block(b, s, b.kind === "figure" ? ++figure : figure)).join("\n  ")}
 </section>`;
-  });
+    // Side by side with the section before it: both stay sections, in the same order, inside one wrapper.
+    if (s.beside) sections.push(`<div class="article-sections">\n${sections.pop()}\n${html}\n</div>`);
+    else sections.push(html);
+  }
   return `<article class="article">
 <h1>${esc(page.title)}</h1>${page.lead ? `\n<p class="lead">${inline(page.lead)}</p>` : ""}${contents}
 ${sections.join("\n")}
 </article>`;
 }
 
-/** The article's CSS, in roles, with the figure classes a drawing uses (format/article.ts FIGURE_CLASSES). */
-export const ARTICLE_CSS = `
+/** The article's CSS with a limit on its text's width (textLimit), in roles: ARTICLE_CSS is the site's own. */
+export const articleCssWith = (limit: string) => `
 .article-contents ul { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; margin: 16px 0 0; padding: 0; }
 .article-section { margin: 32px 0 0; scroll-margin-top: 16px; }
-.article ul, .article ol { margin: 0 0 16px; padding-left: 24px; max-width: 72ch; }
+.article ul, .article ol { margin: 0 0 16px; padding-left: 24px;${limit} }
 .article li { margin: 0 0 4px; }
 .article-steps > li::marker { font-weight: 600; }
-.article-note { margin: 0 0 16px; padding: 12px 16px; border-left: 3px solid role(accent); background: role(hover); max-width: 72ch; }
+.article-note { margin: 0 0 16px; padding: 12px 16px; border-left: 3px solid role(accent); background: role(hover);${limit} }
 .article-note p { margin: 0; }
 .article ul.article-links { list-style: none; padding-left: 0; }
 .article-links li { margin: 0 0 8px; }
@@ -131,7 +141,7 @@ export const ARTICLE_CSS = `
 .article-figure { margin: 24px 0; }
 .article-figure__frame { padding: 16px; border: 1px solid role(border); border-radius: role(radiusMd); background: role(panel); }
 .article-figure__frame svg, .article-figure__frame img { display: block; width: 100%; height: auto; }
-.article-figure figcaption { margin-top: 8px; font-size: 13px; color: role(textMuted); max-width: 72ch; }
+.article-figure figcaption { margin-top: 8px; font-size: 13px; color: role(textMuted);${limit} }
 /* A drawing's figure classes: the site's colors, in every color mode. */
 .article-figure svg .ink { fill: role(text); }
 .article-figure svg .muted { fill: role(textMuted); }
@@ -141,6 +151,9 @@ export const ARTICLE_CSS = `
 .article-figure svg .line.accent { fill: none; stroke: role(accent); }
 .article-figure svg .accent-subtle { fill: role(accentSubtle); stroke: role(accent); }
 `;
+
+/** The article's CSS, in roles, with the figure classes a drawing uses (format/article.ts FIGURE_CLASSES). */
+export const ARTICLE_CSS = articleCssWith(textLimit());
 
 /** A kind's two classes, in its role's color: an outline (on a panel box, the panel's fill), and a solid mark. */
 export const kindCss = (kind: number) => `.article-figure svg .kind${kind}-outline { fill: none; stroke: role(kind${kind}); }
@@ -190,6 +203,25 @@ export const COLLAPSED_CSS = `.article-contents--collapsed { margin: 16px 0 0; }
 .article-contents--collapsed ul { margin-top: 8px; }
 `;
 
+/**
+ * Two sections side by side in equal columns, one under the other in a window narrower than STACK_WIDTH. The space under a
+ * section's last block is taken out, since a grid keeps it where two sections in a row let it fold into the next one's.
+ */
+export const BESIDE_CSS = `.article-sections { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; align-items: start; margin: 32px 0 0; }
+.article-sections > .article-section { margin: 0; }
+.article-sections > .article-section > :last-child { margin-bottom: 0; }
+@media (max-width: ${STACK_WIDTH - 1}px) {
+  .article-sections { grid-template-columns: minmax(0, 1fr); }
+  .article-sections > .article-section + .article-section { margin-top: 32px; }
+}
+`;
+
+/** A closed block: its line like the collapsed contents', its marker kept, the shell's focus outline. */
+export const CLOSED_CSS = `.article-closed { margin: 0 0 16px; }
+.article-closed > summary { width: fit-content; cursor: pointer; color: role(accent); }
+.article-closed[open] > summary { margin-bottom: 8px; }
+`;
+
 /** ARTICLE_CSS, then the rules for each opt-in part the page uses (and only those). */
 export function articleCss(page: ArticlePage): string {
   const blocks = page.sections.flatMap((s) => s.blocks);
@@ -201,15 +233,18 @@ export function articleCss(page: ArticlePage): string {
     (figures.some((f) => f.minWidth !== undefined) ? SCROLL_CSS : "") +
     (links.length ? LINKED_CSS + links.map(boxHoverCss).join("") : "") +
     (blocks.some((b) => b.kind === "pair") ? PAIR_CSS : "") +
-    (page.contents && page.collapseContents ? COLLAPSED_CSS : "")
+    (page.contents && page.collapseContents ? COLLAPSED_CSS : "") +
+    (page.sections.some((s) => s.beside) ? BESIDE_CSS : "") +
+    (blocks.some((b) => b.kind === "closed") ? CLOSED_CSS : "")
   );
 }
 
 /**
  * For a page whose drawings' boxes open excerpts (renderPage's `script`): a click on a box whose link goes to an
  * excerpt on the page opens that excerpt in a dialog, moved there and put back when it closes; focus goes to the
- * dialog's Close button and back to the box's link; Escape closes it, as does a click outside it. A box that goes to a
- * section or elsewhere is a plain link. What it adds is marked data-script-added.
+ * dialog's Close button and back to the box's link; Escape closes it, as does a click outside it. An excerpt inside a
+ * closed block opens the same way, and the block stays as it was, open or closed. A box that goes to a section or
+ * elsewhere is a plain link. What it adds is marked data-script-added.
  */
 export const ARTICLE_SCRIPT = `
 (() => {

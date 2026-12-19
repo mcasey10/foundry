@@ -259,6 +259,7 @@ family, or `css.fontFallback` without text styles).
 | `nav` | The navigation: groups, each with items (`path` inside the site, or `external` naming an address) |
 | `pages` | Optional: the module that lists your pages (`PageList`). Without it, `site` builds no pages and the token reference takes its footer from its own words ([A token reference without other pages](#a-token-reference-without-other-pages)) |
 | `tokenSite` | The module of the token reference's words (`TokenSiteCopy`); its `lead` is given the site's color modes as a list |
+| `fillColumn` | Optional: with `true`, text fills its column on every page (Widths, in [Article pages](#article-pages)). Without it, text stops at 72 characters |
 | `storybook` | `{ target, path, env?, scan? }`: the target whose Storybook is built into the site, and where. With `scan: true`, `check:terms` and `check:paths` read the built Storybook too ([The checks](#the-checks)) |
 | `buildDiagrams` | Optional: `{ target, kinds, ci? }`, How it's built's two detailed diagrams, drawn from this config ([Build diagrams](#build-diagrams)) |
 | `copy` | Folders copied into the site, `{ from, to }`: Tinplate copies `ai/` and its pictures |
@@ -714,6 +715,7 @@ screen readers hear), and sections, each a heading and its blocks:
 | `note` | A note set apart from the text, with an optional label shown first |
 | `links` | Links, each with an optional line under it |
 | `excerpt` | Text read from a file (`site/excerpts.ts` reads it), captioned with where it comes from; one read from a commit needs `commitUrl`. An optional `id` gives it an anchor, so a drawing's box can open it |
+| `closed` | Any of the blocks above, closed under one line (below) |
 | `figure` | A drawing (`svg`, written inline) or an image file (`image`, its address from the site's root), with a caption and `alt`, the text a screen reader reads instead. A drawing may also take `minWidth` and `links` (below) |
 | `pair` | Two pictures side by side, or a picture and a text, each with its caption (below) |
 
@@ -758,10 +760,19 @@ for the parts that page uses, and only those. Tinplate's Figures page (`figures/
 |---|---|---|
 | Kinds of box | A drawing's `kindN-outline` and `kindN-fill` classes, with `roles.kindN` in the config | A small set of distinct colors for the kinds of box a drawing's key names. `kindN-outline` is an outline in the kind's color (no fill; on a `panel` box, the panel's fill with the kind's edge; with `line`, a line in it), `kindN-fill` a solid mark in it (a key's swatch). The meaning of each kind is the drawing's own, given by its key |
 | Linked boxes and cards | `links` on a figure: `{ box, target, label, heading? }[]`; `id` on an excerpt | Each listed box of the drawing becomes a link laid over it, named by `label` for screen readers (it adds no text on top); the drawing is hidden from screen readers and its `alt` kept as visually hidden text. `box` is the id of a `<rect>` with numbers for `x`, `y`, `width` and `height`, in the drawing's own coordinates (not inside a transform). `target` is `#id` (an excerpt's `id` or a section's anchor on the page), an `https://` address, or a path from the site's root (`tokens/`). While the pointer is over a box it takes the accent color (2px), and its `heading` (the id of a `<text>`) is underlined; Tab shows the shell's focus outline around it |
-| The pop-up | `ARTICLE_SCRIPT` as the page's `script`, with linked boxes | A click on a box whose link goes to an excerpt on the page opens that excerpt in a dialog, moved there and put back when it closes; focus goes to the dialog's Close button and back to the box; Escape or a click outside closes it. Without the script, the link goes to the excerpt below |
+| The pop-up | `ARTICLE_SCRIPT` as the page's `script`, with linked boxes | A click on a box whose link goes to an excerpt on the page opens that excerpt in a dialog, moved there and put back when it closes; focus goes to the dialog's Close button and back to the box; Escape or a click outside closes it. An excerpt inside a closed block opens the same way, and the block stays as it was. Without the script, the link goes to the excerpt below |
 | A wide drawing | `minWidth` on a figure with a drawing: the narrowest it is shown, in CSS pixels | On a narrower screen its frame scrolls sideways instead of shrinking it: the frame becomes a focusable region named by the caption. Use it only for a wide, short drawing, whose words a phone would shrink past reading; a tall drawing is read on a phone by zooming the page, so leave it without `minWidth` |
 | Two pictures side by side | A `pair` block: two items, at least one a picture (`image`, `alt`, `caption`, optional `url`); the other may be text (`text`, optional `caption`), which takes the picture's shape | Two columns of at most 280px, one under the other below 640px |
 | The contents closed under one line | `collapseContents: true`, with `contents` | The list of sections closed under one line, its label, which opens it on a click, Enter or Space (a native `details`, so it works without JavaScript) |
+| Two sections side by side | `beside: true` on the second section | The section sits beside the one before it, in two equal columns 32px apart, and under it in a window narrower than 900px (`STACK_WIDTH`, `format/article.ts`: give a page's own two-column block the same width, so the page changes its layout once). Both stay sections, in the page's order, each a region named by its heading. Pairs only, and neither section holds a figure, which keeps the column's width |
+| Part of a section closed under one line | A `closed` block: `label`, `blocks` | Its blocks closed under its label, which opens and closes them on a click, Enter or Space (a native `details`). It holds paragraphs, lists, steps, notes, links and excerpts: no figure, no pair, no closed block. A box may open an excerpt inside it in the pop-up; without JavaScript the box's link goes to the excerpt, and the browser opens the block to show it |
+
+**Widths.** Text fills its column unless something beside it gives a visible reason to be narrower. With
+`site.fillColumn: true`, the lead, paragraphs, lists, notes and captions are as wide as the column they are in, on every
+page, the token reference too; without it, they stop at 72 characters. Tables, frames and drawings fill the column either
+way. A drawing scales to its figure's frame, and its linked boxes with it, so don't cap or center one in a site's own CSS;
+a caption is as wide as its figure. The column is at most 1,088px wide, where a line of 14px text holds about 160
+characters: put short texts that belong together side by side (`beside`), where a line holds about 75.
 
 **A kind needs 3:1.** Whenever a page draws a kind, the renderer checks every kind the config names, in every color
 mode, against the page's background (`surface`) and the figure's frame (`panel`), and stops the page's build on one
@@ -775,8 +786,12 @@ color is never the only sign.
 line, Enter opens it and Tab then reaches its first link; each linked box's link sits within 1.5px of its box, Tab
 reaches the first, and Enter opens its excerpt in the pop-up (focus on Close, Escape puts the excerpt back and focus
 on the box) or goes to its anchor; at phone width a wide drawing's frame scrolls inside itself, has `tabindex="0"`,
-Tab reaches it, and an arrow key scrolls it. A pair's links are followed with the page's other links. Its summary
-line counts each part it checked.
+Tab reaches it, and an arrow key scrolls it. Tab reaches each closed block's line, and Enter opens and closes it; each box
+whose excerpt is inside one opens it in the pop-up and leaves the block and the page's address as they were, closed or
+open, and, as a plain link, opens the block and shows the excerpt. The accessibility runs as without JavaScript open every
+closed block, so what is inside is checked too. Two sections side by side are beside each other at 1280 and one under
+the other at phone width, and each is a region to a screen reader. A pair's links are followed with the page's other
+links. Its summary line counts each part it checked.
 
 ### Build diagrams
 
@@ -825,9 +840,10 @@ const { buildOne, buildTwo } = buildDiagrams(ctx); // ctx: the page module's Sit
   compares the token CSS or the plugin's bundle with the specifications (the library checks run in Figma). Without
   `ci`, no CI band.
 
-Two things the drawing says are the process this guide describes, not read from the config: a person runs the library
-command in a test copy of the Figma file before the library file ([Releases](#releases)), and a change is merged into
-`main`, which the release is made from.
+Three things the drawing says are the process this guide describes ([Releases](#releases)), not read from the config: a
+person runs the library command in a test copy of the Figma file before the library file; a change is merged into `main`;
+and at release a person runs the plugin again, in the library file itself, and publishes the library, while the others are
+released from what's on `main`. It doesn't say who the library is published to, which each design system decides.
 
 **Where each name comes from.** The design system's name and `designSystem.sampleProduct`; the specifications from
 the target's `definitions` folder, `tokens.file` and the config file; the Figma drawing code's folder from the plugin's

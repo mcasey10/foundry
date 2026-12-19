@@ -301,10 +301,15 @@ const runWords = (f: BuildDiagramFacts) => ({
 });
 
 const RELEASE_NAME = "Merge, then release";
-/** Each sentence a line of its own. "The same way": as in the test copy, by running the library command. */
+/**
+ * What happens to a change once it's reviewed, each part a line of its own. "Again": after the run in the test copy. It
+ * doesn't say who the library is published to (a team, Figma Community), which the config doesn't give; and the others are
+ * released from main, not all built from it: the files for AI tools are committed there.
+ */
 const releaseNote = (f: BuildDiagramFacts) => [
   "The change is merged into main.",
-  `At release, a person updates the library file in Figma the same way and publishes it; the other ${WORDS[f.builds.length - 1]} elements are made from main.`,
+  "At release, a person runs the plugin again, in the Figma library file itself, and publishes the library;",
+  `the other ${WORDS[f.builds.length - 1]} are released from what's on main.`,
 ];
 
 /** What joins the two reviews, in the lines the drawing has room for between two builds' arrows. */

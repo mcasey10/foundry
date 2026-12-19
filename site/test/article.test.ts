@@ -3,10 +3,10 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FIGURE_CLASSES, articleProblems, drawingKinds, drawingProblems, pageKinds, sectionId, type ArticlePage } from "../../format/article";
-import { ARTICLE_CSS, ARTICLE_SCRIPT, articleCss, articleHtml } from "../render/article";
+import { FIGURE_CLASSES, STACK_WIDTH, articleProblems, drawingKinds, drawingProblems, pageKinds, sectionId, type ArticlePage, type ArticleSection, type TextBlock } from "../../format/article";
+import { ARTICLE_CSS, ARTICLE_SCRIPT, articleCss, articleCssWith, articleHtml } from "../render/article";
 import { kindContrast, kindContrastOf, kindContrastProblems, siteKinds } from "../render/kinds";
-import { roleStyles } from "../shell.mjs";
+import { roleStyles, textLimit } from "../shell.mjs";
 
 const DRAWING = `<svg viewBox="0 0 100 40" xmlns="http://www.w3.org/2000/svg"><rect class="panel" x="1" y="1" width="40" height="20"/><text class="ink" x="4" y="14">A</text><path class="line accent" d="M41 10 L60 10"/></svg>`;
 
@@ -296,4 +296,77 @@ test("the contents closed under one line, opened by a click or the keyboard", ()
   assert.match(articleCss(p), /\.article-contents--collapsed summary \{ width: fit-content; cursor: pointer; color: role\(accent\); \}/);
   assert.deepEqual(articleProblems({ ...PLAIN, contents: undefined, collapseContents: true }), [`"Plain": collapseContents needs contents (the line's label)`]);
   assert.equal(articleCss({ ...PLAIN, contents: undefined }), ARTICLE_CSS);
+});
+
+test("text's width: lists, notes and captions stop at 72 characters, or with site.fillColumn fill the column", () => {
+  // Tinplate sets fillColumn. Without it, the three rules are as they were, and nothing else differs.
+  assert.equal(ARTICLE_CSS, articleCssWith(""));
+  assert.doesNotMatch(ARTICLE_CSS, /max-width/);
+  const limited = articleCssWith(textLimit(false));
+  assert.ok(limited.includes("\n.article ul, .article ol { margin: 0 0 16px; padding-left: 24px; max-width: 72ch; }\n"));
+  assert.ok(limited.includes("\n.article-note { margin: 0 0 16px; padding: 12px 16px; border-left: 3px solid role(accent); background: role(hover); max-width: 72ch; }\n"));
+  assert.ok(limited.includes("\n.article-figure figcaption { margin-top: 8px; font-size: 13px; color: role(textMuted); max-width: 72ch; }\n"));
+  assert.equal(limited.replaceAll(" max-width: 72ch;", ""), ARTICLE_CSS);
+  // A drawing scales to its frame either way.
+  assert.ok(ARTICLE_CSS.includes(".article-figure__frame svg, .article-figure__frame img { display: block; width: 100%; height: auto; }"));
+});
+
+const para = (heading: string, more: Partial<ArticleSection> = {}): ArticleSection => ({ heading, blocks: [{ kind: "paragraph", text: "x" }], ...more });
+
+test("two sections side by side: both stay sections in their order, in one wrapper, and stack under STACK_WIDTH", () => {
+  const p: ArticlePage = { title: "T", contents: "On this page", sections: [para("A"), para("B"), para("C", { beside: true }), para("D"), para("E", { beside: true }), para("F")] };
+  assert.deepEqual(articleProblems(p), []);
+  const html = articleHtml(p);
+  const section = (h: string) => `<section class="article-section" id="${h.toLowerCase()}" aria-labelledby="${h.toLowerCase()}-title">\n  <h2 id="${h.toLowerCase()}-title">${h}</h2>\n  <p>x</p>\n</section>`;
+  const two = (a: string, b: string) => `<div class="article-sections">\n${section(a)}\n${section(b)}\n</div>`;
+  assert.ok(html.endsWith(`</nav>\n${[section("A"), two("B", "C"), two("D", "E"), section("F")].join("\n")}\n</article>`));
+  // Without the wrappers, the page is the one with no pairs: every section is still there, in the same order.
+  const plain = articleHtml({ ...p, sections: p.sections.map((s) => ({ ...s, beside: undefined })) });
+  assert.equal(html.replaceAll(`<div class="article-sections">\n`, "").replaceAll("\n</div>", ""), plain);
+  const css = articleCss(p);
+  assert.equal(STACK_WIDTH, 900);
+  assert.match(css, /\.article-sections \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\); column-gap: 32px;/);
+  assert.match(css, /@media \(max-width: 899px\) \{\n  \.article-sections \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  assert.equal(articleCss({ ...p, sections: [para("A")] }), ARTICLE_CSS);
+});
+
+test("side by side: a first section, a third in a row and a figure in either half are refused", () => {
+  assert.deepEqual(articleProblems({ title: "T", sections: [para("A", { beside: true }), para("B")] }), [`"T", section "A": beside needs a section before it`]);
+  assert.deepEqual(articleProblems({ title: "T", sections: [para("A"), para("B", { beside: true }), para("C", { beside: true })] }), [`"T", section "C": beside makes a pair, and "B" is in one already`]);
+  const drawn = { blocks: [{ kind: "figure" as const, svg: DRAWING, caption: "c", alt: "a" }] };
+  const no = (h: string) => `"T", section "${h}": a section side by side with another holds no figure: a figure keeps the column's width`;
+  assert.deepEqual(articleProblems({ title: "T", sections: [para("A", drawn), para("B", { beside: true })] }), [no("A")]);
+  assert.deepEqual(articleProblems({ title: "T", sections: [para("A"), para("B", { beside: true, ...drawn })] }), [no("B")]);
+});
+
+test("a closed block: a native line that opens and closes it, and a box may open an excerpt inside it", () => {
+  const inside: TextBlock[] = [{ kind: "paragraph", text: "The `file`." }, { kind: "excerpt", id: "the-file", source: "a.ts", label: "the constant", text: "const a = 1;" }];
+  const figure = { kind: "figure" as const, svg: MAP, caption: "c", alt: "a", links: [{ box: "box-a", target: "#the-file", label: "A" }] };
+  const p = page([figure, { kind: "closed", label: "Files & more", blocks: inside }]);
+  assert.deepEqual(articleProblems(p), []);
+  const html = articleHtml(p);
+  assert.ok(html.includes(`  <details class="article-closed"><summary>Files &amp; more</summary>
+  <p>The <code>file</code>.</p>
+  <figure class="excerpt" id="the-file"><figcaption><code>a.ts</code>: the constant</figcaption><pre><code>const a = 1;</code></pre></figure>
+  </details>
+</section>`));
+  assert.doesNotMatch(html, /<details[^>]* open/);
+  assert.match(html, /href="#the-file" data-box="box-a"/);
+  assert.match(articleCss(p), /\.article-closed > summary \{ width: fit-content; cursor: pointer; color: role\(accent\); \}/);
+  assert.doesNotMatch(articleCss(page([figure, inside[1]])), /article-closed/);
+});
+
+test("a closed block's label, blocks and ids are checked as a section's are", () => {
+  const at = `"A page", section "One", block 1 (closed)`;
+  assert.deepEqual(articleProblems(page([{ kind: "closed", label: " ", blocks: [] }])), [`${at} has no label`, `${at} has no blocks`]);
+  const wrong = [{ kind: "figure", svg: DRAWING, caption: "c", alt: "a" }, { kind: "closed", label: "L", blocks: [] }, { kind: "list", items: [] }, { kind: "excerpt", id: "1st", source: "a", label: "l", text: "t" }] as unknown as TextBlock[];
+  const only = "a closed block holds paragraph, list, steps, note, links, excerpt blocks only";
+  assert.deepEqual(articleProblems(page([{ kind: "closed", label: "L", blocks: wrong }])), [
+    `${at}, block 1 (figure): ${only}`,
+    `${at}, block 2 (closed): ${only}`,
+    `${at}, block 3 (list) has no items`,
+    `${at}, block 4 (excerpt): its id "1st" must start with a letter, then letters, digits, - or _`,
+  ]);
+  const same = { kind: "excerpt" as const, id: "same", source: "a", label: "l", text: "t" };
+  assert.deepEqual(articleProblems(page([same, { kind: "closed", label: "L", blocks: [same] }])), [`"A page", section "One": the excerpt id "same" is an excerpt's id already`]);
 });

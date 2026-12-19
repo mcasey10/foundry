@@ -1,8 +1,9 @@
 // Tinplate's website: the home page, which shows Tinplate's contract as written in its source; an article page
 // (format/article.ts) on how it's built, with a small drawing in the figure classes and the two detailed build
 // diagrams Foundry draws from Tinplate's config (site/build-diagrams.ts); an article page of figures that uses each
-// of the format's opt-in parts (kinds of box, linked boxes and cards, a wide drawing, pairs, and the collapsed contents
-// line), so Tinplate's checks show each one in Light and Dark; and a framed page whose story changes color mode in place.
+// of the format's opt-in parts (kinds of box, linked boxes and cards, a closed block, two sections side by side, a wide
+// drawing, pairs, and the collapsed contents line), so Tinplate's checks show each one in Light and Dark; and a framed
+// page whose story changes color mode in place. On every page, text fills its column (site.fillColumn).
 
 import { renderFramePage, renderPage, esc } from "../../../../site/shell.mjs";
 import { FRAME_THEME_JS } from "../../../../site/render/frame";
@@ -169,7 +170,7 @@ const figures = (ctx: SiteContext): ArticlePage => ({
     {
       heading: "Boxes that open their files",
       blocks: [
-        { kind: "paragraph", text: "Each box is a link. Button and Badge open their definitions, shown below; Kinds of box goes to that section." },
+        { kind: "paragraph", text: "Each box is a link. Button opens its definition, shown below, and Badge its own, from the closed line under that; Kinds of box goes to that section." },
         {
           kind: "figure",
           svg: FILES,
@@ -182,7 +183,26 @@ const figures = (ctx: SiteContext): ArticlePage => ({
           ],
         },
         { kind: "excerpt", id: "button-definition", source: "definitions/components.ts", label: "Button's definition", text: definition(ctx, "Button") },
-        { kind: "excerpt", id: "badge-definition", source: "definitions/components.ts", label: "Badge's definition", text: definition(ctx, "Badge") },
+        {
+          kind: "closed",
+          label: "Badge's definition",
+          blocks: [
+            { kind: "paragraph", text: "This part stays closed until its line is selected. The Badge box shows the excerpt without opening it." },
+            { kind: "excerpt", id: "badge-definition", source: "definitions/components.ts", label: "Badge's definition", text: definition(ctx, "Badge") },
+          ],
+        },
+      ],
+    },
+    {
+      heading: "When to use Button",
+      blocks: [{ kind: "list", items: ["Someone does something: saves, sends, cancels.", "One primary Button in a row; the others are secondary.", "Its words say what happens when it is pressed."] }],
+    },
+    {
+      heading: "When to use Badge",
+      beside: true,
+      blocks: [
+        { kind: "paragraph", text: "This section and the one before it sit side by side, and one under the other in a narrow window." },
+        { kind: "list", items: ["Something has a state worth a word: new, unsaved.", "Its text says the state, so its color is never the only sign."] },
       ],
     },
     {

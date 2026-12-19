@@ -22,6 +22,16 @@ export declare function roleCss(name: string): string;
 /** Page styles that name roles as role(panel): each becomes the role's CSS (roleCss). */
 export declare const roleStyles: (css: any) => any;
 /**
+ * Whether text fills its column (site.fillColumn): the lead, paragraphs, lists, notes and captions as wide as the column
+ * they are in, as tables and figures always are. Without it, text stops at 72 characters.
+ */
+export declare const FILL_COLUMN: boolean;
+/**
+ * The limit on a block of text's width, as the end of its CSS rule: none when text fills its column.
+ * @param {boolean} [fillColumn]
+ */
+export declare const textLimit: (fillColumn?: boolean) => "" | " max-width: 72ch;";
+/**
  * The site's navigation: two groups, each with its pages in order. `path` is relative to the site root; `external`
  * marks an item that isn't on this website (its address is passed to renderPage). A group's link opens its first page.
  * The header shows both groups, then the pages of the current page's group.

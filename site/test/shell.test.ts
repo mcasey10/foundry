@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { DESIGN_SYSTEM } from "../../tokens/load.mjs";
-import { renderFramePage, renderPage, roleStyles, setAddresses, setFooter } from "../shell.mjs";
+import { FILL_COLUMN, renderFramePage, renderPage, roleStyles, setAddresses, setFooter, textLimit } from "../shell.mjs";
 import { DIAGRAM_CSS, diagramCss } from "../render/diagram";
 
 // Tinplate's addresses module, read through its config at run time (Tinplate isn't in the package, which ships these tests).
@@ -67,6 +67,14 @@ test("code and pre take the full text color on their fill, so code in muted text
   assert.ok(html.includes(`\ncode { font: 13px/18px ${mono}; color: ${text}; background: ${hover}; border-radius: `), "code");
   assert.ok(html.includes(`\npre { margin: 0 0 12px; padding: 12px 16px; color: ${text}; background: ${hover}; border: `), "pre");
   assert.ok(html.includes(`\n.lead { font-size: 16px; color: ${roleStyles("role(textMuted)")}; }`), "the lead stays muted");
+});
+
+test("paragraphs fill the column with site.fillColumn, and stop at 72 characters without it", () => {
+  setAddresses({ ...ADDRESSES });
+  assert.equal(FILL_COLUMN, true, "Tinplate sets it");
+  assert.ok(page("").includes("\np { margin: 0 0 16px; }\n"));
+  assert.equal(textLimit(false), " max-width: 72ch;");
+  assert.equal(textLimit(), "");
 });
 
 // The diagram CSS before pre.12, for light and dark on data-theme with dark also chosen by the system: diagramCss must
