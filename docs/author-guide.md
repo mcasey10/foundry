@@ -844,7 +844,7 @@ const { buildOne, buildTwo } = buildDiagrams(ctx); // ctx: the page module's Sit
 Three things the drawing says are the process this guide describes ([Releases](#releases)), not read from the config: a
 person runs the library command in a test copy of the Figma file before the library file; a change is merged into `main`;
 and at release a person runs the plugin again, in the library file itself, and publishes the library, while the others are
-released from what's on `main`. It doesn't say who the library is published to, which each design system decides.
+released from the tag. It doesn't say who the library is published to, which each design system decides.
 
 **Where each name comes from.** The design system's name and `designSystem.sampleProduct`; the specifications from
 the target's `definitions` folder, `tokens.file` and the config file; the Figma drawing code's folder from the plugin's
