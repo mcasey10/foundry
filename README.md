@@ -63,14 +63,15 @@ with Claude Code, under my direction. You can use it with or without one.
   three settings the story helpers give, and Tinplate has no Angular target, so CI runs the Angular target's synthetic
   tests (`npm run test:angular`, with a stand-in for ng-packagr), not an Angular build. One code target per design
   system: the checks read the first target with a coded table, a `css` section, examples or a Storybook.
-- **Tested on Windows, with Node 20 and Node 24, and on Linux only in CI, with Tinplate.** The
-  [CI workflow](.github/workflows/tinplate.yml) runs Tinplate's `run/runall.sh` on Ubuntu 24.04 on pushes to `main`
-  and `ci`, tags, pull requests and by hand, in place with Node 20.20.2 and again with Node 24.22.2 (and with Foundry
+- **Tested on Windows, with Node 20 and Node 24, and on Linux only in CI, with Tinplate and Foundry's own
+  website.** The [CI workflow](.github/workflows/tinplate.yml) runs Tinplate's `run/runall.sh` on Ubuntu 24.04 on
+  pushes to `main` and `ci`, tags, pull requests and by hand, in place with Node 20.20.2 and again with Node 24.22.2 (and with Foundry
   installed as a package too, with Node 20.20.2, on tags and manual runs). It passes only when every command has the
   exit code `run/expected.tsv` gives it and every tracked Tinplate file regenerates byte for byte. It
   doesn't cover `foundry diagrams` on Linux: Tinplate's diagram font isn't on the runner, so it keeps the committed
   diagrams and runs only `check:diagrams`. It skips `check:terms` and `check:paths`, whose lists never leave the
-  maintainer's computer.
+  maintainer's computer. Another job builds Foundry's own website (`website/`, not in the package) with Node 24.22.2 and
+  runs `check:site` on it; it publishes nothing.
 - **The website takes any design system's look.** The page shell, the page renderers in `site/render/`, article
   pages and the token reference style with the config's `roles` and read the color modes from `css`, including modes
   chosen only by the color switch (no media query). A token reference can stand alone, without other pages or the AI

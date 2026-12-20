@@ -1511,7 +1511,8 @@ the code targets' container conditions and stacked story grid), which need no de
 website's tests (`npm run test:site`: the article format and its renderer, the build diagrams, the page shell,
 `site` without a token reference, `site:serve` and the Storybook scan, against Tinplate's config and made-up design
 systems), and the release tools' tests (`npm run test:release`: `demo:kit`, `demo:extract` and `check:demo-session`, in
-made-up design systems, and the helper that writes and removes those).
+made-up design systems, and the helper that writes and removes those). It also builds Foundry's own website and runs
+`check:site` on it.
 
 **Term and path lists stay outside the repository.** `check:terms` fails if a banned term appears anywhere, or a
 restricted term outside the files allowed to hold it, in every text file and the built site. `check:paths` fails

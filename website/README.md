@@ -23,7 +23,8 @@ node ../bin/foundry.mjs check:site
 
 `site` writes `site/`, which Git ignores. `check:site` needs Chrome, installed in its usual place or named by the
 `CHROME_PATH` environment variable. To look at the built site, run `node ../bin/foundry.mjs site:serve`. The other checks
-that apply: `check:config`, `check:tokens`, `contrast`, `check:urls` and `typecheck`.
+that apply: `check:config`, `check:tokens`, `contrast`, `check:urls` and `typecheck`. CI runs `site` and `check:site` on
+every push to `main` or `ci`, on tags, on pull requests and by hand.
 
 ## What is where
 
