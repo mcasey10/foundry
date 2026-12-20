@@ -1,8 +1,8 @@
 // figma:fingerprint's code (release/figma-fingerprint.js, as the command prints it for Tinplate's pages), run against a
-// stand-in for Figma's plugin API. In the stand-in, as in Figma, an instance's inner layer that is hidden in its main
-// component (and shown in the instance) is there only once something has read the instance's layers: the first read
-// gives one layer, every later read two. The fingerprint must count both, and read a page the same whether or not it
-// was read before.
+// stand-in for Figma's plugin API. In the stand-in, an instance's inner layer that is hidden in its main component (and
+// shown in the instance) is there only once something has read the instance's layers, as has been seen in Figma: the
+// first read gives one layer, every later read two. The fingerprint must count both, and read a page the same whether or
+// not it was read before.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -63,7 +63,7 @@ test("the printed code walks Tinplate's library pages, in the config's order", (
   assert.ok(fingerprintCode().includes('const PAGES = ["Read me", "Foundations", "Actions", "Status", "Test"];'));
 });
 
-test("a layer Figma fills in only once read is counted on a page's first reading: a warm-up walk reads it first", async () => {
+test("a layer that appears only once read is counted on a page's first reading: a warm-up walk reads it first", async () => {
   const cold = figmaWith({ cold: true });
   const read = await fingerprint(cold.figma);
   assert.equal(read.pages.Actions[0], 5, "the frame, the section, the instance, its Icon and its Glyph");

@@ -96,8 +96,9 @@ for (const pageName of PAGES) {
   const page = figma.root.children.find((p) => p.name === pageName);
   if (!page) { out.pages[pageName] = "missing"; continue; }
   await page.loadAsync();
-  // The warm-up: one walk first, its lines thrown away. Figma fills in the inner layers of an instance that are hidden in
-  // its main component only once something has read them, so a first walk can miss layers that a second finds.
+  // The warm-up: one walk first, its lines thrown away. In Figma, the inner layers of an instance that are hidden in its
+  // main component have been seen to appear only once something has read them, so a first walk can miss layers that a
+  // second finds.
   for (const top of page.children) {
     await describe(top, top.name);
     for (const section of "children" in top ? top.children : []) await walk(section, top.name + " / " + section.name, []);
