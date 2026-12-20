@@ -99,8 +99,9 @@ export const homePage: ArticlePage = {
           kind: "paragraph",
           text:
             "The Pool loans screen was built in a demo session. Sterling supplied the components and the guidance; the " +
-            "request, the design and the sample data came from the user; Claude Code did the building. Sterling's " +
-            "website shows the AI's draft as it was delivered, and the screen after review, corrected one change at a time.",
+            "design and the sample data came from the user; Claude Code drafted the request, and the user reviewed it; " +
+            "Claude Code did the building. Sterling's website shows the AI's draft as it was delivered, and the screen " +
+            "after review, corrected one change at a time.",
         },
         { kind: "links", links: [{ label: "Try Pool loans", url: POOL_LOANS_URL, note: "The live example, on Sterling's website. Its loans are fictional." }] },
       ],
