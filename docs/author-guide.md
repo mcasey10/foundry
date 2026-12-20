@@ -256,9 +256,9 @@ family, or `css.fontFallback` without text styles).
 | `themeStorageKey` | Where the page remembers the reader's color mode choice |
 | `colorCollection` | The collection whose modes the color switch offers. Each mode needs an `attribute` in `css.groups`: the switch sets it on the page (Tinplate's `data-mode`), and `check:site` reads it |
 | `fonts` | Optional: `{ from, files, license? }`: web font files (`files` by weight, in the folder `from`) copied into the site, with their license |
-| `nav` | The navigation: groups, each with items (`path` inside the site, or `external` naming an address) |
+| `nav` | The navigation: one group or more, each with items (`path` inside the site, or `external` naming an address). The header shows the groups' names, then the items of the current page's group; with one group, only its items |
 | `pages` | Optional: the module that lists your pages (`PageList`). Without it, `site` builds no pages and the token reference takes its footer from its own words ([A token reference without other pages](#a-token-reference-without-other-pages)) |
-| `tokenSite` | The module of the token reference's words (`TokenSiteCopy`); its `lead` is given the site's color modes as a list |
+| `tokenSite` | Optional: the module of the token reference's words (`TokenSiteCopy`); its `lead` is given the site's color modes as a list. Without it, `site` builds no token reference ([A site without a token reference](#a-site-without-a-token-reference)) |
 | `fillColumn` | Optional: with `true`, text fills its column on every page (Widths, in [Article pages](#article-pages)). Without it, text stops at 72 characters |
 | `storybook` | `{ target, path, env?, scan? }`: the target whose Storybook is built into the site, and where. With `scan: true`, `check:terms` and `check:paths` read the built Storybook too ([The checks](#the-checks)) |
 | `buildDiagrams` | Optional: `{ target, kinds, ci? }`, How it's built's two detailed diagrams, drawn from this config ([Build diagrams](#build-diagrams)) |
@@ -698,9 +698,10 @@ word, so `https://` isn't one, nor is "For example:" at the end of a line. Never
 
 ## The website
 
-`site` builds a design system's website in Foundry's page shell: its pages (`site.pages`), its token reference
-(`site.tokenSite`) and, if it names one, its code target's Storybook. Every page is styled with the config's `roles`,
-so each site looks like its own design system, in each of its color modes; `check:site` checks the result.
+`site` builds a design system's website in Foundry's page shell: its pages (`site.pages`) and its token reference
+(`site.tokenSite`), either of which a site can do without, and, if it names one, its code target's Storybook. Every page
+is styled with the config's `roles`, so each site looks like its own design system, in each of its color modes;
+`check:site` checks the result.
 
 ### Article pages
 
@@ -928,6 +929,14 @@ color modes as a list, whatever they're called (and the first two as `light` and
 ```ts
 lead: ({ modes, version }) => `Version ${version}, in ${modes.join(" and ")}.`,
 ```
+
+### A site without a token reference
+
+A site may leave the token reference out: one that explains something and has no design tokens to show, like Foundry's
+own (`website/` in its repository). Without `site.tokenSite`, `site` writes your pages, the fonts they load
+(`site.fonts`, with their license) and the folders it copies, but no `tokens/` and no `tokens.css`; every page carries
+its token CSS itself. `tokens:site` says there is none to write and exits 1. The site still needs a token file, since the
+pages are styled with the config's `roles`, and `site.pages`.
 
 ### A website for an Angular design system
 
@@ -1500,9 +1509,9 @@ own CI runs Tinplate on Linux with Node 20.20.2 and Node 24.22.2, the Angular ta
 (`foundry test:plugin`: the plugin's page planning, variant grid, annotations, header card and Web code syntax, and
 the code targets' container conditions and stacked story grid), which need no design system and no Figma, the
 website's tests (`npm run test:site`: the article format and its renderer, the build diagrams, the page shell,
-`site:serve` and the Storybook scan, against Tinplate's config and made-up design systems), and the release tools'
-tests (`npm run test:release`: `demo:kit`, `demo:extract` and `check:demo-session`, in made-up design systems, and the
-helper that writes and removes those).
+`site` without a token reference, `site:serve` and the Storybook scan, against Tinplate's config and made-up design
+systems), and the release tools' tests (`npm run test:release`: `demo:kit`, `demo:extract` and `check:demo-session`, in
+made-up design systems, and the helper that writes and removes those).
 
 **Term and path lists stay outside the repository.** `check:terms` fails if a banned term appears anywhere, or a
 restricted term outside the files allowed to hold it, in every text file and the built site. `check:paths` fails

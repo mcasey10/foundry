@@ -28,7 +28,8 @@
 //   • a page's link-preview picture (og:image) on this website isn't in site/ (the website's address comes from the
 //     AI export's index.json: the site's copy of it, the site.copy entry from ai.out, else ai.out itself);
 //   • a page's menu doesn't mark its own group and itself, and only those, or doesn't list its group's pages in
-//     order (site.nav: NAV in shell.mjs). A framed page (/example/) has a slim bar instead of the menu;
+//     order (site.nav: NAV in shell.mjs), or a menu of one group shows the group's name. A framed page (/example/) has
+//     a slim bar instead of the menu;
 //   • the color switch's pressed button (aria-pressed) isn't the mode on screen, in any mode, as loaded: that mode's,
 //     or System's while the reader's system chooses (a site whose modes have no media query has no System button;
 //     its summary counts these checks);
@@ -155,8 +156,8 @@ for (const page of PAGES) {
   }
 }
 
-// The menu: each page marks its own group (aria-current="true") and itself (aria-current="page"), and lists its
-// group's pages in NAV's order.
+// The menu: each page marks its own group (aria-current="true"; a menu of one group doesn't show it) and itself
+// (aria-current="page"), and lists its group's pages in NAV's order.
 let menus = 0;
 const labelsOf = (html, attr) => [...html.matchAll(new RegExp(`<a [^>]*${attr}[^>]*>([^<]*)</a>`, "g"))].map((m) => m[1]);
 for (const group of NAV) {
@@ -171,7 +172,9 @@ for (const group of NAV) {
     }
     menus++;
     const marked = labelsOf(nav, 'aria-current="true"');
-    if (marked.join() !== group.label) problems.push(`/${item.path}: the menu marks the group [${marked.join(", ")}], not "${group.label}"`);
+    if (NAV.length === 1) {
+      if (nav.includes("site-nav__groups")) problems.push(`/${item.path}: the menu shows its one group's name`);
+    } else if (marked.join() !== group.label) problems.push(`/${item.path}: the menu marks the group [${marked.join(", ")}], not "${group.label}"`);
     const here = labelsOf(nav, 'aria-current="page"');
     if (here.join() !== item.label) problems.push(`/${item.path}: the menu marks [${here.join(", ")}], not "${item.label}"`);
     const pages = labelsOf(/<ul class="site-nav__pages"[\s\S]*?<\/ul>/.exec(nav)?.[0] ?? "", "href");

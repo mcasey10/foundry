@@ -4,7 +4,7 @@
  * the default mode, so the switch offers just the modes and starts on the default one (the mode on :root).
  */
 export declare const SYSTEM_CHOICE: boolean;
-/** The font files the site serves, by weight (copied by the token site into site/fonts/); none without site.fonts. */
+/** The font files the site serves, by weight (copied into site/fonts/ by fonts.mjs); none without site.fonts. */
 export declare const FONT_FILES: any;
 export declare const esc: (s: any) => string;
 /** Page styles written with short token names (var(--color-…)); they get the design system's prefix here (tokens.prefix). */
@@ -32,9 +32,10 @@ export declare const FILL_COLUMN: boolean;
  */
 export declare const textLimit: (fillColumn?: boolean) => "" | " max-width: 72ch;";
 /**
- * The site's navigation: two groups, each with its pages in order. `path` is relative to the site root; `external`
+ * The site's navigation: one group or more, each with its pages in order. `path` is relative to the site root; `external`
  * marks an item that isn't on this website (its address is passed to renderPage). A group's link opens its first page.
- * The header shows both groups, then the pages of the current page's group.
+ * The header shows the groups, then the pages of the current page's group. With one group it shows only its pages: the
+ * group's name would stand beside the brand and say nothing (it still names the list for screen readers).
  */
 export declare const NAV: any;
 /** The group a page (a NAV item id) belongs to. */

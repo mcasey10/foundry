@@ -7,9 +7,7 @@
 //                     dimension collections (density) with what each value aliases, type specimens, and every contrast
 //                     pair with its ratio. CSS inlined; nothing is loaded from another site
 //   site/tokens.css   The token CSS from foundry/tokens/css.mjs (the same text `foundry tokens:css` writes)
-//   site/fonts/       The web font files (site.fonts: `files` from the folder `from`), with their license (`license`),
-//                     for every page of the website. Skipped, with a note, when a file isn't there: the pages then
-//                     use the font only if it's installed. Nothing without site.fonts
+//   site/fonts/       The web font files every page of the website loads (site/fonts.mjs)
 // The site's addresses come from the export's index.json (written from the addresses module), or, for a design system
 // without the AI export (no `ai`), the repository's from the addresses module itself (addresses.repository). The
 // footer's words come from the page list (site.pages), or from the token reference's own words (`footer`) when there
@@ -19,24 +17,26 @@
 //
 // Usage: foundry tokens:site   (output in site/, which is gitignored)
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, resolve } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { COLOR, DESIGN_SYSTEM, collectionOf, defaultModeOf, modesOf, loadTokens, entries, flattenPrimitives, aliasOf, evaluateContrast } from "./load.mjs";
 import { cssVar, cssClass, buildTokenCss } from "./css.mjs";
-import { FONT_FILES, esc, renderPage, setAddresses, setFooter } from "../site/shell.mjs";
+import { esc, renderPage, setAddresses, setFooter } from "../site/shell.mjs";
+import { writeFonts } from "../site/fonts.mjs";
 
 // Paths from the design system's root (the folder of foundry.config.json): the site folder, the fonts, the export.
 const { root, config } = DESIGN_SYSTEM;
+if (!config.site.tokenSite) {
+  console.error("foundry.config.json has no site.tokenSite: there is no token reference to write.");
+  process.exit(1);
+}
 const CSS = config.css;
 const outDir = resolve(root, config.site.out);
 const tokens = loadTokens();
 const primitives = flattenPrimitives(tokens);
 const [LIGHT, DARK] = modesOf(tokens, COLOR);
 
-// The fonts (site.fonts), from the package the code target loads (FONT_FILES in site/shell.mjs). Change both together.
-const FONTS = config.site.fonts ? resolve(root, config.site.fonts.from) : null;
-const HAS_FONTS = FONTS !== null && Object.values(FONT_FILES).every((file) => existsSync(resolve(FONTS, file)));
 const importModule = async (path) => await import(pathToFileURL(resolve(root, path)).href);
 const importDefault = async (path) => (await importModule(path)).default;
 /** The addresses module (addresses.module), when the strip or the links need it. */
@@ -308,14 +308,6 @@ const results = evaluateContrast(tokens);
 mkdirSync(resolve(outDir, "tokens"), { recursive: true });
 writeFileSync(resolve(outDir, "tokens.css"), css);
 writeFileSync(resolve(outDir, "tokens/index.html"), buildHtml(results));
-const fontFiles = Object.values(FONT_FILES);
-if (HAS_FONTS && fontFiles.length) {
-  mkdirSync(resolve(outDir, "fonts"), { recursive: true });
-  for (const file of fontFiles) copyFileSync(resolve(FONTS, file), resolve(outDir, "fonts", file));
-  const license = config.site.fonts.license;
-  if (license) copyFileSync(resolve(root, license), resolve(outDir, "fonts", basename(license)));
-} else if (FONTS !== null && fontFiles.length) {
-  console.log(`The font files aren't in ${config.site.fonts.from}, so site/fonts/ was skipped (install them to include them).`);
-}
+writeFonts(root, config, outDir);
 const failures = results.filter((r) => !r.pass).length;
 console.log(`Wrote site/tokens/index.html and site/tokens.css — ${results.length} contrast pairs, ${failures} failure(s).`);

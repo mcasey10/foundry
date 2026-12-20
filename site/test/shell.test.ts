@@ -35,7 +35,15 @@ test("the strip: after the skip link, before the header; the sites in order, thi
   assert.ok(page("").includes(`<a href="./" aria-current="true">Tinplate</a>`), "at the root, this site's link is ./");
   assert.match(html, /\.site-family \{ flex: none; background: var\(--tin-color-page\);/);
   const body = html.slice(html.indexOf("<body"));
-  assert.equal((body.match(/aria-current="true"/g) ?? []).length, 2, "the strip's site and the menu's group");
+  assert.equal((body.match(/aria-current="true"/g) ?? []).length, 1, "the strip's site only: Tinplate's menu has one group");
+});
+
+test("a menu of one group shows its pages and not its name, which still names the list for screen readers", () => {
+  setAddresses({ ...ADDRESSES });
+  const html = page("../", "tokens");
+  assert.ok(!html.includes('<ul class="site-nav__groups">'));
+  assert.ok(html.includes(`<a class="brand" href="../">Tinplate<span>1.0.0</span></a>
+      <ul class="site-nav__pages" aria-label="Tinplate"><li><a href="../">Home</a></li><li><a href="../tokens/" aria-current="page">Tokens</a></li>`));
 });
 
 test("modes with a media query keep the System choice, and the switch starts on it", () => {

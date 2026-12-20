@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Builds the published website into the site folder (foundry.config.json `site.out`): the token reference
-// (`tokens:site`, with the token CSS and fonts every page uses), the MCP server the pages may call (`mcp:build`), the
+// (`tokens:site`, with the token CSS and the fonts every page loads; without `site.tokenSite`, only the fonts:
+// fonts.mjs), the MCP server the pages may call (`mcp:build`), the
 // design system's pages (`site:pages`, from `site.pages`), the code target's Storybook (`site.storybook`: which
 // target, where under the site, with which environment), the folders copied as they are (`site.copy`; Sterling's: the
 // AI export, which `check:ai` keeps in step with the sources), each slide deck's PDF (`site.decks`: <deck>/<deck>.pdf
@@ -15,6 +16,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig } from "../config/load.mjs";
 import { renderLlmsTxt } from "../ai/llms.mjs";
+import { writeFonts } from "./fonts.mjs";
 
 const { root, config } = loadConfig();
 const SITE = config.site;
@@ -40,9 +42,12 @@ function quoted(argument) {
   return `"${argument}"`;
 }
 
-// The token reference (and the token CSS and fonts every page uses). Then the MCP server, which a page may call for
-// a real exchange (only with an `mcp` section), and the design system's pages (only with a page list, site.pages).
-foundryRun("tokens:site");
+// The token reference, with the token CSS and the fonts every page loads; a site without one (no site.tokenSite) still
+// gets the fonts. Then the MCP server, which a page may call for a real exchange (only with an `mcp` section), and the
+// design system's pages (only with a page list, site.pages).
+let fontsOnly = false;
+if (SITE.tokenSite) foundryRun("tokens:site");
+else fontsOnly = writeFonts(root, config, out);
 if (config.mcp) foundryRun("mcp:build");
 if (SITE.pages) foundryRun("site:pages");
 // Storybook, built by the code target's own script. Its links back to the website come from the environment.
@@ -66,7 +71,8 @@ if (SITE.decks) {
 if (SITE.llmsTxt) writeFileSync(resolve(out, SITE.llmsTxt), renderLlmsTxt(JSON.parse(readFileSync(resolve(root, config.ai.out, "index.json"), "utf8"))));
 const wrote = [
   ...(SITE.pages ? ["the pages"] : []),
-  "tokens/",
+  ...(SITE.tokenSite ? ["tokens/"] : []),
+  ...(fontsOnly ? ["fonts/"] : []),
   ...(SITE.storybook ? [SITE.storybook.path] : []),
   ...(SITE.copy ?? []).map((c) => `${c.to}/`),
   ...(SITE.decks ? ["decks/"] : []),

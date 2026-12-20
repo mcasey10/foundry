@@ -348,6 +348,10 @@ All notable changes to Foundry are recorded here. The format follows
   closed, open, and as a plain link; the pairs beside each other at 1280 and under each other at phone width, and their
   regions. Its accessibility runs as without JavaScript open every closed block. Tinplate sets `fillColumn`, and its
   Figures page uses both.
+- A site without a token reference (after 0.1.0-pre.14): without `site.tokenSite`, `site` writes the pages, the fonts they
+  load with their license (`site/fonts.mjs`, which `tokens:site` uses too) and the copied folders, and no token reference;
+  it used to stop. `tokens:site` by itself says in one line that there is none to write. With `site.tokenSite` both are as
+  before. `npm run test:site` tests it in a made-up design system.
 
 ### Changed
 
@@ -568,6 +572,10 @@ All notable changes to Foundry are recorded here. The format follows
   and `check:demo-session`: both now exit 0 in `run/expected.tsv` (0.1.0-pre.14).
 - The author guide, for 0.1.0-pre.14: `site.fillColumn` and the page widths, two sections side by side, the closed block,
   and their `check:site` steps.
+- A navigation of one group no longer shows the group's name in the page header, where it stood beside the brand and read
+  as a second name: only its pages are shown, and the name still names their list for screen readers. `check:site` checks
+  it. A navigation of two groups or more is as before. Tinplate has one group, so its pages show the change (after
+  0.1.0-pre.14).
 
 ### Deprecated
 

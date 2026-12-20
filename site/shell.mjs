@@ -31,7 +31,7 @@ const THEME_ATTRIBUTE = JSON.stringify(COLOR_MODES.attribute);
 export const SYSTEM_CHOICE = COLOR_MODES.modes.some((m) => m.media);
 /** The default mode's attribute value: the mode on :root (css.groups), else the first. */
 const DEFAULT_THEME = (COLOR_MODES.modes.find((m) => config.css.groups[THEME_COLLECTION.group]?.modes?.[m.mode]?.root) ?? COLOR_MODES.modes[0]).value;
-/** The font files the site serves, by weight (copied by the token site into site/fonts/); none without site.fonts. */
+/** The font files the site serves, by weight (copied into site/fonts/ by fonts.mjs); none without site.fonts. */
 export const FONT_FILES = SITE.fonts?.files ?? {};
 
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -169,9 +169,10 @@ const THEME_JS = `
 `;
 
 /**
- * The site's navigation: two groups, each with its pages in order. `path` is relative to the site root; `external`
+ * The site's navigation: one group or more, each with its pages in order. `path` is relative to the site root; `external`
  * marks an item that isn't on this website (its address is passed to renderPage). A group's link opens its first page.
- * The header shows both groups, then the pages of the current page's group.
+ * The header shows the groups, then the pages of the current page's group. With one group it shows only its pages: the
+ * group's name would stand beside the brand and say nothing (it still names the list for screen readers).
  */
 export const NAV = SITE.nav;
 /** The group a page (a NAV item id) belongs to. */
@@ -311,8 +312,8 @@ export function renderPage({ title, description, base, current, main, css = "", 
     return `<li><a href="${href(item)}"${here}>${esc(item.label)}</a></li>`;
   }).join("");
   const nav = `<nav class="site-nav" aria-label="Site">
-      <a class="brand" href="${esc(base) || "./"}">${esc(BRAND)}<span>${esc(version)}</span></a>
-      <ul class="site-nav__groups">${groups}</ul>
+      <a class="brand" href="${esc(base) || "./"}">${esc(BRAND)}<span>${esc(version)}</span></a>${NAV.length > 1 ? `
+      <ul class="site-nav__groups">${groups}</ul>` : ""}
       <ul class="site-nav__pages" aria-label="${esc(group.label)}">${pages}</ul>
     </nav>`;
   return `${head({ title, description, base, css, version, og })}
