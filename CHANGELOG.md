@@ -352,6 +352,8 @@ All notable changes to Foundry are recorded here. The format follows
   load with their license (`site/fonts.mjs`, which `tokens:site` uses too) and the copied folders, and no token reference;
   it used to stop. `tokens:site` by itself says in one line that there is none to write. With `site.tokenSite` both are as
   before. `npm run test:site` tests it in a made-up design system.
+- Foundry's own website (`website/`, after 0.1.0-pre.14): six pages that say what Foundry does and why, built by Foundry's
+  own commands. It isn't in the package. Its typeface, Inter 3.19.3 (`inter-ui`), is a development dependency.
 
 ### Changed
 

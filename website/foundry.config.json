@@ -1,0 +1,82 @@
+{
+  "$schema": "../config/schema.json",
+  "format": 1,
+  "designSystem": { "name": "Foundry", "id": "foundry", "tagline": "The tools that build a design system from its tokens and definitions", "versionFrom": "../package.json" },
+  "tokens": {
+    "file": "tokens.json",
+    "prefix": "fnd",
+    "collections": [
+      { "group": "theme", "name": "Theme", "type": "color", "shape": "flat", "modes": "$modes", "defaultMode": "first", "published": true },
+      { "group": "space", "name": "Space", "type": "dimension", "shape": "flat", "modes": ["Value"], "defaultMode": "Value", "published": true }
+    ],
+    "typography": { "group": "typography" },
+    "contrast": { "group": "contrast", "collection": "theme", "levels": { "body": 4.5, "ui": 3 } }
+  },
+  "css": {
+    "header": "/* The website's colors, written by Foundry from website/tokens.json. Do not edit. */",
+    "rootOrder": ["theme", "space"],
+    "groups": {
+      "theme": {
+        "name": "color/{name}",
+        "comment": "Theme",
+        "modes": {
+          "Light": { "root": true, "attribute": { "name": "data-theme", "value": "light" } },
+          "Dark": { "attribute": { "name": "data-theme", "value": "dark" }, "media": "(prefers-color-scheme: dark)" }
+        }
+      },
+      "space": { "name": "space/{name}", "comment": "Space" }
+    },
+    "fontFamilyVar": "font-family",
+    "fontFallback": "system-ui, sans-serif",
+    "monoFallback": "ui-monospace, Consolas, monospace",
+    "textClass": "text-{name}"
+  },
+  "roles": {
+    "surface": "theme/page", "panel": "theme/panel", "raised": "theme/panel", "hover": "theme/hover",
+    "border": "theme/line", "borderStrong": "theme/line-strong",
+    "text": "theme/ink", "textMuted": "theme/ink-muted",
+    "accent": "theme/ember", "onAccent": "theme/on-ember", "accentSubtle": "theme/ember-tint", "focus": "theme/ember",
+    "radiusXs": "space/xs", "radiusSm": "space/sm", "radiusMd": "space/md",
+    "kind1": "theme/ember", "kind2": "theme/indigo", "kind3": "theme/teal", "kind4": "theme/plum", "kind5": "theme/ink"
+  },
+  "site": {
+    "out": "site",
+    "brand": "Foundry",
+    "themeStorageKey": "foundry-theme",
+    "colorCollection": "theme",
+    "fonts": {
+      "from": "../node_modules/inter-ui/Inter (web)",
+      "files": { "400": "Inter-Regular.woff2", "500": "Inter-Medium.woff2", "600": "Inter-SemiBold.woff2" },
+      "license": "../node_modules/inter-ui/LICENSE.txt"
+    },
+    "nav": [
+      {
+        "id": "foundry",
+        "label": "Foundry",
+        "items": [
+          { "id": "home", "label": "Start here", "path": "" },
+          { "id": "creation", "label": "Creation", "path": "creation/" },
+          { "id": "team", "label": "Team", "path": "team/" },
+          { "id": "examples", "label": "Examples", "path": "examples/" },
+          { "id": "product", "label": "Using", "path": "product/" },
+          { "id": "why", "label": "Why", "path": "why/" },
+          { "id": "github", "label": "GitHub", "external": "repository" }
+        ]
+      }
+    ],
+    "pages": "pages.ts",
+    "fillColumn": true,
+    "copy": [{ "from": "images", "to": "images" }],
+    "check": { "pages": ["", "creation/", "team/", "examples/", "product/", "why/"], "phoneWidth": 375 },
+    "family": {
+      "label": "Foundry and the design systems built with it",
+      "sites": [
+        { "label": "Foundry", "address": "FOUNDRY_SITE_URL" },
+        { "label": "Sterling", "address": "STERLING_SITE_URL" },
+        { "label": "Copper", "address": "COPPER_SITE_URL" }
+      ],
+      "current": "Foundry"
+    }
+  },
+  "addresses": { "module": "addresses.ts", "website": "FOUNDRY_SITE_URL", "repository": "REPOSITORY_URL" }
+}
