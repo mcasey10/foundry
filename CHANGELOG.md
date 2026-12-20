@@ -355,6 +355,9 @@ All notable changes to Foundry are recorded here. The format follows
 - Foundry's own website (`website/`, after 0.1.0-pre.14): six pages that say what Foundry does and why, built by Foundry's
   own commands. It isn't in the package. Its typeface, Inter 3.19.3 (`inter-ui`), is a development dependency. A CI job
   builds it and runs `check:site` on it; nothing publishes it yet.
+- A link-preview picture for the website's home page (`website/images/preview.png`, 1200 × 630): Foundry's name and
+  tagline beside the family drawing. The tagline is now "Design systems from one set of definitions", and the
+  package's description says the same (after 0.1.0-pre.14).
 
 ### Changed
 

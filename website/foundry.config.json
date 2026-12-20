@@ -1,7 +1,7 @@
 {
   "$schema": "../config/schema.json",
   "format": 1,
-  "designSystem": { "name": "Foundry", "id": "foundry", "tagline": "The tools that build a design system from its tokens and definitions", "versionFrom": "../package.json" },
+  "designSystem": { "name": "Foundry", "id": "foundry", "tagline": "Design systems from one set of definitions", "versionFrom": "../package.json" },
   "tokens": {
     "file": "tokens.json",
     "prefix": "fnd",
