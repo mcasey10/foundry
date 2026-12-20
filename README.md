@@ -3,18 +3,18 @@
 Foundry is a set of command-line tools for keeping a design system's Figma library and its coded components in
 step. A design system keeps one set of definitions: its tokens, a table of its components' variants and
 properties, its documentation and guidance. A Figma plugin built on Foundry's machinery builds the Figma library
-from them, the React components (which you write) follow the same definitions, and Foundry's checks fail if the
-two drift.
+from them, the React or Angular components (which you write) follow the same definitions, and Foundry's checks fail if
+the two drift.
 
 A design system describes itself in one file, `foundry.config.json`, at its root. Foundry's commands read it and
-assume no name, prefix, token collection or path of their own.
+assume no name, prefix or token collection of their own.
 
 ## What Foundry is, and what it isn't
 
 Foundry is:
 
 - the commands that write the token CSS, the files and MCP server for AI tools, the website and the code
-  package, and the checks that hold all of it to the definitions;
+  package, and the checks that hold the Figma library, the code and the files for AI tools to the definitions;
 - the machinery a design system's own Figma plugin runs on: variables, text styles, building components in
   place by name, the run report and the library checks;
 - a config format and a set of content formats (plain TypeScript types) for the words a design system writes.
@@ -22,16 +22,16 @@ Foundry is:
 Foundry isn't:
 
 - a component library. It has no components, styles or visual design of its own, and it doesn't draw your
-  components: your plugin code draws each one in Figma, and you write each one in React;
-- a code generator for components. `check:parity` compares your React components with the definitions; it
-  doesn't write them;
+  components: your plugin code draws each one in Figma, and you write each one in React or Angular;
+- a code generator for components. `check:parity` compares your React or Angular components with the definitions; it
+  doesn't write them. For a new Angular component, `angular:stub` writes only the starting files;
 - a hosted service or an npm package. You install it from its Git repository, and it runs on your machine and in
   your CI.
 
 ## Who it's for
 
-Someone making or maintaining a design system that has a Figma library and React components, and who wants
-both to follow one set of definitions, with checks that say when they don't. You'll need to be comfortable with
+Someone making or maintaining a design system that has a Figma library and React or Angular components, and who
+wants both to follow one set of definitions, with checks that say when they don't. You'll need to be comfortable with
 Node, TypeScript, Git and a terminal, or to work with an AI coding tool that is. Foundry was designed and built
 with Claude Code, under my direction. You can use it with or without one.
 
@@ -39,11 +39,11 @@ with Claude Code, under my direction. You can use it with or without one.
 
 | From | Foundry builds or checks |
 |---|---|
-| The token file | The token CSS (custom properties, one selector per mode, text style classes); WCAG contrast of every listed pair in every mode; a description for every published token; versions that agree; diagrams in the token colors |
-| The component definitions and contract | The Figma variables and the variant and property structure of each component (through your plugin); the parity check of your React or Angular components; the components' entries in the AI export |
+| The token file | The token CSS (custom properties, one selector per mode, text style classes); WCAG contrast of every listed pair in every mode; a description for every published token; versions that agree; diagrams in the token colors; the Figma variables and text styles (through your plugin) |
+| The component definitions and contract | The variant and property structure of each Figma component (through your plugin); the parity check of your React or Angular components; the components' entries in the AI export |
 | The documentation and guidance tables | Figma descriptions and documentation links; the AI export's guidance; the MCP server's answers; the generated parts of your documents |
 | Your words, in content modules | The AI export, llms.txt, the MCP server's descriptions and replies, the website's pages (article pages among them, with drawings in the site's colors) and the token reference |
-| Your config, package.json files and CI workflow | Two diagrams of how the design system is built and used, Build 1 and Build 2 in detail, for a How it's built page; every command, file and package they show is checked when the page builds |
+| Your config, package.json files and CI workflow | Two diagrams of how the design system is built and used, Build 1 and Build 2 in detail, for a How it's built page; every command, folder and file they show is checked when the page builds |
 | Your React target | The package tarball; checks that CSS uses tokens only, that examples use only the public API, that every Storybook story passes axe in every color mode, that play functions pass, and that every component has its Docs page |
 | Your Angular target | A new component's four files, typed from its definition and contract (`angular:stub`); the package tarball, built by your own ng-packagr with the token CSS and fonts added; each component's block in the AI export (selector, inputs, models, outputs, slots); checks that each component declares what its definition and contract give it, that its CSS, inline styles and templates use tokens only, and the same Storybook checks as React's |
 | The repository | Checks that every address is written once, that no banned term or local path is committed, that the release placeholder is gone, and that no slide deck (`.pptx` or PDF) holds a banned term or a local path in its text, speaker notes, comments or metadata, or names an author, editor, company or manager in its metadata |
@@ -52,8 +52,9 @@ with Claude Code, under my direction. You can use it with or without one.
 
 - **Version 0.x.** The config format (format 1) and the content formats can still change between minor
   versions. Pin a tag, and read the changelog before you move to another.
-- **Two users so far.** Sterling, a design system for data-dense applications, and Tinplate, the small made-up
-  design system in this repository's `examples/tinplate/` (not in the package). Nothing else has been built with it.
+- **Three design systems built with it so far, all by one person.** Sterling, a design system for data-dense
+  applications, in React; Copper, a design system for investment account screens, in Angular; and Tinplate, the small
+  made-up design system in this repository's `examples/tinplate/` (not in the package).
 - **Two code targets: React and Angular.** The contract format uses target-neutral names, and each target has its
   mapping (`targets/react/mapping.ts`, `targets/angular/mapping.ts`). Angular is newer: `package` builds its tarball
   with the design system's own ng-packagr (never Foundry's), the AI export and the MCP server describe its components,
@@ -62,14 +63,14 @@ with Claude Code, under my direction. You can use it with or without one.
   three settings the story helpers give, and Tinplate has no Angular target, so CI runs the Angular target's synthetic
   tests (`npm run test:angular`, with a stand-in for ng-packagr), not an Angular build. One code target per design
   system: the checks read the first target with a coded table, a `css` section, examples or a Storybook.
-- **Tested on Windows, with Node 20, and on Linux only in CI, with Tinplate.** The
-  [CI workflow](.github/workflows/tinplate.yml) runs Tinplate's `run/runall.sh` on Ubuntu 24.04 on pushes, tags and
-  pull requests, in place with Node 20.20.2 and again with Node 24.22.2 (and with Foundry installed as a package
-  too, with Node 20.20.2, on tags and manual runs). It passes
-  only when every command has the exit code `run/expected.tsv` gives it and every tracked Tinplate file regenerates
-  byte for byte. It doesn't cover `foundry diagrams` on Linux: Tinplate's diagram font isn't on the runner, so it
-  keeps the committed diagrams and runs only `check:diagrams`. It skips `check:terms` and `check:paths`, whose lists
-  never leave the maintainer's computer.
+- **Tested on Windows, with Node 20 and Node 24, and on Linux only in CI, with Tinplate.** The
+  [CI workflow](.github/workflows/tinplate.yml) runs Tinplate's `run/runall.sh` on Ubuntu 24.04 on pushes to `main`
+  and `ci`, tags, pull requests and by hand, in place with Node 20.20.2 and again with Node 24.22.2 (and with Foundry
+  installed as a package too, with Node 20.20.2, on tags and manual runs). It passes only when every command has the
+  exit code `run/expected.tsv` gives it and every tracked Tinplate file regenerates byte for byte. It
+  doesn't cover `foundry diagrams` on Linux: Tinplate's diagram font isn't on the runner, so it keeps the committed
+  diagrams and runs only `check:diagrams`. It skips `check:terms` and `check:paths`, whose lists never leave the
+  maintainer's computer.
 - **The website takes any design system's look.** The page shell, the page renderers in `site/render/`, article
   pages and the token reference style with the config's `roles` and read the color modes from `css`, including modes
   chosen only by the color switch (no media query). A token reference can stand alone, without other pages or the AI
@@ -81,9 +82,10 @@ with Claude Code, under my direction. You can use it with or without one.
     The helpers a design system's own drawing calls, `color()`, `space()`, `density()` and `size()`, read the
     collections of the token groups `color`, `spacing`, `density` and `size`; the width scale is that size
     collection's `size/N`.
-  - The documentation links expect pages named Guidelines and Patterns (the documentation format's targets), with the
-    frames and layers Foundry's Components, Guidelines and Patterns builders draw for them (`Usage/…` with its
-    `Guidance link`, `Guideline/…`, `Component/…`, `Pattern/…` and `Related/…`).
+  - Documentation links into the Figma file, without `figma.guidance: "sections"`, expect pages named Guidelines and
+    Patterns (the documentation format's targets), with the frames and layers Foundry's Components, Guidelines and
+    Patterns builders draw for them (`Usage/…` with its `Guidance link`, `Guideline/…`, `Component/…`, `Pattern/…`
+    and `Related/…`).
 
 ## Install
 
@@ -119,8 +121,8 @@ dependencies are resolved when you install, and your lockfile records them.
 
 ## Quick start: Tinplate
 
-`examples/tinplate/` is a complete, made-up design system: nine colors in Light and Dark, five sizes, a Button and
-a Badge, in React and as a Figma plugin with one stand-in page. Its addresses are on `example.com`. It reaches
+`examples/tinplate/` is a complete, made-up design system: nine colors in Light and Dark, six sizes, a Button and
+a Badge, in React and as a Figma plugin that builds five library pages. Its addresses are on `example.com`. It reaches
 Foundry by relative paths (`../../bin/foundry.mjs`), so it runs from this repository without an install. It isn't in
 the package (`files` in `package.json` leaves `examples/` out), so read it and run it from a clone of this repository.
 
@@ -192,22 +194,23 @@ behaves the same from any folder of the design system. `foundry --help` lists ev
 | Area | Commands |
 |---|---|
 | Config | `check:config`, `typecheck` |
-| Tokens | `tokens:css`, `contrast`, `contrast:failures`, `check:tokens`, `diagrams`, `check:diagrams` |
+| Tokens | `tokens:css`, `tokens:dtcg`, `contrast`, `contrast:failures`, `check:tokens`, `diagrams`, `check:diagrams` |
 | AI tools | `export:ai`, `check:ai`, `mcp:build`, `mcp:typecheck`, `mcp:test`, `mcp:show` |
 | Website and documents | `tokens:site`, `site:pages`, `site`, `site:serve`, `check:site`, `check:excerpts`, `docs:sync`, `check:docs-sync` |
 | Code targets | `check:parity`, `check:css`, `check:examples`, `check:a11y`, `check:interactions`, `check:docs`, `package`; Angular: `angular:stub` |
 | Figma plugin | `check:plugin`, `figma:fingerprint` |
 | Repository | `check:release-date`, `check:urls`, `check:decks`, `check:terms`, `check:paths` |
 | Demo and replay | `demo:kit`, `demo:extract`, `demo:transcript`, `check:demo-session` |
+| Foundry itself | `test:plugin` |
 
 [The author guide](docs/author-guide.md#commands) says what each command reads and writes, and when to run it.
 
 ## Rules Foundry keeps
 
 - Foundry imports nothing from the design system. It reaches the design system's content only through paths
-  named in `foundry.config.json` or passed on the command line.
-- Every output goes where the design system's config says, resolved from the config's folder, never from
-  Foundry's.
+  named in `foundry.config.json` or passed on the command line, and the Mermaid diagrams in the design system's `docs/`.
+- Every output goes where the design system's config or the command line says, or to a fixed place in the design
+  system (`dist/tokens.css`; a diagram's SVGs, beside its source), never into Foundry's folder.
 - No addresses and no term lists go in the config: addresses stay in the design system's own modules, which the
   config names, and the lists of banned terms, folders and user names come from an argument or an environment
   variable, kept outside the repository.

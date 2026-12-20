@@ -578,6 +578,8 @@ All notable changes to Foundry are recorded here. The format follows
   as a second name: only its pages are shown, and the name still names their list for screen readers. `check:site` checks
   it. A navigation of two groups or more is as before. Tinplate has one group, so its pages show the change (after
   0.1.0-pre.14).
+- README: the three design systems built with Foundry so far, React or Angular throughout, `tokens:dtcg` and `test:plugin`
+  in the commands, and several limits and counts corrected against the code (after 0.1.0-pre.14).
 
 ### Deprecated
 
