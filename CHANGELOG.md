@@ -640,3 +640,7 @@ All notable changes to Foundry are recorded here. The format follows
   constant `addresses.website` names in the addresses module, read through tsx (`site/preview-images.mjs`). Such a
   picture used to fail as one it couldn't check. With the export, the address comes from its index.json, as before
   (after 0.1.0-pre.14).
+- `figma:fingerprint`'s code reads each library page twice and counts only the second reading. In Figma, an instance's
+  inner layers that are hidden in its main component have been seen to appear only once something has read them, so a
+  first reading could miss them and two fingerprints of an unchanged file could differ. A test runs the code against a
+  stand-in for Figma's plugin API (after 0.1.0-pre.14).

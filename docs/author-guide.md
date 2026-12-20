@@ -1252,7 +1252,9 @@ all skip it. A main component's own hidden layers are still there, and a plugin 
 sees every layer. A read that needs the hidden layers inside instances sets `figma.skipInvisibleInstanceChildren =
 false` first: the setting belongs to that call, not to the file, and changes nothing in it. `figma:fingerprint`'s
 code leaves it as the server sets it, so its rows have no hidden layers inside instances; compare fingerprints made
-the same way.
+the same way. Its code also reads each library page twice and counts only the second reading: in Figma, the inner
+layers of an instance that are hidden in its main component have been seen to appear only once something has read
+them, so a first reading can miss layers that a second finds.
 
 ### Opt-in parts of the plugin
 

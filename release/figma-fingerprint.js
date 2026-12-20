@@ -2,7 +2,8 @@
 // position, size, text style, fills, strokes, layout, link, description, component properties, and each
 // instance's main component and properties), every variable (collection, name, type, description, publishing,
 // scopes, value in each mode), and every text style. Each is reduced to a hash, with its count. Node ids are left
-// out: documentation pages are redrawn on every build. Changes nothing in the file.
+// out: documentation pages are redrawn on every build. Each page is walked twice and only the second walk counted (the
+// warm-up, below). Changes nothing in the file.
 //
 // This is Figma Plugin API code: the body of an async function, ending in `return`. Run it through
 // figma-fingerprint.mjs beside it (foundry figma:fingerprint), which names the design system in this header, writes
@@ -95,6 +96,12 @@ for (const pageName of PAGES) {
   const page = figma.root.children.find((p) => p.name === pageName);
   if (!page) { out.pages[pageName] = "missing"; continue; }
   await page.loadAsync();
+  // The warm-up: one walk first, its lines thrown away. Figma fills in the inner layers of an instance that are hidden in
+  // its main component only once something has read them, so a first walk can miss layers that a second finds.
+  for (const top of page.children) {
+    await describe(top, top.name);
+    for (const section of "children" in top ? top.children : []) await walk(section, top.name + " / " + section.name, []);
+  }
   const all = [];
   for (const top of page.children) {
     all.push(await describe(top, top.name));
