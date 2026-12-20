@@ -586,6 +586,9 @@ All notable changes to Foundry are recorded here. The format follows
   in the commands, and several limits and counts corrected against the code (after 0.1.0-pre.14).
 - Build 1's drawing, its text alternative and the author guide say the other builds are released from the tag, not from
   what's on `main` (after 0.1.0-pre.14).
+- README, "Limits today", as the website's Roadmap says: no start command, no plugin build of Foundry's own, the Figma
+  library built by a person, no Figma Code Connect files, nothing that checks a product's own screens, and not built for
+  team workflows yet (after 0.1.0-pre.14).
 - Tinplate's React folder uses Vite 8.4.4: 8.3.4's development server had a published advisory. `npm audit` now finds
   nothing in any of Foundry's three lockfiles (after 0.1.0-pre.14).
 

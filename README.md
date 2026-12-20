@@ -87,6 +87,22 @@ with Claude Code, under my direction. You can use it with or without one.
     Patterns (the documentation format's targets), with the frames and layers Foundry's Components, Guidelines and
     Patterns builders draw for them (`Usage/…` with its `Guidance link`, `Guideline/…`, `Component/…`, `Pattern/…`
     and `Related/…`).
+- **No start command.** A new design system begins as a copy of Tinplate or of an existing design system built with
+  Foundry, with its specifications replaced by its own. Tinplate isn't in the package, so a copy of it starts from
+  this repository.
+- **No plugin build of Foundry's own.** The design system's own build script bundles its Figma plugin, with esbuild,
+  from its plugin code and Foundry's plugin machinery.
+- **The Figma library is built by a person.** Figma plugins don't run in CI, so a person runs the plugin's library
+  command, and nothing records who built which file from which commit.
+- **No Figma Code Connect files.** Foundry doesn't write them, so Figma doesn't show a component's code from the
+  design system's package.
+- **Nothing checks a product's own screens.** `check:examples` checks only the example screens kept in the design
+  system's repository; screens a product team builds in its own application aren't checked by anything in Foundry.
+- **Not built for team workflows yet.** A design system's CI can build its website and Storybook, but Foundry
+  publishes no preview of either for a pull request, so a reviewer builds them on their own computer. Foundry gives no
+  code-owner file, pull request template or contribution guide for a team, and no format for a decision record. No
+  check compares pictures of stories, so a visual change is caught by people looking. Foundry reads no backlog, a
+  product's or the design system's.
 
 ## Install
 
