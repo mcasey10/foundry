@@ -628,3 +628,7 @@ All notable changes to Foundry are recorded here. The format follows
   example:"), for a Windows path: they read the record's text decoded, not its JSON, and a drive is one letter at the
   start of a word. Both use one rule (`release/local-text.ts`), so a record the first writes has nothing local the second
   finds (0.1.0-pre.14).
+- `check:site` checks a link-preview picture (og:image) on a site with no AI export: the site's address comes from the
+  constant `addresses.website` names in the addresses module, read through tsx (`site/preview-images.mjs`). Such a
+  picture used to fail as one it couldn't check. With the export, the address comes from its index.json, as before
+  (after 0.1.0-pre.14).
