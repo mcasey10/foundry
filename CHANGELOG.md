@@ -581,6 +581,8 @@ All notable changes to Foundry are recorded here. The format follows
   0.1.0-pre.14).
 - README: the three design systems built with Foundry so far, React or Angular throughout, `tokens:dtcg` and `test:plugin`
   in the commands, and several limits and counts corrected against the code (after 0.1.0-pre.14).
+- Tinplate's React folder uses Vite 8.4.4: 8.3.4's development server had a published advisory. `npm audit` now finds
+  nothing in any of Foundry's three lockfiles (after 0.1.0-pre.14).
 
 ### Deprecated
 
