@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "description": "Foundry: the tools that build a design system from its tokens and definitions. A design system describes itself in foundry.config.json; Foundry's commands read it.",
+  "description": "Foundry, a design system framework: design systems from one set of definitions.",
   "type": "module",
   "engines": {
     "node": ">=20.19"

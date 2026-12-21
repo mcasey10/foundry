@@ -3,7 +3,7 @@
 All notable changes to Foundry are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] - Unreleased
+## [0.1.0] - RELEASE-DATE
 
 ### Added
 
@@ -355,6 +355,9 @@ All notable changes to Foundry are recorded here. The format follows
 - Foundry's own website (`website/`, after 0.1.0-pre.14): six pages that say what Foundry does and why, built by Foundry's
   own commands. It isn't in the package. Its typeface, Inter 3.19.3 (`inter-ui`), is a development dependency. A CI job
   builds it and runs `check:site` on it; nothing publishes it yet.
+- A link-preview picture for the website's home page (`website/images/preview.png`, 1200 × 630): Foundry's name and
+  tagline beside the family drawing. The tagline is now "Design systems from one set of definitions", and the
+  package's description says the same (after 0.1.0-pre.14).
 
 ### Changed
 
@@ -581,6 +584,13 @@ All notable changes to Foundry are recorded here. The format follows
   0.1.0-pre.14).
 - README: the three design systems built with Foundry so far, React or Angular throughout, `tokens:dtcg` and `test:plugin`
   in the commands, and several limits and counts corrected against the code (after 0.1.0-pre.14).
+- Build 1's drawing, its text alternative and the author guide say the other builds are released from the tag, not from
+  what's on `main` (after 0.1.0-pre.14).
+- README, "Limits today", as the website's Roadmap says: no start command, no plugin build of Foundry's own, the Figma
+  library built by a person, no Figma Code Connect files, nothing that checks a product's own screens, and not built for
+  team workflows yet (after 0.1.0-pre.14).
+- Tinplate's React folder uses Vite 8.4.4: 8.3.4's development server had a published advisory. `npm audit` now finds
+  nothing in any of Foundry's three lockfiles (after 0.1.0-pre.14).
 
 ### Deprecated
 
@@ -626,3 +636,11 @@ All notable changes to Foundry are recorded here. The format follows
   example:"), for a Windows path: they read the record's text decoded, not its JSON, and a drive is one letter at the
   start of a word. Both use one rule (`release/local-text.ts`), so a record the first writes has nothing local the second
   finds (0.1.0-pre.14).
+- `check:site` checks a link-preview picture (og:image) on a site with no AI export: the site's address comes from the
+  constant `addresses.website` names in the addresses module, read through tsx (`site/preview-images.mjs`). Such a
+  picture used to fail as one it couldn't check. With the export, the address comes from its index.json, as before
+  (after 0.1.0-pre.14).
+- `figma:fingerprint`'s code reads each library page twice and counts only the second reading. In Figma, an instance's
+  inner layers that are hidden in its main component have been seen to appear only once something has read them, so a
+  first reading could miss them and two fingerprints of an unchanged file could differ. A test runs the code against a
+  stand-in for Figma's plugin API (after 0.1.0-pre.14).

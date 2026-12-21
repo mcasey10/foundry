@@ -5,7 +5,7 @@ import type { ArticlePage } from "../format/article";
 import { articleCss, articleHtml } from "../site/render/article";
 import { renderPage } from "../site/shell.mjs";
 import type { PageList, PageModule } from "../site/types";
-import { REPOSITORY_URL } from "./addresses";
+import { FOUNDRY_SITE_URL, REPOSITORY_URL } from "./addresses";
 import { creationPage } from "./creation";
 import { examplesPage } from "./examples";
 import { homePage } from "./home";
@@ -14,13 +14,31 @@ import { productPage } from "./product";
 import { teamPage } from "./team";
 import { whyPage } from "./why";
 
-/** A page module: the article's title is the page's; `description` is the line link previews and search results show. */
-const page = (id: PageId, article: ArticlePage, description: string): PageModule => ({
+/**
+ * The home page's link-preview picture, as link previews need it (absolute addresses): images/preview.png, copied into
+ * the site with the other pictures, and what it shows.
+ */
+const HOME_PREVIEW = {
+  url: FOUNDRY_SITE_URL,
+  image: `${FOUNDRY_SITE_URL}images/preview.png`,
+  imageWidth: 1200,
+  imageHeight: 630,
+  imageAlt:
+    "Foundry's name and tagline, Design systems from one set of definitions, beside the family drawing: Foundry, the " +
+    "framework, above Sterling, Copper and Tinplate, the design systems built with it, and Pool loans and Vantage, built " +
+    "with Sterling and Copper.",
+};
+
+/**
+ * A page module: the article's title is the page's; `description` is the line link previews and search results show;
+ * `og`, the link-preview picture, if the page has one.
+ */
+const page = (id: PageId, article: ArticlePage, description: string, og?: typeof HOME_PREVIEW): PageModule => ({
   id,
   out: `${FOLDERS[id]}index.html`,
   build: (ctx) => {
     const base = FOLDERS[id] ? "../" : "";
-    return renderPage({ title: article.title, description, base, current: id, main: articleHtml(article, { base }), css: articleCss(article), version: ctx.version, repositoryUrl: REPOSITORY_URL });
+    return renderPage({ title: article.title, description, base, current: id, main: articleHtml(article, { base }), css: articleCss(article), version: ctx.version, repositoryUrl: REPOSITORY_URL, og });
   },
 });
 
@@ -29,7 +47,8 @@ const list: PageList = {
     page(
       "home",
       homePage,
-      "Foundry builds a design system's Figma library, its documentation and its files for AI tools from one set of specifications, packages the component code written to follow them, and checks that the library, the code and the files for AI tools still follow them."
+      "Foundry builds a design system's Figma library, its documentation and its files for AI tools from one set of specifications, packages the component code written to follow them, and checks that the library, the code and the files for AI tools still follow them.",
+      HOME_PREVIEW
     ),
     page(
       "creation",

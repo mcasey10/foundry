@@ -34,14 +34,14 @@ every push to `main` or `ci`, on tags, on pull requests and by hand.
 | `tokens.json` | The colors, in Light and Dark, with the contrast each pair needs |
 | `addresses.ts` | Every address the site names, written once |
 | `links.ts` | Each page's folder |
-| `pages.ts` | The pages in reading order, each with the line search results show, and the footer |
+| `pages.ts` | The pages in reading order, each with the line link previews and search results show, the home page's link-preview picture, and the footer |
 | `home.ts` | Start here: what Foundry is, the family, from one person to a team, and the design systems built with it |
 | `creation.ts` | Design system creation, ending with the Roadmap: what isn't built yet |
 | `team.ts` | Team workflow: how a team maintains and uses a design system |
 | `examples.ts` | Two changes followed through the team workflow, each traced on its overview |
 | `product.ts` | Using the design system: installing it, and building a product's screens with it |
 | `why.ts` | Why a design system |
-| `images/` | The family drawing's screenshots, from real renders with fictional data: 800 × 500 JPEGs, copied into the site |
+| `images/` | The family drawing's screenshots, from real renders with fictional data: 800 × 500 JPEGs; and the home page's link-preview picture, `preview.png` (1200 × 630): Foundry's name and tagline beside the family drawing, drawn from the built home page. All copied into the site |
 
 The drawings are in `figures/`:
 

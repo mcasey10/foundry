@@ -156,7 +156,7 @@ test("the drawings: article figures in the config's kinds, with the CI band, the
     // The release band, in the people's outline (kind 4 here); the CI band in its own (5), each once with its key entry.
     assert.match(one.svg!, /<rect class="kind4-outline" x="0" y="\d+" width="920" height="88" rx="2" stroke-width="2"\/><text [^>]*>Merge, then release</);
     assert.match(one.svg!, />The change is merged into main\.</);
-    assert.match(one.svg!, />At release, a person runs the plugin again, in the Figma library file itself, and publishes the library;<\/text><text [^>]*>the other six are released from what's on main\.</);
+    assert.match(one.svg!, />At release, a person runs the plugin again, in the Figma library file itself, and publishes the library;<\/text><text [^>]*>the other six are released from the tag\.</);
     assert.equal(one.svg!.split('class="kind5-outline"').length - 1, 2);
     assert.match(one.svg!, />Written, reviewed or released by people</);
     assert.match(one.svg!, />Run automatically by CI</);
@@ -174,7 +174,7 @@ test("the drawings: article figures in the config's kinds, with the CI band, the
       "Then a band across the drawing, outlined as run automatically by CI: Run again in CI on every pull request, every push to main or ci, and on demand; the Angular components, Storybook, the files for AI tools and the MCP server are checked against Pewter's specifications. CI bundles the plugin,",
       "A person runs Build library in a test copy of the Figma file.",
       "joined by a dotted line marked the reviewers compare how they look:",
-      "Then a second band, outlined as done by people: Merge, then release. The change is merged into main. At release, a person runs the plugin again, in the Figma library file itself, and publishes the library; the other six are released from what's on main.",
+      "Then a second band, outlined as done by people: Merge, then release. The change is merged into main. At release, a person runs the plugin again, in the Figma library file itself, and publishes the library; the other six are released from the tag.",
       "Key: Pewter; written, reviewed or released by people; run automatically by CI; a dashed outline,",
     ]) assert.ok(one.alt.includes(words), `the text alternative says "${words}"`);
     assert.match(two.svg!, />Ledger, Pewter's sample product: coming</);
@@ -292,7 +292,7 @@ test("Tinplate's diagrams: six builds (no Storybook, so one review), Foundry's c
   const one = figures.buildOne.kind === "figure" ? figures.buildOne : undefined!;
   assert.match(one.svg!, />the React components, the files for AI tools and the MCP server are checked against Tinplate's specifications\.</);
   assert.doesNotMatch(one.svg!, />the reviewers</);
-  assert.match(one.svg!, />the other five are released from what's on main\.</);
+  assert.match(one.svg!, />the other five are released from the tag\.</);
   assert.match(one.svg!, />Tinplate, released: its six elements</);
   assert.equal(one.caption, "Build 1 in detail: who writes what, the six builds and what runs each one, the review, and the release.");
   const html = articleHtml(page(figures));

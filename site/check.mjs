@@ -26,7 +26,8 @@
 //   • a link or frame into Storybook names a story or docs page that the built Storybook doesn't have
 //     (its index.json, in site.storybook.path): renaming Examples › Pool loans would otherwise leave /example/ blank;
 //   • a page's link-preview picture (og:image) on this website isn't in site/ (the website's address comes from the
-//     AI export's index.json: the site's copy of it, the site.copy entry from ai.out, else ai.out itself);
+//     AI export's index.json: the site's copy of it, the site.copy entry from ai.out, else ai.out itself; with no AI
+//     export, from addresses.website in the addresses module: site/preview-images.mjs);
 //   • a page's menu doesn't mark its own group and itself, and only those, or doesn't list its group's pages in
 //     order (site.nav: NAV in shell.mjs), or a menu of one group shows the group's name. A framed page (/example/) has
 //     a slim bar instead of the menu;
@@ -53,6 +54,7 @@ import WebSocket from "ws";
 import { startChrome } from "../lib/chrome.mjs";
 import { commandLine } from "../config/load.mjs";
 import { NAV, SYSTEM_CHOICE } from "./shell.mjs";
+import { previewImageProblems, websiteAddress } from "./preview-images.mjs";
 import { DESIGN_SYSTEM, collectionOf, colorModesOf, loadTokens } from "../tokens/load.mjs";
 
 const { root, config } = DESIGN_SYSTEM;
@@ -111,13 +113,8 @@ const STORYBOOK = (config.site.storybook?.path ?? "storybook/").replace(/\/?$/, 
 const storybookIndex = join(site, STORYBOOK, "index.json");
 const storyIds = existsSync(storybookIndex) ? new Set(Object.keys(JSON.parse(readFileSync(storybookIndex, "utf8")).entries)) : null;
 if (!storyIds && config.site.storybook) problems.push(`${STORYBOOK}index.json is missing: the links into Storybook can't be checked`);
-/**
- * The address the site is published at, from the AI export's index.json, to find og:image pictures in site/: the
- * site's copy of the export (the site.copy entry from ai.out), else the export itself; none without an export.
- */
-const exportCopy = (config.site.copy ?? []).find((c) => config.ai && c.from.replace(/\/$/, "") === config.ai.out.replace(/\/$/, ""));
-const exportIndex = exportCopy ? join(site, exportCopy.to, "index.json") : config.ai ? resolve(root, config.ai.out, "index.json") : null;
-const websiteUrl = exportIndex && existsSync(exportIndex) ? JSON.parse(readFileSync(exportIndex, "utf8")).links.website : null;
+/** The address the site is published at, to find og:image pictures in site/ (site/preview-images.mjs). */
+const address = await websiteAddress(root, config, site);
 let stories = 0;
 const idsOf = (html) => new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
 let links = 0;
@@ -202,15 +199,7 @@ if (FAMILY) {
   }
 }
 
-for (const page of PAGES) {
-  const html = readFileSync(join(site, page, "index.html"), "utf8");
-  for (const [, image] of html.matchAll(/<meta property="og:image" content="([^"]+)"/g)) {
-    const local = websiteUrl && image.startsWith(websiteUrl) ? image.slice(websiteUrl.length) : null;
-    if (!websiteUrl) problems.push(`/${page}: og:image "${image}" can't be checked: the site's address comes from the AI export's index.json, and there is none`);
-    else if (!local) problems.push(`/${page}: og:image "${image}" isn't on this website`);
-    else if (!existsSync(join(site, local))) problems.push(`/${page}: og:image "${image}" isn't in site/ (${local})`);
-  }
-}
+for (const page of PAGES) problems.push(...previewImageProblems(page, readFileSync(join(site, page, "index.html"), "utf8"), address, site));
 
 // ------------------------------------------------------------ Chrome: axe in every color mode, and phone width
 
