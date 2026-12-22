@@ -98,7 +98,7 @@ with Claude Code, under my direction. You can use it with or without one.
   design system's package.
 - **Nothing checks a product's own screens.** `check:examples` checks only the example screens kept in the design
   system's repository; screens a product team builds in its own application aren't checked by anything in Foundry.
-- **Not built for team workflows yet.** A design system's CI can build its website and Storybook, but Foundry
+- **Features for team use are on the backlog.** A design system's CI can build its website and Storybook, but Foundry
   publishes no preview of either for a pull request, so a reviewer builds them on their own computer. Foundry gives no
   code-owner file, pull request template or contribution guide for a team, and no format for a decision record. No
   check compares pictures of stories, so a visual change is caught by people looking. Foundry reads no backlog, a
