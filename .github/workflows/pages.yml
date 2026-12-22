@@ -1,0 +1,71 @@
+# Foundry's website (website/) on GitHub Pages. On pushes to main and ci, on tags, on pull requests and by hand it is built
+# here, in CI, checked and scanned, and nothing is published. It is published only by a run started by hand on a release
+# tag (v*), from what that tag holds:
+#   gh workflow run pages.yml --ref v0.1.0
+# Pushing a tag never publishes. Nor does a run by hand on a branch, or any run while the repository is private.
+# check:paths reads website/ and the built site: a local path or a home folder in either fails it. check:terms runs on
+# the maintainer's computer only: its lists never leave it.
+# Publishing needs Pages set to build from GitHub Actions, and the github-pages environment to allow tags v*. Nothing
+# here changes a setting.
+# Actions are pinned by full commit SHA: actions/checkout v7.0.1, actions/setup-node v7.1.0,
+# actions/upload-pages-artifact v5.0.1, actions/deploy-pages v5.0.1.
+name: Pages
+on:
+  push:
+    branches: [main, ci]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: Website, built and scanned
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CHROME_PATH: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.2
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Node 24.22.2 and npm 11.19.1
+        run: node --version && npm --version && test "$(node --version)" = v24.22.2 && test "$(npm --version)" = 11.19.1
+      - run: npm ci --no-audit --no-fund
+      - run: node ../bin/foundry.mjs site
+        working-directory: website
+      - run: node ../bin/foundry.mjs check:site
+        working-directory: website
+      - run: node ../bin/foundry.mjs check:paths
+        working-directory: website
+      - name: Release date set (on a release tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: if grep -n '^## .*RELEASE-DATE' CHANGELOG.md; then exit 1; fi
+      - if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/v') && !github.event.repository.private
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: website/site/
+
+  deploy:
+    name: Publish to GitHub Pages
+    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/v') && !github.event.repository.private
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -3,7 +3,7 @@
 All notable changes to Foundry are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] - RELEASE-DATE
+## [0.1.0] - 2026-12-22
 
 ### Added
 
@@ -354,7 +354,8 @@ All notable changes to Foundry are recorded here. The format follows
   before. `npm run test:site` tests it in a made-up design system.
 - Foundry's own website (`website/`, after 0.1.0-pre.14): six pages that say what Foundry does and why, built by Foundry's
   own commands. It isn't in the package. Its typeface, Inter 3.19.3 (`inter-ui`), is a development dependency. A CI job
-  builds it and runs `check:site` on it; nothing publishes it yet.
+  builds it and runs `check:site` on it. A second workflow (`.github/workflows/pages.yml`) builds, checks and scans it too,
+  and publishes it to GitHub Pages only from a run started by hand on a release tag; pushing a tag never publishes it.
 - A link-preview picture for the website's home page (`website/images/preview.png`, 1200 × 630): Foundry's name and
   tagline beside the family drawing. The tagline is now "Design systems from one set of definitions", and the
   package's description says the same (after 0.1.0-pre.14).
@@ -587,8 +588,8 @@ All notable changes to Foundry are recorded here. The format follows
 - Build 1's drawing, its text alternative and the author guide say the other builds are released from the tag, not from
   what's on `main` (after 0.1.0-pre.14).
 - README, "Limits today", as the website's Roadmap says: no start command, no plugin build of Foundry's own, the Figma
-  library built by a person, no Figma Code Connect files, nothing that checks a product's own screens, and not built for
-  team workflows yet (after 0.1.0-pre.14).
+  library built by a person, no Figma Code Connect files, nothing that checks a product's own screens, and features for
+  team use on the backlog (after 0.1.0-pre.14).
 - Tinplate's React folder uses Vite 8.4.4: 8.3.4's development server had a published advisory. `npm audit` now finds
   nothing in any of Foundry's three lockfiles (after 0.1.0-pre.14).
 
