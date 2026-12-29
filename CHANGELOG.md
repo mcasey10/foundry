@@ -3,6 +3,30 @@
 All notable changes to Foundry are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-29
+
+### Added
+
+- A page of its own for every drawing in an article, for phones. In a window under 900px wide or at most 500px high, a
+  link under the drawing, "View full size", opens a page that holds only the drawing, from edge to edge, where the
+  browser's own zoom works on it. Its size comes from the window alone. "Back to" and the article's title, or the
+  browser's Back, returns to the same place, with focus on the link.
+  - **Moving to 0.1.1 adds these pages without opting in**: one file for each drawing (`svg`) in the design system's
+    articles, at `<the article's folder>/<section>-figure-<n>/index.html`; none for an image file. `site:pages` says how
+    many (Tinplate 7, Foundry's own website 11), and stops if one would take another page's address. In a larger window
+    the articles look as they did, except for the line above a wide drawing (below).
+  - An article's drawing has an id now, `<section>-figure-<n>-drawing`, which must be free on the page.
+- A line above a drawing with `minWidth`, "Scroll sideways to see the whole drawing.", shown only while its frame is too
+  narrow for it, in a window of any size.
+- `drawings` in the page list: the design system's own words for the link, that line and the link back, any of them in
+  place of Foundry's.
+- `site.icon`, opt-in: the site's icon on a browser's tab, an SVG file and optionally a PNG of 180 × 180. `site:pages` and
+  `tokens:site` copy it to the site's root, and every page names it. Without it, no page names an icon. Foundry's own
+  website has one now, an anvil.
+- `check:site` opens each drawing's page at phone width and at a phone's held sideways and goes back; it checks the
+  drawing's size, the line above a wide drawing at four widths and the pages' links, and runs axe on them in every color
+  mode.
+
 ## [0.1.0] - 2026-12-22
 
 ### Added

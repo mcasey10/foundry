@@ -1,7 +1,7 @@
 # Foundry's website (website/) on GitHub Pages. On pushes to main and ci, on tags, on pull requests and by hand it is built
 # here, in CI, checked and scanned, and nothing is published. It is published only by a run started by hand on a release
 # tag (v*), from what that tag holds:
-#   gh workflow run pages.yml --ref v0.1.0
+#   gh workflow run pages.yml --ref v0.1.1
 # Pushing a tag never publishes. Nor does a run by hand on a branch, or any run while the repository is private.
 # check:paths reads website/ and the built site: a local path or a home folder in either fails it. check:terms runs on
 # the maintainer's computer only: its lists never leave it.

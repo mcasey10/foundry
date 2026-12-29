@@ -57,7 +57,7 @@ by hand to something the plugin owns is put back on the next build.
 Foundry is installed from its Git repository, at a tag, as a development dependency at the design system's root:
 
 ```bash
-npm install --save-dev git+https://github.com/mcasey10/foundry.git#v0.1.0
+npm install --save-dev git+https://github.com/mcasey10/foundry.git#v0.1.1
 ```
 
 You need Node 20.19 or later and Git. The design system must be a Git working tree (run `git init` if it isn't;
@@ -320,7 +320,7 @@ the first with a `css` section, each by that target's kind; the Storybook checks
 
 | Field | What it says |
 |---|---|
-| `on` | A list of the checks the design system runs. Foundry 0.1.0 doesn't read it |
+| `on` | A list of the checks the design system runs. Foundry 0.1.1 doesn't read it |
 | `terms.banned`, `terms.restricted` | Where each list comes from: an `argument` (`--banned`) and an `environment` variable (`TINPLATE_BANNED_TERMS`); `restricted.allowedIn` names the files a restricted term may appear in |
 | `terms.paths` | `allowedFolders` and `userName`, each from an argument or environment variable; `notChecked`, folders `check:paths` skips. (`paths.allowedIn` is gone since 0.1.0-pre.5: a config that still has it fails `check:config`; remove it) |
 | `plugin.manifest` | The committed plugin manifest `check:plugin` reads |

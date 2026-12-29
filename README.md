@@ -110,7 +110,7 @@ Foundry isn't on a package registry. Add it to the design system's root as a dev
 repository at a tag:
 
 ```bash
-npm install --save-dev git+https://github.com/mcasey10/foundry.git#v0.1.0
+npm install --save-dev git+https://github.com/mcasey10/foundry.git#v0.1.1
 ```
 
 That puts the `foundry` command in `node_modules/.bin/`, so the design system's npm scripts call it by name:
@@ -130,7 +130,7 @@ dependencies are resolved when you install, and your lockfile records them.
 
 **Where the tag is named.** To move to another version, change it in every place:
 
-- your `package.json`: the dependency's `#v0.1.0`;
+- your `package.json`: the dependency's `#v0.1.1`;
 - your `package-lock.json`: the same spec, and the commit the tag points to (`resolved`). Run `npm install`
   after changing `package.json`; don't edit the lockfile by hand;
 - in Foundry's repository, the version in its `package.json`, the heading in `CHANGELOG.md`, the install
