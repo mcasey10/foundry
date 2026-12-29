@@ -272,6 +272,13 @@
             "license": { "$ref": "#/$defs/path" }
           }
         },
+        "icon": {
+          "description": "Opt-in: the site's icon, shown on a browser's tab. svg: an SVG file. png: the icon at 180 × 180 pixels, for a browser that doesn't show an SVG icon and for a phone's home screen; give it a solid background and space around the drawing, since iOS fills transparent areas with black. Copied to the site's root as icon.svg and icon.png. Without it, no page names an icon.",
+          "type": "object",
+          "required": ["svg"],
+          "additionalProperties": false,
+          "properties": { "svg": { "$ref": "#/$defs/path" }, "png": { "$ref": "#/$defs/path" } }
+        },
         "nav": {
           "type": "array",
           "items": {

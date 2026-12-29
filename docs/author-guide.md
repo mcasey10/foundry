@@ -57,7 +57,7 @@ by hand to something the plugin owns is put back on the next build.
 Foundry is installed from its Git repository, at a tag, as a development dependency at the design system's root:
 
 ```bash
-npm install --save-dev git+https://github.com/mcasey10/foundry.git#v0.1.0
+npm install --save-dev git+https://github.com/mcasey10/foundry.git#v0.1.1
 ```
 
 You need Node 20.19 or later and Git. The design system must be a Git working tree (run `git init` if it isn't;
@@ -256,6 +256,7 @@ family, or `css.fontFallback` without text styles).
 | `themeStorageKey` | Where the page remembers the reader's color mode choice |
 | `colorCollection` | The collection whose modes the color switch offers. Each mode needs an `attribute` in `css.groups`: the switch sets it on the page (Tinplate's `data-mode`), and `check:site` reads it |
 | `fonts` | Optional: `{ from, files, license? }`: web font files (`files` by weight, in the folder `from`) copied into the site, with their license |
+| `icon` | Optional: `{ svg, png? }`, the site's icon on a browser's tab. `png` is the icon at 180 × 180, for a browser that doesn't show an SVG icon and for a phone's home screen; give it a solid background and space around the drawing, since iOS fills transparent areas with black. `site:pages` and `tokens:site` copy them to the site's root as `icon.svg` and `icon.png`, and every page names them. Without it, no page names an icon |
 | `nav` | The navigation: one group or more, each with items (`path` inside the site, or `external` naming an address). The header shows the groups' names, then the items of the current page's group; with one group, only its items |
 | `pages` | Optional: the module that lists your pages (`PageList`). Without it, `site` builds no pages and the token reference takes its footer from its own words ([A token reference without other pages](#a-token-reference-without-other-pages)) |
 | `tokenSite` | Optional: the module of the token reference's words (`TokenSiteCopy`); its `lead` is given the site's color modes as a list. Without it, `site` builds no token reference ([A site without a token reference](#a-site-without-a-token-reference)) |
@@ -319,7 +320,7 @@ the first with a `css` section, each by that target's kind; the Storybook checks
 
 | Field | What it says |
 |---|---|
-| `on` | A list of the checks the design system runs. Foundry 0.1.0 doesn't read it |
+| `on` | A list of the checks the design system runs. Foundry 0.1.1 doesn't read it |
 | `terms.banned`, `terms.restricted` | Where each list comes from: an `argument` (`--banned`) and an `environment` variable (`TINPLATE_BANNED_TERMS`); `restricted.allowedIn` names the files a restricted term may appear in |
 | `terms.paths` | `allowedFolders` and `userName`, each from an argument or environment variable; `notChecked`, folders `check:paths` skips. (`paths.allowedIn` is gone since 0.1.0-pre.5: a config that still has it fails `check:config`; remove it) |
 | `plugin.manifest` | The committed plugin manifest `check:plugin` reads |
@@ -545,7 +546,7 @@ format, whether or not the module declares its type.
 | `mcp.profile` | `McpProfile` ([`format/mcp.ts`](../format/mcp.ts)) | The instructions a client gets on connecting, each tool's title, description and argument descriptions, the `--version` label, and reply texts |
 | `tokens.dtcg.content` | `DtcgContent` ([`format/ai.ts`](../format/ai.ts)) | The DTCG token file's words: its description, each group's description and the CSS note (without the module, `tokens:dtcg` takes them from `ai.content`) |
 | `docs.sync` | `DocsFile[]` ([`docs/types.ts`](types.ts)) | For each document, its rules: `block` (replace what's between `<!-- generated: name -->` and `<!-- /generated: name -->`), `every` (replace every match, with a minimum count), `line` (replace the one matching line). Each rule gets the version, the counts and the addresses |
-| `site.pages` | `PageList` ([`site/types.ts`](../site/types.ts)) | Your pages, in order: each with an `id`, an `out` file and a `build(ctx)`, optionally `copies` and `excerpts`; and the `footer` every page shows (the label of the link to the repository, and the lines after it) |
+| `site.pages` | `PageList` ([`site/types.ts`](../site/types.ts)) | Your pages, in order: each with an `id`, an `out` file and a `build(ctx)`, optionally `copies` and `excerpts`; and the `footer` every page shows (the label of the link to the repository, and the lines after it); optionally `drawings`, your own words around drawings ([A drawing's own page](#a-drawings-own-page)) |
 | `site.tokenSite` | `TokenSiteCopy` ([`site/types.ts`](../site/types.ts)) | The token reference's title, lead, type samples, and its sections in order, each with its menu label, heading and paragraph |
 | `release.replay.content` | `ReplayContent` ([`format/replay.ts`](../format/replay.ts)) | The replay record's `about` and the prompt it links |
 
@@ -639,7 +640,7 @@ says what to run names a command as `foundry <command>`, or as [`commands`](#com
 | Command | Reads | Writes | Run it |
 |---|---|---|---|
 | `tokens:site` | The token file, `site.tokenSite`, the fonts, the page list's footer (or the token reference's own), the AI export's addresses (or, without it, the addresses module) | The token reference (`site.out`/`tokens/`), the token CSS beside it, the font files | As part of `site` |
-| `site:pages` | `site.pages` (and, for a page with the build diagrams, the files their names check reads) | Your pages and the files they copy | When working on a page |
+| `site:pages` | `site.pages` (and, for a page with the build diagrams, the files their names check reads) | Your pages, a page for each drawing in an article, and the files they copy | When working on a page |
 | `site` | Everything above, the target's Storybook, `site.copy`, `site.decks` | The whole site in `site.out`, with llms.txt | Before `check:site`, and in the workflow that publishes |
 | `site:serve [port]` | The built site | Nothing; serves it at http://localhost:6008, each file with its type (`.jpg` and `.jpeg` as JPEG pictures) | To look at it |
 | `check:site` (*Chrome*) | The built site, `site.check` | Nothing | After `site` |
@@ -753,7 +754,7 @@ writes a color (`fill`, `stroke`, anything but `none`), has a style or a script,
 or a caption, or with both a drawing and an image; a section without blocks; an anchor used twice. The rest of the
 article uses `text`, `textMuted`, `accent`, `hover`, `border`, `panel` and `radiusMd`.
 
-**The opt-in parts.** Each of these is used only by a page that asks for it; a page that uses none renders as before.
+**The opt-in parts.** Each of these is used only by a page that asks for it; a page that uses none has nothing of them.
 A page that uses any of them passes `articleCss(page)` as its CSS instead of `ARTICLE_CSS`: `ARTICLE_CSS` and the rules
 for the parts that page uses, and only those. Tinplate's Figures page (`figures/`) uses each.
 
@@ -762,7 +763,7 @@ for the parts that page uses, and only those. Tinplate's Figures page (`figures/
 | Kinds of box | A drawing's `kindN-outline` and `kindN-fill` classes, with `roles.kindN` in the config | A small set of distinct colors for the kinds of box a drawing's key names. `kindN-outline` is an outline in the kind's color (no fill; on a `panel` box, the panel's fill with the kind's edge; with `line`, a line in it), `kindN-fill` a solid mark in it (a key's swatch). The meaning of each kind is the drawing's own, given by its key |
 | Linked boxes and cards | `links` on a figure: `{ box, target, label, heading? }[]`; `id` on an excerpt | Each listed box of the drawing becomes a link laid over it, named by `label` for screen readers (it adds no text on top); the drawing is hidden from screen readers and its `alt` kept as visually hidden text. `box` is the id of a `<rect>` with numbers for `x`, `y`, `width` and `height`, in the drawing's own coordinates (not inside a transform). `target` is `#id` (an excerpt's `id` or a section's anchor on the page), an `https://` address, or a path from the site's root (`tokens/`). While the pointer is over a box it takes the accent color (2px), and its `heading` (the id of a `<text>`) is underlined; Tab shows the shell's focus outline around it |
 | The pop-up | `ARTICLE_SCRIPT` as the page's `script`, with linked boxes | A click on a box whose link goes to an excerpt on the page opens that excerpt in a dialog, moved there and put back when it closes; focus goes to the dialog's Close button and back to the box; Escape or a click outside closes it. An excerpt inside a closed block opens the same way, and the block stays as it was. Without the script, the link goes to the excerpt below |
-| A wide drawing | `minWidth` on a figure with a drawing: the narrowest it is shown, in CSS pixels | On a narrower screen its frame scrolls sideways instead of shrinking it: the frame becomes a focusable region named by the caption. Use it only for a wide, short drawing, whose words a phone would shrink past reading; a tall drawing is read on a phone by zooming the page, so leave it without `minWidth` |
+| A wide drawing | `minWidth` on a figure with a drawing: the narrowest it is shown, in CSS pixels | On a narrower screen its frame scrolls sideways instead of shrinking it: the frame becomes a focusable region named by the caption, and a line above it says to scroll sideways, shown only while the frame is too narrow for the drawing. Use it only for a wide, short drawing, whose words a phone would shrink past reading; leave a tall drawing without it: on a phone it's read on [its own page](#a-drawings-own-page) |
 | Two pictures side by side | A `pair` block: two items, at least one a picture (`image`, `alt`, `caption`, optional `url`); the other may be text (`text`, optional `caption`), which takes the picture's shape | Two columns of at most 280px, one under the other below 640px |
 | The contents closed under one line | `collapseContents: true`, with `contents` | The list of sections closed under one line, its label, which opens it on a click, Enter or Space (a native `details`, so it works without JavaScript) |
 | Two sections side by side | `beside: true` on the second section | The section sits beside the one before it, in two equal columns 32px apart, and under it in a window narrower than 900px (`STACK_WIDTH`, `format/article.ts`: give a page's own two-column block the same width, so the page changes its layout once). Both stay sections, in the page's order, each a region named by its heading. Pairs only, and neither section holds a figure, which keeps the column's width |
@@ -793,6 +794,41 @@ open, and, as a plain link, opens the block and shows the excerpt. The accessibi
 closed block, so what is inside is checked too. Two sections side by side are beside each other at 1280 and one under
 the other at phone width, and each is a region to a screen reader. A pair's links are followed with the page's other
 links. Its summary line counts each part it checked.
+
+#### A drawing's own page
+
+A phone shows an article's drawing too small to read, or only part of it. So every drawing also gets a page that holds
+only it, and in a narrow or low window (under 900px wide, or at most 500px high, as a phone held sideways is) a link
+under the drawing opens that page: "View full size". **There is nothing to opt in to:** a design system gets these pages
+when it moves to Foundry 0.1.1. `site:pages` adds one file for each drawing (`svg`) in an article, none for an image
+file, and says how many: Tinplate's site has 7, Foundry's own 11. In a larger window the articles look as they did,
+except that a drawing with `minWidth` has the line above it while its frame scrolls.
+
+- **Where:** in a folder beside the article, named by the drawing's section and its place among the section's figures:
+  the first in the section `path` of `/team/` is at `/team/path-figure-1/`. `site:pages` stops if another page has that
+  address. `articleHtml` hands the pages over, and only `site:pages` writes them, so draw an article once in its page's
+  `build`.
+- **Its size** comes from the window alone, as if nothing else were on the page: the largest of the window's width, the
+  drawing's `minWidth`, and the width at which the drawing is as high as the window (never more than its own size for
+  that). There is no margin, border or frame around it. The browser's own zoom works on it.
+- **The rest of the page:** the section's heading, visually hidden, as the only heading; the link back, a line 44px high
+  that scrolls away with the page; the drawing, with the same text alternative and linked boxes as in the article; and
+  its caption below. It keeps the reader's color mode. It has no header or footer, and asks search engines not to list
+  it. Its CSS is Foundry's: a rule for drawings in a page's own CSS doesn't reach it.
+- **Going back** returns the reader to the same place with focus on "View full size", by the link or by the browser's
+  Back; when the phone was turned in between, that link is in view. When the page was opened directly, the link goes to
+  the drawing's place in the article. Without JavaScript the links work, and the link back always goes to that place.
+- **The words** are in one place, `DRAWING_WORDS` in `site/shell.mjs`. Change any of them in the page list, beside
+  `footer`; `back` comes before the article's title:
+
+```ts
+drawings: { open: "View full size", scroll: "Scroll sideways to see the whole drawing.", back: "Back to" },
+```
+
+`check:site` opens each drawing's page as a reader does, at phone width and at a phone's held sideways, and goes back:
+by the link, by the browser's Back, after the phone is turned, and from the page opened directly. It checks the
+drawing's size and place, that the line above a wide drawing shows exactly while its frame scrolls, and every link, and
+runs axe on the page in every color mode.
 
 ### Build diagrams
 
@@ -869,7 +905,7 @@ package.json has no script "tokens-css"`. `buildDiagrams` also returns every nam
 shows it's there.
 
 The drawings are 920 wide and tall, so leave them without `minWidth`: on a phone they shrink to the column and are
-read by zooming the page.
+read on [their own pages](#a-drawings-own-page).
 
 ### A framed story
 

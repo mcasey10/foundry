@@ -223,7 +223,7 @@ const figures = (ctx: SiteContext): ArticlePage => ({
     {
       heading: "A wide drawing",
       blocks: [
-        { kind: "paragraph", text: "On a phone this drawing keeps its width and its frame scrolls sideways, so its words stay readable." },
+        { kind: "paragraph", text: "On a phone this drawing keeps its width and its frame scrolls sideways, as the line above it says, so its words stay readable. Like every drawing here, it also has a page of its own, which the link under it opens in a narrow or low window." },
         {
           kind: "figure",
           svg: WIDE,

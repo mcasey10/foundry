@@ -4,11 +4,13 @@
 // and laid out to work from phone width up.
 // What it takes from foundry.config.json: from `site`, the brand (header, footer, og:site_name), the navigation, the
 // color switch's storage key, the collection whose modes the switch offers, the font files, and whether text fills its
-// column (fillColumn); from `css`, the attribute each mode sets on the page and its value (colorModesOf); from `roles`,
+// column (fillColumn), and the site's icon (icon); from `css`, the attribute each mode sets on the page and its value (colorModesOf); from `roles`,
 // the token each part of the page is styled with. The footer's words come from the page list (site.pages: its `footer`),
 // handed over with setFooter by whatever renders pages (site:pages, tokens:site). With `site.family`, a slim strip above
 // the header links the sites of a family; its addresses are constants of the addresses module, handed over with
-// setAddresses the same way. No imports beyond the config and the token helpers, so both the Node scripts and the
+// setAddresses the same way. An article's drawings each have a page of their own too (renderDrawingPage): the article
+// renderer hands each over (addDrawingPage), site:pages writes it, and the words around drawings are Foundry's unless the
+// page list gives its own (setDrawingWords). No imports beyond the config and the token helpers, so both the Node scripts and the
 // TypeScript page builder can use it.
 
 import { DESIGN_SYSTEM, collectionOf, colorModesOf, entries, flattenPrimitives, loadTokens } from "../tokens/load.mjs";
@@ -191,6 +193,47 @@ export function setFooter(footer) {
 
 /** The family strip (site.family), or null: the sites in order, which one this is, and the "Built with" link. */
 const FAMILY = SITE.family ?? null;
+/** @typedef {{ open: string, scroll: string, back: string }} DrawingWords */
+/**
+ * A drawing's own page, as the article renderer hands it over: its folder beside the article's file, the id of the
+ * drawing's figure in the article, the page's title and heading, the article's title, its CSS, and its body, given the
+ * way back to the article ("../").
+ * @typedef {{ folder: string, anchor: string, title: string, heading: string, article: string, css: string, main: (article: string) => string }} DrawingPage
+ */
+/**
+ * Foundry's words around an article's drawings: the link to a drawing's own page, the cue above one that scrolls
+ * sideways, and the start of that page's link back, before the article's title.
+ * @type {Readonly<DrawingWords>}
+ */
+export const DRAWING_WORDS = Object.freeze({ open: "View full size", scroll: "Scroll sideways to see the whole drawing.", back: "Back to" });
+/** @type {DrawingWords} */
+let DRAWINGS = DRAWING_WORDS;
+/** @type {DrawingPage[]} */
+let DRAWING_PAGES = [];
+/**
+ * The design system's own words around its drawings (the page list's `drawings`), each in place of Foundry's; without
+ * them, Foundry's. site:pages hands them over first, as it does the footer's.
+ * @param {Partial<DrawingWords>} [words]
+ */
+export function setDrawingWords(words = {}) {
+  DRAWINGS = { ...DRAWING_WORDS, ...words };
+}
+/** The words around drawings, as set. */
+export const drawingWords = () => DRAWINGS;
+/**
+ * A drawing's page to write beside the article being built (articleHtml adds one for each drawing).
+ * @param {DrawingPage} page
+ */
+export function addDrawingPage(page) {
+  DRAWING_PAGES.push(page);
+}
+/** The drawings' pages added since the last call, in order: site:pages takes them after each page it builds. */
+export function takeDrawingPages() {
+  const pages = DRAWING_PAGES;
+  DRAWING_PAGES = [];
+  return pages;
+}
+
 /** @type {Record<string, unknown> | null} */
 let ADDRESSES = null;
 /**
@@ -250,10 +293,27 @@ const familyCss = () =>
 const bodyClass = () => (config.roles?.textBody ? ` class="${roleCss("textBody")}"` : "");
 
 /**
- * The document head: title, description, Open Graph tags when `og` is given ({ url, image, imageWidth, imageHeight,
- * imageAlt }: absolute addresses, as link previews need), the fonts, the token CSS, and the shell's styles.
+ * The site's icon (site.icon), as the head's lines: the PNG first, for a browser that doesn't show an SVG icon and for a
+ * phone's home screen, then the SVG, which the others choose. The files are copied to the site's root (icon.mjs). No
+ * lines without site.icon.
+ * @param {string} base
  */
-function head({ title, description, base, css, version, og = /** @type {any} */ (undefined) }) {
+const iconTags = (base) => {
+  if (!SITE.icon) return "";
+  const png = SITE.icon.png ? `
+<link rel="icon" type="image/png" sizes="180x180" href="${esc(base)}icon.png">
+<link rel="apple-touch-icon" href="${esc(base)}icon.png">` : "";
+  return `${png}
+<link rel="icon" type="image/svg+xml" sizes="any" href="${esc(base)}icon.svg">`;
+};
+
+/**
+ * The document head: title, description, Open Graph tags when `og` is given ({ url, image, imageWidth, imageHeight,
+ * imageAlt }: absolute addresses, as link previews need), the site's icon, the fonts, the token CSS, and the shell's
+ * styles. A drawing's page (`drawing`) uses the whole width of a phone held sideways, has no description, and asks search
+ * engines not to list it: the article is the page to find.
+ */
+function head({ title, description, base, css, version, og = /** @type {any} */ (undefined), drawing = false }) {
   const fontCss = Object.entries(FONT_FILES)
     .map(([weight, file]) => `@font-face { font-family: "${tokens.typography.fontFamily}"; font-style: normal; font-weight: ${weight}; font-display: swap; src: url("${base}fonts/${file}") format("woff2"); }`)
     .join("\n");
@@ -274,9 +334,9 @@ function head({ title, description, base, css, version, og = /** @type {any} */ 
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1${drawing ? ", viewport-fit=cover" : ""}">
 <title>${esc(title)}</title>
-<meta name="description" content="${esc(description)}">${ogTags}
+${drawing ? `<meta name="robots" content="noindex">` : `<meta name="description" content="${esc(description)}">`}${ogTags}${iconTags(base)}
 <script>${THEME_HEAD_JS}</script>
 <style>
 ${fontCss}
@@ -337,6 +397,55 @@ ${main}
   </div>
 </footer>
 <script>${THEME_JS}${script}</script>
+</body>
+</html>
+`;
+}
+
+/**
+ * A drawing's page, in roles: the drawing from edge to edge with nothing beside it, under a link back one slim line high
+ * that scrolls away with the page, and the caption below. Only the words keep clear of a phone's rounded corners and
+ * camera (safe-area-inset); the drawing doesn't give up any width to them.
+ */
+const DRAWING_CSS = `
+.drawing { max-width: none; margin: 0; padding: 0; }
+.drawing h1 { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.drawing__back, .drawing .article-figure figcaption { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+.drawing__back { display: block; width: fit-content; max-width: 100%; height: 44px; line-height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawing__back:focus-visible { outline-offset: -2px; }
+.drawing .article-figure { margin: 0; }
+.drawing .article-figure svg { display: block; width: 100%; height: auto; }
+.drawing .article-figure figcaption { margin: 0; padding-top: 16px; padding-bottom: 32px; }
+`;
+
+// The link back is the browser's Back when the reader came from the article, so they return to the same place at the
+// same zoom; otherwise (the address opened directly, or in a new tab) it goes to the drawing's place in the article.
+const DRAWING_JS = `
+(() => {
+  const back = document.querySelector(".drawing__back");
+  back.addEventListener("click", (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (history.length < 2 || document.referrer.split("#")[0] !== back.href.split("#")[0]) return;
+    event.preventDefault();
+    history.back();
+  });
+})();
+`;
+
+/**
+ * A page that holds only one of an article's drawings, with no header or footer. `drawing` is what articleHtml handed over
+ * (DrawingPage), `base` the way back to the site root from this page, `article` the way back to the article ("../").
+ * @param {{ drawing: DrawingPage, base: string, article: string, version: string }} page
+ */
+export function renderDrawingPage({ drawing, base, article, version }) {
+  return `${head({ title: drawing.title, description: "", base, css: drawing.css + DRAWING_CSS, version, drawing: true })}
+<body${bodyClass()}>
+<main id="main" class="drawing">
+<h1>${esc(drawing.heading)}</h1>
+<a class="drawing__back" href="${esc(article)}#${esc(drawing.anchor)}">${esc(DRAWINGS.back)} ${esc(drawing.article)}</a>
+${drawing.main(article)}
+</main>
+<script>${DRAWING_JS}</script>
 </body>
 </html>
 `;

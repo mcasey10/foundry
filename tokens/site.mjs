@@ -8,6 +8,7 @@
 //                     pair with its ratio. CSS inlined; nothing is loaded from another site
 //   site/tokens.css   The token CSS from foundry/tokens/css.mjs (the same text `foundry tokens:css` writes)
 //   site/fonts/       The web font files every page of the website loads (site/fonts.mjs)
+//   site/icon.svg     The site's icon, and icon.png, with site.icon (site/icon.mjs)
 // The site's addresses come from the export's index.json (written from the addresses module), or, for a design system
 // without the AI export (no `ai`), the repository's from the addresses module itself (addresses.repository). The
 // footer's words come from the page list (site.pages), or from the token reference's own words (`footer`) when there
@@ -24,6 +25,7 @@ import { COLOR, DESIGN_SYSTEM, collectionOf, defaultModeOf, modesOf, loadTokens,
 import { cssVar, cssClass, buildTokenCss } from "./css.mjs";
 import { esc, renderPage, setAddresses, setFooter } from "../site/shell.mjs";
 import { writeFonts } from "../site/fonts.mjs";
+import { writeIcon } from "../site/icon.mjs";
 
 // Paths from the design system's root (the folder of foundry.config.json): the site folder, the fonts, the export.
 const { root, config } = DESIGN_SYSTEM;
@@ -309,5 +311,6 @@ mkdirSync(resolve(outDir, "tokens"), { recursive: true });
 writeFileSync(resolve(outDir, "tokens.css"), css);
 writeFileSync(resolve(outDir, "tokens/index.html"), buildHtml(results));
 writeFonts(root, config, outDir);
+writeIcon(root, config, outDir);
 const failures = results.filter((r) => !r.pass).length;
 console.log(`Wrote site/tokens/index.html and site/tokens.css — ${results.length} contrast pairs, ${failures} failure(s).`);
