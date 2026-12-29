@@ -49,6 +49,48 @@ export declare function setFooter(footer: {
     repository: string;
     notes: string[];
 }): void;
+export type DrawingWords = {
+    open: string;
+    scroll: string;
+    back: string;
+};
+export type DrawingPage = {
+    folder: string;
+    anchor: string;
+    title: string;
+    heading: string;
+    article: string;
+    css: string;
+    main: (article: string) => string;
+};
+/** @typedef {{ open: string, scroll: string, back: string }} DrawingWords */
+/**
+ * A drawing's own page, as the article renderer hands it over: its folder beside the article's file, the id of the
+ * drawing's figure in the article, the page's title and heading, the article's title, its CSS, and its body, given the
+ * way back to the article ("../").
+ * @typedef {{ folder: string, anchor: string, title: string, heading: string, article: string, css: string, main: (article: string) => string }} DrawingPage
+ */
+/**
+ * Foundry's words around an article's drawings: the link to a drawing's own page, the cue above one that scrolls
+ * sideways, and the start of that page's link back, before the article's title.
+ * @type {Readonly<DrawingWords>}
+ */
+export declare const DRAWING_WORDS: Readonly<DrawingWords>;
+/**
+ * The design system's own words around its drawings (the page list's `drawings`), each in place of Foundry's; without
+ * them, Foundry's. site:pages hands them over first, as it does the footer's.
+ * @param {Partial<DrawingWords>} [words]
+ */
+export declare function setDrawingWords(words?: Partial<DrawingWords>): void;
+/** The words around drawings, as set. */
+export declare const drawingWords: () => DrawingWords;
+/**
+ * A drawing's page to write beside the article being built (articleHtml adds one for each drawing).
+ * @param {DrawingPage} page
+ */
+export declare function addDrawingPage(page: DrawingPage): void;
+/** The drawings' pages added since the last call, in order: site:pages takes them after each page it builds. */
+export declare function takeDrawingPages(): DrawingPage[];
 /**
  * The addresses module, as imported: site.family names its constants. Whatever renders pages hands it over first
  * (site:pages, tokens:site), as it does the footer's words.
@@ -73,6 +115,17 @@ export declare function renderPage({ title, description, base, current, main, cs
     script?: string | undefined;
     title: any;
     version: any;
+}): string;
+/**
+ * A page that holds only one of an article's drawings, with no header or footer. `drawing` is what articleHtml handed over
+ * (DrawingPage), `base` the way back to the site root from this page, `article` the way back to the article ("../").
+ * @param {{ drawing: DrawingPage, base: string, article: string, version: string }} page
+ */
+export declare function renderDrawingPage({ drawing, base, article, version }: {
+    drawing: DrawingPage;
+    base: string;
+    article: string;
+    version: string;
 }): string;
 /**
  * A page that is one framed screen: a slim bar (the brand, a line of text, links, and the color-mode switch) above

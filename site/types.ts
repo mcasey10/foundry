@@ -85,6 +85,19 @@ export interface SiteFooter {
   notes: string[];
 }
 
+/**
+ * The words around an article's drawings. Foundry has its own (DRAWING_WORDS in shell.mjs); a page list gives any it
+ * wants to change.
+ */
+export interface DrawingWords {
+  /** The link under a drawing to the page that holds only it: "View full size". */
+  open: string;
+  /** The cue above a drawing while its frame scrolls sideways: "Scroll sideways to see the whole drawing." */
+  scroll: string;
+  /** The start of that page's link back, before the article's title: "Back to". */
+  back: string;
+}
+
 /** What site.pages exports (as its default). */
 export interface PageList {
   /** In build order. */
@@ -93,4 +106,6 @@ export interface PageList {
   done: string;
   /** The footer's words, for every page (the token reference's too). */
   footer: SiteFooter;
+  /** The words around articles' drawings, any of them in place of Foundry's. */
+  drawings?: Partial<DrawingWords>;
 }

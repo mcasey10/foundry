@@ -205,6 +205,12 @@ export interface FoundryConfig {
     colorCollection?: string;
     /** The web fonts every page loads: `files` by weight, from the folder `from`, with their `license`. */
     fonts?: { from: Path; files: Record<string, string>; license?: Path };
+    /**
+     * Opt-in: the site's icon, shown on a browser's tab. `svg`, and optionally a `png` of it, 180 × 180, for a browser that
+     * doesn't show an SVG icon and for a phone's home screen: on a solid background with space around the drawing, since iOS
+     * fills transparent areas with black. Without it, no page names an icon.
+     */
+    icon?: { svg: Path; png?: Path };
     nav?: { id: string; label: string; items: { id: string; label: string; path?: string; external?: string }[] }[];
     pages?: Path;
     tokenSite?: Path;

@@ -5,7 +5,8 @@
 //
 // A figure is an image file or a drawing (an SVG written inline). A drawing names no color: each shape carries one of
 // the figure classes below, which the renderer styles with the site's roles, so the same drawing takes any site's
-// theme, in every color mode. articleProblems says what breaks these rules; the renderer stops on the first.
+// theme, in every color mode. articleProblems says what breaks these rules; the renderer stops on the first. Every drawing
+// also gets a page of its own, which a link under it opens in a narrow or low window ("View full size").
 //
 // Each of these is opt-in, and a page that doesn't use it renders as it did before it existed: a site's kinds of box
 // (the kindN classes, from roles.kindN), a drawing whose boxes are links (`links`), a wide drawing that scrolls in its
@@ -111,8 +112,8 @@ export type ArticleBlock =
    * A figure: a drawing (`svg`, written inline, its shapes styled by the figure classes) or an image file (`image`,
    * its address from the site's root), never both; a caption shown under it, and `alt`, the text alternative a screen
    * reader reads instead of it. A drawing may also take `minWidth` (CSS pixels): the narrowest it is shown, so on a
-   * narrower screen its frame scrolls sideways instead of shrinking it (for wide, short drawings; a tall one is read on
-   * a phone by zooming the page); and `links`, boxes of the drawing that are links.
+   * narrower screen its frame scrolls sideways instead of shrinking it, with a cue above it that says so (for wide, short
+   * drawings; a tall one is read on a phone on its own page); and `links`, boxes of the drawing that are links.
    */
   | {
       kind: "figure";
@@ -157,6 +158,9 @@ export const sectionId = (section: ArticleSection) =>
 
 /** The id a figure's caption gets, when the renderer needs one (a scrolling frame names its figure by it). */
 export const figureId = (section: ArticleSection, figure: number) => `${sectionId(section)}-figure-${figure}`;
+
+/** The id a drawing's figure gets: its place in the article, where the page that holds only the drawing links back to. */
+export const drawingId = (section: ArticleSection, figure: number) => `${figureId(section, figure)}-drawing`;
 
 const classNames = (svg: string) => [...svg.matchAll(/\sclass="([^"]*)"/g)].flatMap(([, c]) => c.split(/\s+/).filter(Boolean));
 
@@ -319,7 +323,7 @@ export function articleProblems(page: ArticlePage, site: ArticleSite = {}): stri
       }
     });
   }
-  // The ids the new parts give the page (excerpts', and a scrolling figure's caption), and where a box's "#" goes.
+  // The ids the parts give the page (excerpts', a drawing's figure, a scrolling one's caption), and where a box's "#" goes.
   const ids = new Map<string, string>();
   for (const s of page.sections) {
     ids.set(sectionId(s), "a section's anchor");
@@ -329,11 +333,14 @@ export function articleProblems(page: ArticlePage, site: ArticleSite = {}): stri
     let figure = 0;
     for (const block of blocksOf(section)) {
       if (block.kind === "figure") figure++;
-      const own = block.kind === "excerpt" ? block.id : block.kind === "figure" && block.minWidth !== undefined ? figureId(section, figure) : undefined;
-      if (own === undefined) continue;
-      const what = block.kind === "excerpt" ? `the excerpt id "${own}"` : `the figure's caption id "${own}"`;
-      if (ids.has(own)) problems.push(`"${page.title}", section "${section.heading}": ${what} is ${ids.get(own)} already`);
-      ids.set(own, block.kind === "excerpt" ? "an excerpt's id" : "a figure's caption");
+      const own: [id: string, what: string, name: string][] = [];
+      if (block.kind === "excerpt" && block.id !== undefined) own.push([block.id, "the excerpt id", "an excerpt's id"]);
+      if (block.kind === "figure" && block.minWidth !== undefined) own.push([figureId(section, figure), "the figure's caption id", "a figure's caption"]);
+      if (block.kind === "figure" && block.svg) own.push([drawingId(section, figure), "the drawing's id", "a drawing's figure"]);
+      for (const [id, what, name] of own) {
+        if (ids.has(id)) problems.push(`"${page.title}", section "${section.heading}": ${what} "${id}" is ${ids.get(id)} already`);
+        ids.set(id, name);
+      }
     }
   }
   const anchors = new Set(page.sections.map(sectionId).concat(page.sections.flatMap((s) => blocksOf(s).flatMap((b) => (b.kind === "excerpt" && b.id ? [b.id] : [])))));

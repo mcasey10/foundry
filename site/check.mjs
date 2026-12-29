@@ -16,6 +16,16 @@
 //     close it; or a linked box whose excerpt is inside one doesn't open it in the pop-up with the block and the
 //     address as they were, closed or open, or, followed as a plain link (as without JavaScript), doesn't open the block
 //     and show the excerpt. (axe can't see inside a closed block, so the runs as without JavaScript open each one.);
+//   • an article's drawing has no page of its own that works: at phone width and at a phone's held sideways, "View full
+//     size" shows (44px high or more), and at 1280 it doesn't; Enter on it opens the page; there the drawing starts at the
+//     window's left edge, right under the link back (44px high), as wide as the window alone makes it, with the article's
+//     text alternative, one heading, and each linked box over its box; the link back, and the browser's Back, return to
+//     the same place with focus on "View full size", in view even when the phone was turned in between; and with the page
+//     opened directly, the link back goes to the drawing's place in the article. axe runs on the page in every color
+//     mode, chosen by the switch on the article, so the page has to follow the saved choice. Its links are followed with
+//     the others;
+//   • the cue above a wide drawing doesn't show while its frame scrolls sideways, or shows while it doesn't, at four
+//     widths;
 //   • two sections side by side (.article-sections) aren't beside each other at 1280, or one under the other at phone
 //     width, or either isn't a region with its heading's name to a screen reader;
 //   • a framed story that changes mode in place (FRAME_THEME_JS's inPlace) is opened again by the color switch, or
@@ -105,6 +115,13 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 
 /** The website's own pages: the ones site.check.pages lists (never Storybook's or the copied folders'). */
 const PAGES = [...config.site.check.pages, ...PENDING.filter((p) => existsSync(join(site, p, "index.html")))].filter((p) => existsSync(join(site, p, "index.html")));
+/** The pages that hold one drawing each, by the article that links to them ("View full size"), as site paths. */
+const DRAWINGS = new Map(
+  PAGES.map((page) => {
+    const html = readFileSync(join(site, page, "index.html"), "utf8");
+    return [page, [...html.matchAll(/<a class="article-figure__open" href="([^"]+)"/g)].map((m) => `${page}${m[1]}`)];
+  })
+);
 const problems = [];
 const pending = new Set();
 /** Where the site holds the built Storybook (site.storybook.path), with a closing slash: "storybook/". */
@@ -118,7 +135,8 @@ const address = await websiteAddress(root, config, site);
 let stories = 0;
 const idsOf = (html) => new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
 let links = 0;
-for (const page of PAGES) {
+// A drawing's page that isn't there is reported once, by the article's link to it.
+for (const page of [...PAGES, ...[...DRAWINGS.values()].flat().filter((p) => existsSync(join(site, p, "index.html")))]) {
   const html = readFileSync(join(site, page, "index.html"), "utf8");
   for (const [, raw] of html.matchAll(/\s(?:href|src)="([^"]+)"/g)) {
     const href = raw.replace(/&amp;/g, "&");
@@ -462,9 +480,120 @@ async function checkScrollFrames(tab, page) {
   return frames.length;
 }
 
+/** Waits until `test` (an expression) is true in the page, a page being opened included; false after `limit` ms. */
+async function waitUntil(tab, test, limit = 5000) {
+  for (let waited = 0; waited < limit; waited += 50) {
+    if (await tab.evaluate(`Boolean(${test})`).catch(() => false)) return true;
+    await sleep(50);
+  }
+  return false;
+}
+const window_ = (tab, width, height, mobile = true) => tab.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile });
+/** That the page at a site path is open and drawn. */
+const isAt = (path) => `location.pathname === ${JSON.stringify(`/${path}`)} && document.readyState === "complete"`;
+const violationsOf = (tab) =>
+  tab.evaluate(`axe.run(document, { iframes: false }).then((r) => r.violations.map((v) => ({ rule: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 3).map((n) => n.target.join(" ")) })))`);
+
+/** An article's drawings: the link to each one's own page, that page, and the way back. */
+async function checkDrawings(tab, article, drawings) {
+  const open = (i) => `document.querySelectorAll("a.article-figure__open")[${i}]`;
+  const shown = () => tab.evaluate(`[...document.querySelectorAll("a.article-figure__open")].map((a) => a.getBoundingClientRect().height)`);
+  const drawn = await tab.evaluate(`document.querySelectorAll(".article-figure svg").length`);
+  if (drawn !== drawings.length) problems.push(`/${article}: ${drawn} drawing(s), and ${drawings.length} link(s) to a drawing's own page`);
+  // The link: in a narrow window and in a low one, never in a large one.
+  for (const [width, height, want] of [[1280, 900, false], [PHONE_WIDTH, 812, true], [812, PHONE_WIDTH, true]]) {
+    await window_(tab, width, height, width < 1000);
+    await load(tab, `${origin}/${article}`);
+    (await shown()).forEach((h, i) => {
+      if (want ? h < 44 : h > 0) problems.push(`/${article}: "View full size" ${i + 1} is ${h}px high at ${width} × ${height}, ${want ? "not 44px or more" : "where it shouldn't show"}`);
+    });
+  }
+  // The cue: exactly while the frame scrolls.
+  for (const width of [PHONE_WIDTH, 812, 1024, 1280]) {
+    await window_(tab, width, 900, width < 1000);
+    await load(tab, `${origin}/${article}`);
+    const wrong = await tab.evaluate(`[...document.querySelectorAll(".article-figure[data-min-width]")].map((f) => { const s = f.querySelector(".article-figure__frame--scroll");
+      return { over: s.scrollWidth > s.clientWidth, cue: f.querySelector(".article-figure__cue").getBoundingClientRect().height > 0 }; }).filter((f) => f.over !== f.cue)`);
+    for (const f of wrong) problems.push(`/${article}: at ${width} wide, a drawing ${f.over ? "scrolls sideways without its cue" : "shows its cue and doesn't scroll sideways"}`);
+  }
+  for (const [i, drawing] of drawings.entries()) {
+    const said = `/${drawing}`;
+    for (const [width, height] of [[PHONE_WIDTH, 812], [812, PHONE_WIDTH]]) {
+      await window_(tab, width, height);
+      await load(tab, `${origin}/${article}`);
+      const before = await tab.evaluate(`(() => { const a = ${open(i)}; a.scrollIntoView({ block: "center" }); a.focus({ preventScroll: true });
+        const f = a.closest("figure"), s = f.querySelector("svg"), b = s.viewBox.baseVal, min = Number(f.dataset.minWidth ?? 0);
+        return { y: scrollY, alt: s.getAttribute("aria-label") ?? f.querySelector(".article-figure__alt").textContent, shown: s.getBoundingClientRect().width,
+          want: Math.max(innerWidth, min, Math.min(b.width, (innerHeight * b.width) / b.height)) }; })()`);
+      await press(tab, "Enter");
+      if (!(await waitUntil(tab, isAt(drawing)))) {
+        problems.push(`/${article}: Enter on "View full size" ${i + 1} doesn't open ${said}`);
+        break;
+      }
+      await tab.evaluate("document.fonts.ready.then(() => true)");
+      const page = await tab.evaluate(`(() => { const s = document.querySelector(".article-figure svg"), r = s.getBoundingClientRect(), b = document.querySelector(".drawing__back").getBoundingClientRect();
+        const off = [...document.querySelectorAll("a.article-figure__box")].filter((a) => { const [l, x] = [a, document.getElementById(a.dataset.box)].map((e) => e.getBoundingClientRect());
+          return Math.max(Math.abs(l.left - x.left), Math.abs(l.top - x.top), Math.abs(l.right - x.right), Math.abs(l.bottom - x.bottom)) > 1.5; }).map((a) => a.dataset.box);
+        return { left: r.left + scrollX, width: r.width, gap: r.top - b.bottom, back: b.height, headings: document.querySelectorAll("h1, h2, h3").length, off,
+          alt: s.getAttribute("aria-label") ?? document.querySelector(".article-figure__alt")?.textContent }; })()`);
+      const at = `${said} at ${width} × ${height}`;
+      if (Math.abs(page.left) > 0.5) problems.push(`${at}: the drawing starts ${page.left}px from the window's edge`);
+      if (Math.abs(page.width - before.want) > 1 || page.width < before.shown - 0.5) problems.push(`${at}: the drawing is ${page.width.toFixed(1)}px wide, not the ${before.want.toFixed(1)}px the window gives it (${before.shown.toFixed(1)}px in the article)`);
+      if (Math.abs(page.gap) > 0.5) problems.push(`${at}: the drawing starts ${page.gap}px below the link back, not right under it`);
+      if (page.back < 44) problems.push(`${at}: the link back is ${page.back}px high, not 44px or more`);
+      if (page.headings !== 1) problems.push(`${at}: ${page.headings} headings, not one`);
+      if (page.alt !== before.alt) problems.push(`${at}: its text alternative isn't the article's`);
+      for (const box of page.off) problems.push(`${at}: the link for ${box} isn't over its box`);
+      // Back, upright by the page's own link and sideways by the browser's: the same place, and focus on the link.
+      if (width === PHONE_WIDTH) {
+        if (!(await tabTo(tab, `e.matches(".drawing__back")`))) problems.push(`${at}: Tab never reaches the link back`);
+        await press(tab, "Enter");
+      } else await tab.evaluate("void history.back()");
+      const how = width === PHONE_WIDTH ? "the link back" : "the browser's Back";
+      if (!(await waitUntil(tab, isAt(article)))) problems.push(`${at}: ${how} doesn't return to /${article}`);
+      else if (!(await waitUntil(tab, `Math.abs(scrollY - ${before.y}) <= 2 && document.activeElement === ${open(i)} && !location.hash`, 2000)))
+        problems.push(`${at}: ${how} doesn't return to the same place with focus on "View full size"`);
+    }
+    // The phone turned while the drawing's page is open: back finds the link in view, though the article is laid out anew.
+    await window_(tab, PHONE_WIDTH, 812);
+    await load(tab, `${origin}/${article}`);
+    await tab.evaluate(`(() => { const a = ${open(i)}; a.scrollIntoView({ block: "center" }); a.focus({ preventScroll: true }); })()`);
+    await press(tab, "Enter");
+    if (await waitUntil(tab, isAt(drawing))) {
+      await window_(tab, 812, PHONE_WIDTH);
+      await tab.evaluate(`document.querySelector(".drawing__back").focus()`);
+      await press(tab, "Enter");
+      if (!(await waitUntil(tab, `${isAt(article)} && document.activeElement === ${open(i)} && (() => { const r = ${open(i)}.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()`)))
+        problems.push(`${said}: after the phone is turned, the link back doesn't return to "View full size", in view and with focus`);
+    }
+    // Opened directly: the link back goes to the drawing's place in the article.
+    await window_(tab, PHONE_WIDTH, 812);
+    await load(tab, "about:blank");
+    await load(tab, `${origin}/${drawing}`);
+    await tab.evaluate(`document.querySelector(".drawing__back").focus()`);
+    await press(tab, "Enter");
+    if (!(await waitUntil(tab, `${isAt(article)} && location.hash && document.activeElement === ${open(i)} && (() => { const r = ${open(i)}.closest("figure").getBoundingClientRect(); return r.top > -2 && r.top < innerHeight; })()`)))
+      problems.push(`${said}, opened directly: the link back doesn't go to the drawing's place in /${article}`);
+    // axe, in each mode as the reader chose it on the article, while the system asks for another.
+    for (const { mode, value, scheme } of COLOR_MODES.modes) {
+      runs++;
+      await tab.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme === "dark" ? "light" : "dark" }] });
+      await load(tab, `${origin}/${article}`);
+      await tab.evaluate(`document.querySelector(${JSON.stringify(`.theme button[data-theme="${value}"]`)}).click()`);
+      await load(tab, `${origin}/${drawing}`);
+      const now = await tab.evaluate(COLOR_MODES.current);
+      if (now !== value) problems.push(`${said}: shows ${now} after the reader chose ${mode} on /${article}`);
+      await tab.evaluate(axeSource);
+      for (const v of await violationsOf(tab)) problems.push(`${said} (${mode}): ${v.rule} [${v.impact}] — ${v.help}: ${v.nodes.join(", ")}`);
+      await tab.evaluate(`(() => { try { localStorage.removeItem(${JSON.stringify(config.site.themeStorageKey)}); } catch (e) {} })()`);
+    }
+    parts.drawings++;
+  }
+}
+
 let runs = 0;
 let switches = 0;
-const parts = { contents: 0, linked: 0, boxes: 0, popups: 0, scroll: 0, frames: 0, inPlace: 0, closed: 0, closedBoxes: 0, beside: 0 };
+const parts = { drawings: 0, contents: 0, linked: 0, boxes: 0, popups: 0, scroll: 0, frames: 0, inPlace: 0, closed: 0, closedBoxes: 0, beside: 0 };
 try {
   const tab = await openTab();
   for (const page of PAGES) {
@@ -503,10 +632,7 @@ try {
             document.querySelectorAll("[data-stepping]").forEach((list) => { list.removeAttribute("data-stepping"); [...list.children].forEach((c) => (c.hidden = false)); });
             document.querySelectorAll("details.article-closed").forEach((d) => { d.open = true; });`);
         await tab.evaluate(axeSource);
-        const violations = await tab.evaluate(
-          `axe.run(document, { iframes: false }).then((r) => r.violations.map((v) => ({ rule: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 3).map((n) => n.target.join(" ")) })))`
-        );
-        for (const v of violations) problems.push(`${where}: ${v.rule} [${v.impact}] — ${v.help}: ${v.nodes.join(", ")}`);
+        for (const v of await violationsOf(tab)) problems.push(`${where}: ${v.rule} [${v.impact}] — ${v.help}: ${v.nodes.join(", ")}`);
       }
     }
     // A page with a step-through (the AI page, the demo replay): by keyboard alone.
@@ -553,6 +679,12 @@ try {
       parts.scroll++;
       await load(tab, `${origin}/${page}`);
     }
+    // Its drawings' own pages, and the way there and back.
+    if (html.includes("article-figure__open")) {
+      await checkDrawings(tab, page, DRAWINGS.get(page) ?? []);
+      await tab.send("Emulation.setDeviceMetricsOverride", { width: PHONE_WIDTH, height: 812, deviceScaleFactor: 2, mobile: true });
+      await load(tab, `${origin}/${page}`);
+    }
     // The family strip: one line, all of it in view.
     if (FAMILY) {
       // One line: every link's box overlaps the first link's, top to bottom.
@@ -576,6 +708,7 @@ const articleParts = [
   parts.contents ? `the collapsed contents line on ${parts.contents} page(s)` : "",
   parts.linked ? `${parts.boxes} linked box(es) on ${parts.linked} page(s) (${parts.popups} opened its excerpt in the pop-up)` : "",
   parts.scroll ? `${parts.frames} wide drawing frame(s) at phone width on ${parts.scroll} page(s)` : "",
+  parts.drawings ? `${parts.drawings} drawing(s) on a page of its own, there and back` : "",
   parts.closed ? `${parts.closed} closed block(s)${parts.closedBoxes ? ` (${parts.closedBoxes} box(es) open an excerpt inside one)` : ""}` : "",
 ].filter(Boolean);
 console.log(

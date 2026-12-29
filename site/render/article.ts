@@ -12,9 +12,15 @@
 //
 // With site.fillColumn, lists, notes and captions fill the column, as the shell's paragraphs do. A drawing always scales
 // to its figure's frame, and its caption is as wide as the figure.
+//
+// Every drawing also gets a page of its own that holds only it, from the window's edge to its edge, so a phone can show it
+// at the full size of its screen and the browser's own zoom works on it alone. articleHtml hands each to the shell
+// (addDrawingPage), site:pages writes it at <the article's folder>/<figureId>/, and a plain link under the drawing opens
+// it, "View full size", shown only in a narrow or low window. A drawing that scrolls sideways (minWidth) has a cue above
+// it, shown only while it does. The words are the shell's (drawingWords), and the page list can change them.
 
-import { esc, textLimit } from "../shell.mjs";
-import { STACK_WIDTH, articleProblems, boxOf, figureId, pageKinds, sectionId, viewBoxOf, type ArticleBlock, type ArticlePage, type ArticleSection, type FigureLink, type PairItem } from "../../format/article";
+import { addDrawingPage, drawingWords, esc, textLimit } from "../shell.mjs";
+import { STACK_WIDTH, articleProblems, boxOf, drawingId, figureId, pageKinds, sectionId, viewBoxOf, type ArticleBlock, type ArticlePage, type ArticleSection, type FigureLink, type PairItem } from "../../format/article";
 import { excerpt } from "./excerpt";
 import { kindContrastProblems, kindContrast, siteKinds } from "./kinds";
 import { inlineText, local } from "./text";
@@ -26,11 +32,45 @@ export interface ArticleOptions {
   commitUrl?: (commit: string) => string;
 }
 
+/** A figure that is a drawing. */
+type Drawing = Extract<ArticleBlock, { kind: "figure" }> & { svg: string };
+
 /** A number as a percentage of a whole, short (no trailing zeros), for a box laid over its drawing. */
 const percent = (part: number, whole: number) => `${Number(((part / whole) * 100).toFixed(4))}%`;
 
 /** Where a box's link goes: an anchor on the page as it is; an address or a path from the root made relative. */
 const href = (target: string, base: string) => (target.startsWith("#") || /^https:\/\//.test(target) ? local(target, base) : base + target);
+
+/** A drawing as its text alternative and the shapes, for a screen reader to read as one picture. */
+const picture = (svg: string, alt: string, minWidth?: number) =>
+  svg.trim().replace(/^<svg/, `<svg role="img" aria-label="${esc(alt)}"${minWidth ? ` style="min-width: ${minWidth}px"` : ""}`);
+
+/** A drawing whose boxes are links: the drawing hidden from screen readers, its text alternative, a link over each box. */
+const linkedPicture = (svg: string, alt: string, links: FigureLink[], to: (target: string) => string, minWidth?: number) => {
+  const [vx, vy, vw, vh] = viewBoxOf(svg)!;
+  const items = links.map((l) => {
+    const b = boxOf(svg, l.box)!;
+    const place = `left: ${percent(b.x - vx, vw)}; top: ${percent(b.y - vy, vh)}; width: ${percent(b.width, vw)}; height: ${percent(b.height, vh)}`;
+    return `<li><a class="article-figure__box" href="${esc(to(l.target))}" data-box="${esc(l.box)}" style="${place}"><span class="article-figure__label">${esc(l.label)}</span></a></li>`;
+  });
+  const drawing = svg.trim().replace(/^<svg/, `<svg aria-hidden="true" focusable="false"`);
+  return `<p class="article-figure__alt">${esc(alt)}</p><div class="article-figure__map"${minWidth ? ` style="min-width: ${minWidth}px"` : ""}>${drawing}<ul class="article-figure__boxes">${items.join("")}</ul></div>`;
+};
+
+/** A drawing for a page one folder down: the pictures and links inside it that are relative to the article go up one. */
+export const oneFolderDown = (svg: string) => svg.replace(/(\s(?:xlink:)?href=")(?![#/]|[a-z][a-z\d+.-]*:)/gi, "$1../");
+
+/**
+ * How wide a drawing is on its own page, from the window alone, as if nothing else were on the page: the widest of the
+ * window, the drawing's minWidth, and the width at which it is as high as the window (at most its own size). So a
+ * drawing opens filling a phone's screen, and what doesn't fit is a drag away; one with a minWidth opens at a size to
+ * read.
+ */
+export function drawingWidth(svg: string, minWidth?: number): string {
+  const box = viewBoxOf(svg);
+  const widths = ["100%", ...(minWidth ? [`${minWidth}px`] : []), ...(box ? [`min(${box[2]}px, ${Number(((100 * box[2]) / box[3]).toFixed(3))}vh)`] : [])];
+  return widths.length > 1 ? `max(${widths.join(", ")})` : widths[0];
+}
 
 /** The article: its title, lead, contents (with a label), and sections. */
 export function articleHtml(page: ArticlePage, options: ArticleOptions = {}): string {
@@ -43,16 +83,37 @@ export function articleHtml(page: ArticlePage, options: ArticleOptions = {}): st
   }
   const base = options.base ?? "";
   const inline = (text: string) => inlineText(text, base);
-  /** A drawing whose boxes are links: the drawing hidden from screen readers, its text alternative, a link over each box. */
-  const linked = (svg: string, alt: string, links: FigureLink[], minWidth?: number) => {
-    const [vx, vy, vw, vh] = viewBoxOf(svg)!;
-    const items = links.map((l) => {
-      const b = boxOf(svg, l.box)!;
-      const place = `left: ${percent(b.x - vx, vw)}; top: ${percent(b.y - vy, vh)}; width: ${percent(b.width, vw)}; height: ${percent(b.height, vh)}`;
-      return `<li><a class="article-figure__box" href="${esc(href(l.target, base))}" data-box="${esc(l.box)}" style="${place}"><span class="article-figure__label">${esc(l.label)}</span></a></li>`;
+  const words = drawingWords();
+  let drawings = 0;
+  /**
+   * A drawing in the article: the cue, for one that can scroll sideways; its frame; the link to its own page, named for
+   * screen readers by its section too; and its caption. Its own page is handed to the shell, which site:pages writes.
+   */
+  const drawn = (b: Drawing, section: ArticleSection, figure: number): string => {
+    drawings++;
+    const id = figureId(section, figure);
+    const several = section.blocks.filter((other) => other.kind === "figure" && other.svg).length > 1;
+    const heading = several ? `${section.heading} (${figure})` : section.heading;
+    addDrawingPage({
+      folder: id,
+      anchor: drawingId(section, figure),
+      title: `${heading}: ${page.title}`,
+      heading,
+      article: page.title,
+      css: articleCss({ title: page.title, sections: [{ heading: section.heading, blocks: [b] }] }),
+      // From the drawing's page, one folder down: a "#" goes to the article, a path from the root one more folder up.
+      main: (article) => {
+        const to = (target: string) => (target.startsWith("#") ? article + target : href(target, `../${base}`));
+        const svg = oneFolderDown(b.svg);
+        const body = b.links ? linkedPicture(svg, b.alt, b.links, to) : picture(svg, b.alt);
+        return `<figure class="article-figure${b.links ? " article-figure--linked" : ""}"><div class="article-figure__full" style="width: ${drawingWidth(b.svg, b.minWidth)}">${body}</div><figcaption>${inlineText(b.caption, `../${base}`)}</figcaption></figure>`;
+      },
     });
-    const drawing = svg.trim().replace(/^<svg/, `<svg aria-hidden="true" focusable="false"`);
-    return `<p class="article-figure__alt">${esc(alt)}</p><div class="article-figure__map"${minWidth ? ` style="min-width: ${minWidth}px"` : ""}>${drawing}<ul class="article-figure__boxes">${items.join("")}</ul></div>`;
+    const body = b.links ? linkedPicture(b.svg, b.alt, b.links, (target) => href(target, base), b.minWidth) : picture(b.svg, b.alt, b.minWidth);
+    const cue = b.minWidth ? `<p class="article-figure__cue">${esc(words.scroll)}</p>` : "";
+    const frame = b.minWidth ? `<div class="article-figure__frame article-figure__frame--scroll" tabindex="0" role="region" aria-labelledby="${id}">` : `<div class="article-figure__frame">`;
+    const open = `<a class="article-figure__open" href="${id}/">${esc(words.open)}<span class="article-figure__name">: ${esc(heading)}</span></a>`;
+    return `<figure class="article-figure${b.links ? " article-figure--linked" : ""}" id="${drawingId(section, figure)}"${b.minWidth ? ` data-min-width="${b.minWidth}"` : ""}>${cue}${frame}${body}</div>${open}<figcaption${b.minWidth ? ` id="${id}"` : ""}>${inline(b.caption)}</figcaption></figure>`;
   };
   const pairItem = (item: PairItem, other: PairItem) => {
     if ("image" in item) {
@@ -82,19 +143,9 @@ export function articleHtml(page: ArticlePage, options: ArticleOptions = {}): st
         return b.id ? html.replace(/^<figure class="excerpt">/, `<figure class="excerpt" id="${esc(b.id)}">`) : html;
       }
       case "figure": {
-        if (b.svg && b.links) {
-          const id = b.minWidth ? figureId(section, figure) : "";
-          const frame = b.minWidth ? `<div class="article-figure__frame article-figure__frame--scroll" tabindex="0" role="region" aria-labelledby="${id}">` : `<div class="article-figure__frame">`;
-          return `<figure class="article-figure article-figure--linked">${frame}${linked(b.svg, b.alt, b.links, b.minWidth)}</div><figcaption${id ? ` id="${id}"` : ""}>${inline(b.caption)}</figcaption></figure>`;
-        }
-        const body = b.svg
-          ? b.svg.trim().replace(/^<svg/, `<svg role="img" aria-label="${esc(b.alt)}"${b.minWidth ? ` style="min-width: ${b.minWidth}px"` : ""}`)
-          : `<img src="${esc(base + b.image!.src)}" alt="${esc(b.alt)}" width="${b.image!.width}" height="${b.image!.height}">`;
-        if (b.minWidth) {
-          const id = figureId(section, figure);
-          return `<figure class="article-figure"><div class="article-figure__frame article-figure__frame--scroll" tabindex="0" role="region" aria-labelledby="${id}">${body}</div><figcaption id="${id}">${inline(b.caption)}</figcaption></figure>`;
-        }
-        return `<figure class="article-figure"><div class="article-figure__frame">${body}</div><figcaption>${inline(b.caption)}</figcaption></figure>`;
+        if (b.svg) return drawn({ ...b, svg: b.svg }, section, figure);
+        const img = `<img src="${esc(base + b.image!.src)}" alt="${esc(b.alt)}" width="${b.image!.width}" height="${b.image!.height}">`;
+        return `<figure class="article-figure"><div class="article-figure__frame">${img}</div><figcaption>${inline(b.caption)}</figcaption></figure>`;
       }
       case "closed":
         return `<details class="article-closed"><summary>${esc(b.label)}</summary>${b.blocks.map((inner) => `\n  ${block(inner, section, figure)}`).join("")}\n  </details>`;
@@ -123,8 +174,41 @@ export function articleHtml(page: ArticlePage, options: ArticleOptions = {}): st
   return `<article class="article">
 <h1>${esc(page.title)}</h1>${page.lead ? `\n<p class="lead">${inline(page.lead)}</p>` : ""}${contents}
 ${sections.join("\n")}
-</article>`;
+</article>${drawings ? `\n<script>${RETURN_SCRIPT}</script>` : ""}`;
 }
+
+/**
+ * On an article with drawings: a reader who comes back from a drawing's page finds focus on the link that opened it. The
+ * browser returns the place itself; only the focus may be lost, and, when the phone was turned in between, the place,
+ * which is a distance down a page now laid out another way: then the link is scrolled into view. The link followed is
+ * kept for this visit (sessionStorage). With the drawing's place in the address (the drawing's page was opened
+ * directly), focus goes to that drawing's link. Without the script the links work, and only this isn't done.
+ */
+export const RETURN_SCRIPT = `
+(() => {
+  const key = "drawing-opened";
+  const links = [...document.querySelectorAll("a.article-figure__open")];
+  links.forEach((link) => link.addEventListener("click", () => { try { sessionStorage.setItem(key, link.pathname); } catch (e) {} }));
+  addEventListener("pageshow", (event) => {
+    let opened = null;
+    try { opened = sessionStorage.getItem(key); sessionStorage.removeItem(key); } catch (e) {}
+    const back = event.persisted || performance.getEntriesByType("navigation")[0]?.type === "back_forward";
+    const from = back && links.find((l) => l.pathname === opened);
+    const link = from || links.find((l) => location.hash === "#" + l.closest("figure").id);
+    if (link) link.focus({ preventScroll: true });
+    if (from) requestAnimationFrame(() => {
+      const at = from.getBoundingClientRect();
+      if (at.top < 0 || at.bottom > innerHeight) from.scrollIntoView({ block: "center" });
+    });
+  });
+})();
+`;
+
+/**
+ * The windows that show "View full size": narrower than STACK_WIDTH, where the page's layout changes too, or as low as a
+ * phone held sideways. By the window's size alone, so a simulated phone shows what a phone does.
+ */
+export const SMALL_WINDOW = `(max-width: ${STACK_WIDTH - 1}px), (max-height: 500px)`;
 
 /** The article's CSS with a limit on its text's width (textLimit), in roles: ARTICLE_CSS is the site's own. */
 export const articleCssWith = (limit: string) => `
@@ -142,6 +226,13 @@ export const articleCssWith = (limit: string) => `
 .article-figure__frame { padding: 16px; border: 1px solid role(border); border-radius: role(radiusMd); background: role(panel); }
 .article-figure__frame svg, .article-figure__frame img { display: block; width: 100%; height: auto; }
 .article-figure figcaption { margin-top: 8px; font-size: 13px; color: role(textMuted);${limit} }
+/* The link to a drawing's own page: a target 44px high, in a narrow or low window only. */
+.article-figure__open { display: none; width: fit-content; min-height: 44px; align-items: center; }
+.article-figure__name { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media ${SMALL_WINDOW} {
+  .article-figure__open { display: flex; }
+  .article-figure__open + figcaption { margin-top: 0; }
+}
 /* A drawing's figure classes: the site's colors, in every color mode. */
 .article-figure svg .ink { fill: role(text); }
 .article-figure svg .muted { fill: role(textMuted); }
@@ -164,7 +255,15 @@ export const kindCss = (kind: number) => `.article-figure svg .kind${kind}-outli
 /** A wide drawing's frame, which scrolls sideways (as the token diagram's does), and shows its keyboard focus. */
 export const SCROLL_CSS = `.article-figure__frame--scroll { overflow-x: auto; }
 .article-figure__frame--scroll:focus-visible { outline: 2px solid role(focus); outline-offset: 2px; }
+.article-figure[data-min-width] { container-type: inline-size; }
+.article-figure .article-figure__cue { display: none; margin: 0 0 8px; font-size: 13px; color: role(textMuted); }
 `;
+
+/** The frame's padding and border on both sides (ARTICLE_CSS), which a drawing's width comes on top of. */
+const FRAME_SIDES = 2 * (16 + 1);
+/** The cue above a drawing of this minWidth, shown only while its frame is too narrow for it, whatever the window. */
+export const cueCss = (minWidth: number) =>
+  `@container (max-width: ${minWidth + FRAME_SIDES - 0.02}px) { .article-figure[data-min-width="${minWidth}"] .article-figure__cue { display: block; } }\n`;
 
 /**
  * A drawing whose boxes are links: each link laid over its box (its own text, the label, shown only to screen
@@ -227,10 +326,11 @@ export function articleCss(page: ArticlePage): string {
   const blocks = page.sections.flatMap((s) => s.blocks);
   const figures = blocks.flatMap((b) => (b.kind === "figure" ? [b] : []));
   const links = figures.flatMap((f) => f.links ?? []);
+  const wide = [...new Set(figures.flatMap((f) => f.minWidth ?? []))];
   return (
     ARTICLE_CSS +
     pageKinds(page).map(kindCss).join("") +
-    (figures.some((f) => f.minWidth !== undefined) ? SCROLL_CSS : "") +
+    (wide.length ? SCROLL_CSS + wide.map(cueCss).join("") : "") +
     (links.length ? LINKED_CSS + links.map(boxHoverCss).join("") : "") +
     (blocks.some((b) => b.kind === "pair") ? PAIR_CSS : "") +
     (page.contents && page.collapseContents ? COLLAPSED_CSS : "") +

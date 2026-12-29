@@ -4,9 +4,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FIGURE_CLASSES, STACK_WIDTH, articleProblems, drawingKinds, drawingProblems, pageKinds, sectionId, type ArticlePage, type ArticleSection, type TextBlock } from "../../format/article";
-import { ARTICLE_CSS, ARTICLE_SCRIPT, articleCss, articleCssWith, articleHtml } from "../render/article";
+import { ARTICLE_CSS, ARTICLE_SCRIPT, RETURN_SCRIPT, articleCss, articleCssWith, articleHtml, drawingWidth, oneFolderDown } from "../render/article";
 import { kindContrast, kindContrastOf, kindContrastProblems, siteKinds } from "../render/kinds";
-import { roleStyles, textLimit } from "../shell.mjs";
+import { DRAWING_WORDS, renderDrawingPage, roleStyles, setDrawingWords, takeDrawingPages, textLimit } from "../shell.mjs";
 
 const DRAWING = `<svg viewBox="0 0 100 40" xmlns="http://www.w3.org/2000/svg"><rect class="panel" x="1" y="1" width="40" height="20"/><text class="ink" x="4" y="14">A</text><path class="line accent" d="M41 10 L60 10"/></svg>`;
 
@@ -102,7 +102,7 @@ test("the article's CSS names roles only, and every figure class has a rule", ()
 
 // ------------------------------------------------------------ the opt-in parts: each with a page that uses it and one that doesn't
 
-/** A page with every block the format had before the opt-in parts, and its HTML as the renderer wrote it then. */
+/** A page with every block that isn't an opt-in part, and its HTML. Its drawing has an id and a link to its own page. */
 const PLAIN: ArticlePage = {
   title: "Plain",
   lead: "A lead.",
@@ -127,12 +127,13 @@ const PLAIN_HTML = `<article class="article">
   <h2 id="one-title">One</h2>
   <p>Text.</p>
   <figure class="excerpt"><figcaption><code>a.ts</code>: the constant</figcaption><pre><code>const a = 1;</code></pre></figure>
-  <figure class="article-figure"><div class="article-figure__frame">${DRAWING.replace("<svg", `<svg role="img" aria-label="A box."`)}</div><figcaption>A box.</figcaption></figure>
+  <figure class="article-figure" id="one-figure-1-drawing"><div class="article-figure__frame">${DRAWING.replace("<svg", `<svg role="img" aria-label="A box."`)}</div><a class="article-figure__open" href="one-figure-1/">View full size<span class="article-figure__name">: One</span></a><figcaption>A box.</figcaption></figure>
   <figure class="article-figure"><div class="article-figure__frame"><img src="pictures/a.png" alt="A picture." width="10" height="10"></div><figcaption>A picture.</figcaption></figure>
 </section>
-</article>`;
+</article>
+<script>${RETURN_SCRIPT}</script>`;
 
-test("a page that uses none of the opt-in parts renders as before, and its CSS is ARTICLE_CSS", () => {
+test("a page that uses none of the opt-in parts: its HTML exactly, and its CSS is ARTICLE_CSS", () => {
   assert.equal(articleHtml(PLAIN), PLAIN_HTML);
   assert.equal(articleCss(PLAIN), ARTICLE_CSS);
   assert.deepEqual(pageKinds(PLAIN), []);
@@ -207,7 +208,7 @@ test("a drawing whose boxes are links: each link laid over its box, the drawing'
   };
   assert.deepEqual(articleProblems(p), []);
   const html = articleHtml(p, { base: "../" });
-  assert.match(html, /<figure class="article-figure article-figure--linked"><div class="article-figure__frame"><p class="article-figure__alt">Box A, then box B\.<\/p><div class="article-figure__map"><svg aria-hidden="true" focusable="false" viewBox=/);
+  assert.match(html, /<figure class="article-figure article-figure--linked" id="files-figure-1-drawing"><div class="article-figure__frame"><p class="article-figure__alt">Box A, then box B\.<\/p><div class="article-figure__map"><svg aria-hidden="true" focusable="false" viewBox=/);
   assert.doesNotMatch(html, /role="img"/);
   assert.match(html, /<li><a class="article-figure__box" href="#the-file" data-box="box-a" style="left: 0%; top: 0%; width: 25%; height: 25%"><span class="article-figure__label">Box A<\/span><\/a><\/li>/);
   assert.match(html, /<li><a class="article-figure__box" href="\.\.\/tokens\/" data-box="box-b" style="left: 50%; top: 50%; width: 50%; height: 50%"><span class="article-figure__label">Box B<\/span><\/a><\/li>/);
@@ -222,7 +223,7 @@ test("a drawing whose boxes are links: each link laid over its box, the drawing'
   assert.match(ARTICLE_SCRIPT, /data-script-added/);
   // The same figure without links renders as a figure always has.
   const plain = articleHtml({ title: "Plain", sections: [{ heading: "Files", blocks: [{ kind: "figure", svg: MAP, caption: "Two boxes.", alt: "Box A, then box B." }] }] });
-  assert.match(plain, /<figure class="article-figure"><div class="article-figure__frame"><svg role="img" aria-label="Box A, then box B\." viewBox=/);
+  assert.match(plain, /<figure class="article-figure" id="files-figure-1-drawing"><div class="article-figure__frame"><svg role="img" aria-label="Box A, then box B\." viewBox=/);
 });
 
 test("a linked figure's boxes, headings and targets must be there", () => {
@@ -244,15 +245,20 @@ test("a linked figure's boxes, headings and targets must be there", () => {
   assert.deepEqual(articleProblems(page([{ kind: "excerpt", id: "one-title", source: "a", label: "l", text: "t" }])), [`"A page", section "One": the excerpt id "one-title" is a section's heading already`]);
 });
 
-test("a wide drawing: minWidth gives it a frame that scrolls sideways, named by its caption", () => {
+test("a wide drawing: minWidth gives it a frame that scrolls sideways, named by its caption, and a cue while it does", () => {
   const p: ArticlePage = { title: "Wide", sections: [{ heading: "Path", blocks: [{ kind: "paragraph", text: "x" }, { kind: "figure", svg: DRAWING, caption: "The path.", alt: "A box.", minWidth: 1268 }] }] };
   assert.deepEqual(articleProblems(p), []);
   const html = articleHtml(p);
-  assert.match(html, /<figure class="article-figure"><div class="article-figure__frame article-figure__frame--scroll" tabindex="0" role="region" aria-labelledby="path-figure-1"><svg role="img" aria-label="A box\." style="min-width: 1268px" viewBox=/);
+  assert.match(html, /<figure class="article-figure" id="path-figure-1-drawing" data-min-width="1268"><p class="article-figure__cue">Scroll sideways to see the whole drawing\.<\/p><div class="article-figure__frame article-figure__frame--scroll" tabindex="0" role="region" aria-labelledby="path-figure-1"><svg role="img" aria-label="A box\." style="min-width: 1268px" viewBox=/);
   assert.match(html, /<figcaption id="path-figure-1">The path\.<\/figcaption>/);
   const css = articleCss(p);
   assert.match(css, /\.article-figure__frame--scroll \{ overflow-x: auto; \}/);
   assert.match(css, /\.article-figure__frame--scroll:focus-visible \{ outline: 2px solid role\(focus\); outline-offset: 2px; \}/);
+  // The cue: hidden, and shown while the figure is narrower than the drawing with its frame's padding and border.
+  assert.match(css, /\.article-figure \.article-figure__cue \{ display: none;/);
+  assert.equal(css.match(/@container/g)?.length, 1);
+  assert.ok(css.includes(`@container (max-width: 1301.98px) { .article-figure[data-min-width="1268"] .article-figure__cue { display: block; } }`));
+  assert.doesNotMatch(ARTICLE_CSS, /cue|@container/);
   // With links too: the min-width goes on the boxes' map, so each link stays over its box.
   const both = articleHtml({ title: "Both", sections: [{ heading: "Map", blocks: [{ kind: "figure", svg: MAP, caption: "c", alt: "a", minWidth: 900, links: [{ box: "box-a", target: "#map", label: "A" }] }] }] });
   assert.match(both, /<div class="article-figure__frame article-figure__frame--scroll" tabindex="0" role="region" aria-labelledby="map-figure-1"><p class="article-figure__alt">a<\/p><div class="article-figure__map" style="min-width: 900px"><svg aria-hidden="true" focusable="false" viewBox=/);
@@ -260,6 +266,75 @@ test("a wide drawing: minWidth gives it a frame that scrolls sideways, named by 
   assert.deepEqual(articleProblems(page([{ kind: "figure", image: { src: "a.png", width: 1, height: 1 }, caption: "c", alt: "a", minWidth: 800 }])), [`${at}: minWidth is for a drawing (svg), not an image`]);
   assert.deepEqual(articleProblems(page([{ kind: "figure", svg: DRAWING, caption: "c", alt: "a", minWidth: 0 }])), [`${at}: minWidth must be a positive whole number of pixels, not 0`]);
   assert.deepEqual(articleProblems(page([{ kind: "figure", svg: DRAWING, caption: "c", alt: "a", minWidth: 10.5 }])), [`${at}: minWidth must be a positive whole number of pixels, not 10.5`]);
+});
+
+test("every drawing gets a page of its own, and a picture doesn't", () => {
+  takeDrawingPages();
+  const p: ArticlePage = { title: "Maps & paths", sections: [
+    { heading: "Path", blocks: [{ kind: "figure", svg: DRAWING, caption: "The path, in `one` step.", alt: "A box.", minWidth: 1268 }] },
+    { heading: "Maps", blocks: [
+      { kind: "figure", svg: MAP, caption: "c", alt: "Two boxes.", links: [{ box: "box-a", target: "#path", label: "A" }, { box: "box-b", target: "tokens/", label: "B" }] },
+      { kind: "figure", image: { src: "a.png", width: 1, height: 1 }, caption: "c", alt: "a" },
+      { kind: "figure", svg: DRAWING, caption: "c", alt: "a" },
+    ] },
+  ] };
+  const html = articleHtml(p, { base: "../" });
+  const pages = takeDrawingPages();
+  assert.deepEqual(takeDrawingPages(), [], "each is taken once");
+  assert.deepEqual(pages.map((d) => [d.folder, d.anchor, d.title]), [
+    ["path-figure-1", "path-figure-1-drawing", "Path: Maps & paths"],
+    ["maps-figure-1", "maps-figure-1-drawing", "Maps (1): Maps & paths"],
+    ["maps-figure-3", "maps-figure-3-drawing", "Maps (3): Maps & paths"],
+  ]);
+  for (const d of pages) assert.ok(html.includes(`id="${d.anchor}"`) && html.includes(`href="${d.folder}/">View full size`), d.folder);
+  const drawing = (i: number) => renderDrawingPage({ drawing: pages[i], base: "../../", article: "../", version: "1.0.0" });
+  const path = drawing(0);
+  assert.match(path, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<title>Path: Maps &amp; paths<\/title>\n<meta name="robots" content="noindex">/);
+  const body = path.slice(path.indexOf("<body"));
+  assert.ok(body.includes(`<main id="main" class="drawing">
+<h1>Path</h1>
+<a class="drawing__back" href="../#path-figure-1-drawing">Back to Maps &amp; paths</a>
+<figure class="article-figure"><div class="article-figure__full" style="width: max(100%, 1268px, min(100px, 250vh))"><svg role="img" aria-label="A box." viewBox=`));
+  assert.ok(body.includes("<figcaption>The path, in <code>one</code> step.</figcaption>"));
+  assert.doesNotMatch(body, /<header|<footer|<nav|article-figure__frame|article-figure__cue|article-figure__open/);
+  // Its CSS reads the drawing's classes from the same rules, with every role resolved.
+  assert.doesNotMatch(path, /role\([a-z]/i);
+  // The same linked boxes: one on the article goes back to it, a path from the site's root is one folder further away.
+  assert.match(drawing(1), /<p class="article-figure__alt">Two boxes\.<\/p>/);
+  assert.match(drawing(1), /href="\.\.\/#path" data-box="box-a"[\s\S]*href="\.\.\/\.\.\/tokens\/" data-box="box-b"/);
+});
+
+test("a drawing's width on its own page comes from the window, its minWidth and its shape alone", () => {
+  assert.equal(drawingWidth(`<svg viewBox="0 0 1240 1744"/>`), "max(100%, min(1240px, 71.101vh))");
+  assert.equal(drawingWidth(`<svg viewBox="0 0 1268 692"/>`, 1050), "max(100%, 1050px, min(1268px, 183.237vh))");
+});
+
+test("on a drawing's own page, what the drawing names beside the article is one folder up", () => {
+  const named = (href: string) => `<svg viewBox="0 0 1 1"><image href="${href}"/></svg>`;
+  assert.equal(oneFolderDown(named("images/a.png")), named("../images/a.png"));
+  assert.equal(oneFolderDown(named("../images/a.png")), named("../../images/a.png"));
+  for (const same of ["#shape", "/a.png", "https://example.com/a.png", "data:image/png;base64,AAAA"]) assert.equal(oneFolderDown(named(same)), named(same));
+});
+
+test("the words around drawings are Foundry's, and a design system can change any of them", () => {
+  const wide = page([{ kind: "figure", svg: DRAWING, caption: "c", alt: "a", minWidth: 800 }]);
+  takeDrawingPages();
+  try {
+    setDrawingWords({ open: "Open <it>", back: "Return to" });
+    const html = articleHtml(wide);
+    assert.ok(html.includes(">Open &lt;it&gt;<span") && html.includes(`<p class="article-figure__cue">${DRAWING_WORDS.scroll}</p>`));
+    assert.ok(renderDrawingPage({ drawing: takeDrawingPages()[0], base: "../", article: "../", version: "1.0.0" }).includes(">Return to A page</a>"));
+  } finally {
+    setDrawingWords();
+  }
+  assert.ok(articleHtml(wide).includes(">View full size<span"));
+  takeDrawingPages();
+});
+
+test("the id of a drawing's place must be free on the page", () => {
+  assert.deepEqual(articleProblems(page([{ kind: "excerpt", id: "one-figure-1-drawing", source: "a", label: "l", text: "t" }, { kind: "figure", svg: DRAWING, caption: "c", alt: "a" }])), [
+    `"A page", section "One": the drawing's id "one-figure-1-drawing" is an excerpt's id already`,
+  ]);
 });
 
 test("a pair: two pictures side by side, or a picture and a text in the same shape", () => {
@@ -301,7 +376,7 @@ test("the contents closed under one line, opened by a click or the keyboard", ()
 test("text's width: lists, notes and captions stop at 72 characters, or with site.fillColumn fill the column", () => {
   // Tinplate sets fillColumn. Without it, the three rules are as they were, and nothing else differs.
   assert.equal(ARTICLE_CSS, articleCssWith(""));
-  assert.doesNotMatch(ARTICLE_CSS, /max-width/);
+  assert.doesNotMatch(ARTICLE_CSS, /[;{] max-width/);
   const limited = articleCssWith(textLimit(false));
   assert.ok(limited.includes("\n.article ul, .article ol { margin: 0 0 16px; padding-left: 24px; max-width: 72ch; }\n"));
   assert.ok(limited.includes("\n.article-note { margin: 0 0 16px; padding: 12px 16px; border-left: 3px solid role(accent); background: role(hover); max-width: 72ch; }\n"));
