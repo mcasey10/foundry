@@ -30,7 +30,7 @@ every push to `main` or `ci`, on tags, on pull requests and by hand.
 
 | File | What |
 |---|---|
-| `foundry.config.json` | The site's config: its colors' roles, its menu, its fonts, and the strip that links the design systems' sites |
+| `foundry.config.json` | The site's config: its colors' roles, its icon, its menu, its fonts, and the strip that links the design systems' sites |
 | `tokens.json` | The colors, in Light and Dark, with the contrast each pair needs |
 | `addresses.ts` | Every address the site names, written once |
 | `links.ts` | Each page's folder |
@@ -42,6 +42,7 @@ every push to `main` or `ci`, on tags, on pull requests and by hand.
 | `product.ts` | Using the design system: installing it, and building a product's screens with it |
 | `why.ts` | Why a design system |
 | `images/` | The family drawing's screenshots, from real renders with fictional data: 800 × 500 JPEGs; and the home page's link-preview picture, `preview.png` (1200 × 630): Foundry's name and tagline beside the family drawing, drawn from the built home page. All copied into the site |
+| `icon/` | The site's icon, an anvil: `icon.svg` for a browser's tab; `icon.png` (180 × 180) for a phone's home screen, on a solid background, drawn from `home-screen.svg` |
 
 The drawings are in `figures/`:
 

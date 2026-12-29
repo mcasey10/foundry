@@ -44,6 +44,7 @@
     "brand": "Foundry",
     "themeStorageKey": "foundry-theme",
     "colorCollection": "theme",
+    "icon": { "svg": "icon/icon.svg", "png": "icon/icon.png" },
     "fonts": {
       "from": "../node_modules/inter-ui/Inter (web)",
       "files": { "400": "Inter-Regular.woff2", "500": "Inter-Medium.woff2", "600": "Inter-SemiBold.woff2" },
